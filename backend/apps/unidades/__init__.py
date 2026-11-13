@@ -1,0 +1,1 @@
+default_app_config = 'apps.unidades.apps.UnidadesConfig'

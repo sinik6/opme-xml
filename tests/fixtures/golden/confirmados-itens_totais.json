@@ -1,0 +1,16 @@
+{
+  "linhas_lidas": 491,
+  "linhas_ok": 491,
+  "linhas_erro": 0,
+  "possivel_duplicidade": 114,
+  "agregado_opme_linhas": 20,
+  "agregado_opme_glosa_total": "363620.90",
+  "soma_valor_processado": "478391.86",
+  "soma_valor_liberado": "80679.85",
+  "soma_valor_glosa": "397712.01",
+  "regra_processado_menos_liberado_igual_glosa_ok": 491,
+  "divergencias_codigo_operadora": 9,
+  "divergencias_rrg_soma": 5,
+  "linhas_sem_rrg": 114,
+  "linhas_sem_justificativa": 313
+}
