@@ -6,10 +6,9 @@ Task assíncrona para geração de PDFs com progresso em tempo real.
 """
 
 import logging
-from decimal import Decimal
+
 from celery import shared_task
 from django.utils import timezone
-from django.db import connection
 
 logger = logging.getLogger(__name__)
 
@@ -132,8 +131,12 @@ def gerar_pdf_relatorio(self, relatorio_id: str):
     7. Salva PDF no storage
     8. Atualiza status=concluido + notifica WebSocket
     """
+    from apps.relatorios.filters import (
+        FILTER_SCHEMAS,
+        FilterEngine,
+        FilterValidationError,
+    )
     from apps.relatorios.models import RelatorioExportacao
-    from apps.relatorios.filters import FilterEngine, FILTER_SCHEMAS, FilterValidationError
     from apps.relatorios.pdf_renderer import PDFRenderer
     
     try:
@@ -208,11 +211,9 @@ def gerar_pdf_relatorio(self, relatorio_id: str):
         
         # 5. Streaming com iterator(chunk_size=1000) → monta rows
         rows = []
-        processados = 0
         
-        for obj in qs.iterator(chunk_size=CHUNK_SIZE):
+        for processados, obj in enumerate(qs.iterator(chunk_size=CHUNK_SIZE), 1):
             rows.append(_serialize_row(obj, relatorio.tipo))
-            processados += 1
             
             # Progresso a cada PROGRESS_UPDATE_INTERVAL linhas
             if processados % PROGRESS_UPDATE_INTERVAL == 0:
@@ -266,7 +267,7 @@ def gerar_pdf_relatorio(self, relatorio_id: str):
     except Exception as e:
         logger.exception(f'Erro inesperado gerando relatório {relatorio_id}')
         relatorio.status = 'erro'
-        relatorio.erro_mensagem = f'Erro interno: {str(e)}'
+        relatorio.erro_mensagem = f'Erro interno: {e!s}'
         relatorio.concluido_em = timezone.now()
         relatorio.save(update_fields=['status', 'erro_mensagem', 'concluido_em'])
         raise
@@ -409,16 +410,18 @@ def _get_importacao_hash(rows: list) -> str:
         try:
             imp = ArquivoImportacao.objects.only('hash_sha256').get(id=rows[0]['arquivo_importacao_id'])
             return imp.hash_sha256[:16]
-        except:
+        except ArquivoImportacao.DoesNotExist:
             pass
+        except Exception:
+            logger.warning('Erro ao buscar hash da importação', exc_info=True)
     return 'N/A'
 
 
 def _notify_completion(relatorio):
     """Envia notificação WebSocket (placeholder)."""
     try:
-        from channels.layers import get_channel_layer
         from asgiref.sync import async_to_sync
+        from channels.layers import get_channel_layer
         channel_layer = get_channel_layer()
         if channel_layer:
             async_to_sync(channel_layer.group_send)(
@@ -430,5 +433,8 @@ def _notify_completion(relatorio):
                     'arquivo_url': relatorio.arquivo.url if relatorio.arquivo else None,
                 }
             )
-    except Exception as e:
-        logger.warning(f'Falha ao notificar WebSocket: {e}')
+    except ImportError:
+        # channels não instalado - ignora silenciosamente
+        pass
+    except Exception:
+        logger.warning('Falha ao notificar WebSocket', exc_info=True)

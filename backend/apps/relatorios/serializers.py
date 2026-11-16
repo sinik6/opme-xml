@@ -11,20 +11,20 @@ class RelatorioExportacaoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RelatorioExportacao
-        fields = [
+        fields = [  # noqa: RUF012
             'id', 'tipo', 'tipo_display', 'formato', 'formato_display',
             'filtros', 'unidade', 'unidade_nome',
             'arquivo', 'status', 'erro_mensagem', 'total_registros',
             'solicitado_por', 'solicitado_por_nome',
             'criado_em', 'concluido_em',
         ]
-        read_only_fields = ['id', 'arquivo', 'status', 'erro_mensagem', 'total_registros', 'solicitado_por', 'criado_em', 'concluido_em']
+        read_only_fields = ['id', 'arquivo', 'status', 'erro_mensagem', 'total_registros', 'solicitado_por', 'criado_em', 'concluido_em']  # noqa: RUF012
 
 class RelatorioExportacaoCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = RelatorioExportacao
-        fields = ['tipo', 'formato', 'filtros', 'unidade']
-        extra_kwargs = {
+        fields = ['tipo', 'formato', 'filtros', 'unidade']  # noqa: RUF012
+        extra_kwargs = {  # noqa: RUF012
             'unidade': {'required': True},
         }
 
@@ -33,5 +33,7 @@ class FiltroSalvoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FiltroSalvo
-        fields = ['id', 'nome', 'descricao', 'endpoint', 'parametros', 'usuario', 'usuario_nome', 'compartilhado', 'criado_em', 'atualizado_em']
-        read_only_fields = ['id', 'usuario', 'criado_em', 'atualizado_em']
+        fields = [  # noqa: RUF012
+            'id', 'nome', 'descricao', 'endpoint', 'parametros', 'usuario', 'usuario_nome', 'compartilhado', 'criado_em', 'atualizado_em',
+        ]
+        read_only_fields = ['id', 'usuario', 'criado_em', 'atualizado_em']  # noqa: RUF012

@@ -4,8 +4,9 @@ Testes para PDF Renderer - Feature 007
 
 import sys
 from decimal import Decimal
+from unittest.mock import MagicMock, Mock, patch
+
 from django.test import TestCase
-from unittest.mock import patch, MagicMock, Mock
 
 # Mock WeasyPrint antes de importar pdf_renderer
 # WeasyPrint precisa de libs nativas (GTK/Pango/Cairo) que não estão disponíveis no Windows CI
@@ -100,7 +101,7 @@ class TestPDFRenderer(TestCase):
         self.assertEqual(len(grupo_123['items']), 2)
         self.assertEqual(grupo_123['subtotal']['qtd'], 2)
         self.assertEqual(grupo_123['subtotal']['valor_total'], Decimal('136081.48'))
-        self.assertEqual(grupo_123['subtotal']['valor_glosado'], Decimal('136000'))
+        self.assertEqual(grupo_123['subtotal']['valor_glosado'], Decimal(136000))
         
         # Conta 456 tem 1 item
         grupo_456 = next(g for g in context['groups'] if g['conta'] == '456')
@@ -110,7 +111,7 @@ class TestPDFRenderer(TestCase):
         self.assertEqual(context['totals']['total_itens'], 3)
         self.assertEqual(context['totals']['total_contas'], 2)
         self.assertEqual(context['totals']['valor_total'], Decimal('136509.28'))
-        self.assertEqual(context['totals']['valor_glosado'], Decimal('136000'))
+        self.assertEqual(context['totals']['valor_glosado'], Decimal(136000))
         
         # Colunas definidas
         self.assertEqual(len(context['columns']), 11)
@@ -146,7 +147,7 @@ class TestPDFRenderer(TestCase):
         self.assertEqual(grupo['subtotal']['procedimento_codigo'], '30715016')
         self.assertEqual(grupo['subtotal']['qtd_itens'], 2)
         self.assertEqual(grupo['subtotal']['valor_total'], Decimal('136081.48'))
-        self.assertEqual(grupo['subtotal']['valor_glosado'], Decimal('136000'))
+        self.assertEqual(grupo['subtotal']['valor_glosado'], Decimal(136000))
         # Verifica com precisão aproximada (2 casas decimais)
         self.assertAlmostEqual(float(grupo['subtotal']['perc_glosa']), 99.94, places=2)
     
@@ -180,12 +181,12 @@ class TestPDFRenderer(TestCase):
         
         grupo_2003 = next(g for g in context['groups'] if g['motivo_codigo'] == '2003')
         self.assertEqual(grupo_2003['subtotal']['qtd'], 2)
-        self.assertEqual(grupo_2003['subtotal']['valor_glosado'], Decimal('156280'))
-        self.assertEqual(grupo_2003['subtotal']['perc_recuperacao'], Decimal('0'))
+        self.assertEqual(grupo_2003['subtotal']['valor_glosado'], Decimal(156280))
+        self.assertEqual(grupo_2003['subtotal']['perc_recuperacao'], Decimal(0))
         
         grupo_1705 = next(g for g in context['groups'] if g['motivo_codigo'] == '1705')
-        self.assertEqual(grupo_1705['subtotal']['perc_recuperacao'], Decimal('60'))
-        self.assertEqual(grupo_1705['subtotal']['perc_perda'], Decimal('40'))
+        self.assertEqual(grupo_1705['subtotal']['perc_recuperacao'], Decimal(60))
+        self.assertEqual(grupo_1705['subtotal']['perc_perda'], Decimal(40))
     
     def test_build_context_contas_medicas(self):
         """Testa builder para Contas Médicas."""
@@ -219,10 +220,10 @@ class TestPDFRenderer(TestCase):
         self.assertEqual(context['tipo'], 'contas_medicas')
         self.assertEqual(len(context['rows']), 2)
         self.assertEqual(context['totals']['total_contas'], 2)
-        self.assertEqual(context['totals']['valor_apresentado'], Decimal('15000'))
-        self.assertEqual(context['totals']['valor_glosado'], Decimal('3000'))
-        self.assertEqual(context['totals']['valor_recuperado'], Decimal('500'))
-        self.assertEqual(context['totals']['valor_pago'], Decimal('11500'))
+        self.assertEqual(context['totals']['valor_apresentado'], Decimal(15000))
+        self.assertEqual(context['totals']['valor_glosado'], Decimal(3000))
+        self.assertEqual(context['totals']['valor_recuperado'], Decimal(500))
+        self.assertEqual(context['totals']['valor_pago'], Decimal(11500))
     
     def test_build_context_pagamentos(self):
         """Testa builder para Pagamentos."""
@@ -260,7 +261,7 @@ class TestPDFRenderer(TestCase):
         
         grupo_lote001 = next(g for g in context['groups'] if g['lote'] == 'LOTE001')
         self.assertEqual(grupo_lote001['subtotal']['qtd'], 2)
-        self.assertEqual(grupo_lote001['subtotal']['valor_total'], Decimal('11500'))
+        self.assertEqual(grupo_lote001['subtotal']['valor_total'], Decimal(11500))
         
         grupo_lote002 = next(g for g in context['groups'] if g['lote'] == 'LOTE002')
         self.assertEqual(grupo_lote002['subtotal']['qtd'], 1)
@@ -341,7 +342,7 @@ class TestPDFRenderer(TestCase):
     def test_formatters(self):
         """Testa formatação de valores nos contextos."""
         # currency
-        val = Decimal('136000')
+        val = Decimal(136000)
         formatted = f"R$ {val:,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.')
         self.assertEqual(formatted, 'R$ 136.000,00')
         

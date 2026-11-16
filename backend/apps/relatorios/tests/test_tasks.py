@@ -5,10 +5,10 @@ Testes para Task Celery gerar_pdf_relatorio - Feature 007 T019
 import sys
 import unittest
 from decimal import Decimal
-from unittest.mock import patch, MagicMock, Mock
-from django.test import TestCase
+from unittest.mock import MagicMock, Mock, patch
+
 from django.contrib.auth import get_user_model
-from django.utils import timezone
+from django.test import TestCase
 
 # Mock WeasyPrint antes de importar tasks
 sys.modules['weasyprint'] = Mock()
@@ -19,17 +19,16 @@ sys.modules['weasyprint.text.fonts'] = Mock()
 sys.modules['weasyprint.text.ffi'] = Mock()
 sys.modules['weasyprint.css'] = Mock()
 
+from apps.relatorios.models import RelatorioExportacao
 from apps.relatorios.tasks import (
-    gerar_pdf_relatorio,
-    _serialize_row,
+    CHUNK_SIZE,
+    MAX_LINHAS,
+    PROGRESS_UPDATE_INTERVAL,
     _format_periodo,
     _get_importacao_hash,
-    MAX_LINHAS,
-    CHUNK_SIZE,
-    PROGRESS_UPDATE_INTERVAL,
+    _serialize_row,
 )
-from apps.relatorios.models import RelatorioExportacao
-from apps.unidades.models import Unidade, Convenio
+from apps.unidades.models import Convenio, Unidade
 
 User = get_user_model()
 
@@ -62,12 +61,12 @@ class TestTasksSerialization(TestCase):
             codigo_item='0000171520',
             descricao='FIO VICRYL',
             tipo_item='material_comum',
-            quantidade=Decimal('2'),
+            quantidade=Decimal(2),
             valor_unitario=Decimal('40.74'),
             valor_total=Decimal('81.48'),
             valor_liberado=Decimal('81.48'),
-            valor_glosado=Decimal('0'),
-            valor_recuperado=Decimal('0'),
+            valor_glosado=Decimal(0),
+            valor_recuperado=Decimal(0),
             linha_origem=1,
         )
 
@@ -98,8 +97,8 @@ class TestTasksSerialization(TestCase):
             codigo_item='88888883',
             descricao='OPME',
             tipo_item='agregado_mat_med_opme',
-            valor_total=Decimal('136000'),
-            valor_glosado=Decimal('136000'),
+            valor_total=Decimal(136000),
+            valor_glosado=Decimal(136000),
             linha_origem=1,
         )
 
@@ -109,8 +108,8 @@ class TestTasksSerialization(TestCase):
         self.assertEqual(row['valor_glosado'], '136000')
 
     def test_serialize_glosa_motivo(self):
-        from apps.glosas.models import Glosa, MotivoGlosa
         from apps.contas.models import ContaMedica, ItemConta
+        from apps.glosas.models import Glosa, MotivoGlosa
 
         motivo = MotivoGlosa.objects.create(codigo='2003', descricao='Material não coberto')
         conta = ContaMedica.objects.create(unidade=self.unidade, convenio=self.convenio, numero_conta='789')
@@ -119,8 +118,8 @@ class TestTasksSerialization(TestCase):
             item=item,
             motivo=motivo,
             status='pendente',
-            valor_glosado=Decimal('136000'),
-            valor_recuperado=Decimal('0'),
+            valor_glosado=Decimal(136000),
+            valor_recuperado=Decimal(0),
         )
 
         row = _serialize_row(glosa, 'glosa_motivo')
@@ -169,16 +168,14 @@ class TestTaskLimits(TestCase):
     @patch('apps.relatorios.filters.FilterEngine')
     def test_task_limite_50k_linhas(self, mock_filter_engine, mock_pdf_renderer):
         """Task deve falhar se query exceder 50k linhas."""
-        pass
 
     @patch('apps.relatorios.tasks.PDFRenderer')
     @patch('apps.relatorios.tasks.FilterEngine')
     @patch('apps.relatorios.tasks._get_base_queryset')
     def task_sucesso_basico(self, mock_get_base_qs, mock_filter_engine, mock_pdf_renderer):
         """Task deve completar com sucesso para relatório válido."""
-        from apps.relatorios.tasks import gerar_pdf_relatorio
 
-        relatorio = RelatorioExportacao.objects.create(
+        RelatorioExportacao.objects.create(
             tipo='itens_glosados',
             formato='pdf',
             filtros={},
@@ -201,12 +198,12 @@ class TestTaskLimits(TestCase):
         mock_item1.codigo_item = '001'
         mock_item1.descricao = 'TESTE'
         mock_item1.tipo_item = 'material_comum'
-        mock_item1.quantidade = Decimal('1')
-        mock_item1.valor_unitario = Decimal('100')
-        mock_item1.valor_total = Decimal('100')
-        mock_item1.valor_liberado = Decimal('100')
-        mock_item1.valor_glosado = Decimal('0')
-        mock_item1.valor_recuperado = Decimal('0')
+        mock_item1.quantidade = Decimal(1)
+        mock_item1.valor_unitario = Decimal(100)
+        mock_item1.valor_total = Decimal(100)
+        mock_item1.valor_liberado = Decimal(100)
+        mock_item1.valor_glosado = Decimal(0)
+        mock_item1.valor_recuperado = Decimal(0)
         mock_item1.motivo_glosa = ''
         mock_item1.justificativa = ''
         mock_item1.conta.unidade = None
@@ -277,9 +274,7 @@ class TestConstants(TestCase):
         self.assertEqual(MAX_LINHAS, 50_000)
 
     def test_chunk_size_constante(self):
-        from apps.relatorios.tasks import CHUNK_SIZE
         self.assertEqual(CHUNK_SIZE, 1000)
 
     def test_progress_update_interval_constante(self):
-        from apps.relatorios.tasks import PROGRESS_UPDATE_INTERVAL
         self.assertEqual(PROGRESS_UPDATE_INTERVAL, 500)

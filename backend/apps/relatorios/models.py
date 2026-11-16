@@ -55,7 +55,7 @@ class RelatorioExportacao(models.Model):
         db_table = 'relatorios_exportacao'
         verbose_name = _('relatório de exportação')
         verbose_name_plural = _('relatórios de exportação')
-        ordering = ['-criado_em']
+        ordering = ['-criado_em']  # noqa: RUF012
 
     def __str__(self):
         return f"{self.get_tipo_display()} ({self.formato.upper()}) - {self.criado_em:%d/%m/%Y %H:%M}"
@@ -80,7 +80,7 @@ class FiltroSalvo(models.Model):
         db_table = 'filtros_salvos'
         verbose_name = _('filtro salvo')
         verbose_name_plural = _('filtros salvos')
-        ordering = ['-criado_em']
+        ordering = ['-criado_em']  # noqa: RUF012
 
     def __str__(self):
         return self.nome

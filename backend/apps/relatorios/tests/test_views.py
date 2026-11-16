@@ -3,22 +3,20 @@ Testes para Views de Relatórios - Feature 007 T023
 """
 
 import sys
-from decimal import Decimal
-from unittest.mock import patch, MagicMock, Mock, PropertyMock
-from django.test import TestCase, override_settings
+from unittest.mock import MagicMock, Mock, patch
+
 from django.contrib.auth import get_user_model
-from django.utils import timezone
-from rest_framework.test import APIClient
+from django.test import TestCase, override_settings
 from rest_framework import status
+from rest_framework.test import APIClient
 
 # Mock WeasyPrint
 sys.modules['weasyprint'] = Mock()
 sys.modules['weasyprint.HTML'] = Mock()
 sys.modules['weasyprint.CSS'] = Mock()
 
-from apps.relatorios.models import RelatorioExportacao, FiltroSalvo
-from apps.unidades.models import Unidade, Convenio
-from apps.contas.models import ItemConta
+from apps.relatorios.models import FiltroSalvo, RelatorioExportacao
+from apps.unidades.models import Convenio, Unidade
 
 User = get_user_model()
 
@@ -100,11 +98,11 @@ class TestRelatorioViews(TestCase):
         # (self.user já tem unidade1 e unidade2, então remove unidade2)
         self.user.unidades.remove(self.unidade2)
         
-        rel1 = RelatorioExportacao.objects.create(
+        RelatorioExportacao.objects.create(
             tipo='itens_glosados', formato='pdf', filtros={},
             unidade=self.unidade1, solicitado_por=self.user, status='concluido'
         )
-        rel2 = RelatorioExportacao.objects.create(
+        RelatorioExportacao.objects.create(
             tipo='itens_glosados', formato='pdf', filtros={},
             unidade=self.unidade2, solicitado_por=self.user, status='concluido'  # mesmo user, mas unidade2
         )
@@ -214,7 +212,7 @@ class TestDownloadView(TestCase):
 
     def test_download_outra_unidade_403(self):
         """Usuário não pode baixar relatório de outra unidade."""
-        outra_unidade = Unidade.objects.create(
+        Unidade.objects.create(
             nome='Outro Hospital', cnpj='98765432000195', codigo_sus='999'
         )
         relatorio = RelatorioExportacao.objects.create(
@@ -248,7 +246,6 @@ class TestPreviewView(TestCase):
 
     def test_preview_retorna_100_registros(self):
         """Preview retorna JSON com 100 registros filtrados."""
-        from apps.relatorios.filters import FilterEngine
         relatorio = RelatorioExportacao.objects.create(
             tipo='itens_glosados', formato='pdf', filtros={},
             unidade=self.unidade, solicitado_por=self.user,

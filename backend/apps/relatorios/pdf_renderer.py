@@ -8,9 +8,10 @@ Suporta streaming para datasets grandes.
 
 import os
 from decimal import Decimal
-from typing import Any, Iterator
+from typing import Any
+
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from weasyprint import HTML, CSS
+from weasyprint import CSS, HTML
 
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), 'templates')
 
@@ -374,7 +375,7 @@ class PDFRenderer:
             }
             subtotal['perc_glosa'] = (
                 (subtotal['valor_glosado'] / subtotal['valor_total'] * 100) 
-                if subtotal['valor_total'] > 0 else Decimal('0')
+                if subtotal['valor_total'] > 0 else Decimal(0)
             )
             
             groups.append({
@@ -429,7 +430,7 @@ class PDFRenderer:
             }
             subtotal['perc_recuperacao'] = (
                 (subtotal['valor_recuperado'] / subtotal['valor_glosado'] * 100) 
-                if subtotal['valor_glosado'] > 0 else Decimal('0')
+                if subtotal['valor_glosado'] > 0 else Decimal(0)
             )
             subtotal['perc_perda'] = 100 - subtotal['perc_recuperacao']
             

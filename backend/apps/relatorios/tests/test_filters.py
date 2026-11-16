@@ -2,14 +2,16 @@
 Testes para Filter Engine - Feature 007
 """
 
-from decimal import Decimal
 from django.test import TestCase
-from django.db.models import QuerySet
 
 from apps.relatorios.filters import (
-    FilterEngine, FilterField, FilterValidationError,
-    FILTER_SCHEMAS, get_filter_engine, get_schema_dict,
     FILTER_SCHEMA_ITENS_GLOSADOS,
+    FILTER_SCHEMAS,
+    FilterEngine,
+    FilterField,
+    FilterValidationError,
+    get_filter_engine,
+    get_schema_dict,
 )
 
 
@@ -68,17 +70,17 @@ class TestFilterEngineValidation(TestCase):
         filtros = {
             'valor_glosado__gte': 'nao-e-decimal',  # string inválida para decimal
         }
-        valido, erros = self.engine.validate(filtros)
+        _valido, _erros = self.engine.validate(filtros)
         # O validator de decimal aceita string, mas vamos testar com tipo realmente inválido
         # Para decimal, strings são aceitas. Vamos testar com lista onde espera string.
         filtros2 = {
             'conta__paciente_ref': ['lista', 'em vez de string'],
         }
-        valido, erros = self.engine.validate(filtros2)
+        _valido, _erros = self.engine.validate(filtros2)
         # paciente_ref é exact/string, mas recebe lista - deve falhar na validação de tipo
         # Na implementação atual, string validator aceita qualquer coisa via str()
         # Então testamos com range que espera dict
-        pass  # O tipo 'list' aceita qualquer coisa e converte para list
+        # O tipo 'list' aceita qualquer coisa e converte para list
     
     def test_range_requer_min_ou_max(self):
         """Range deve ter min ou max."""
@@ -119,7 +121,7 @@ class TestFilterEngineValidation(TestCase):
             'page_size': 100,              # não está no schema
             'campo_inexistente': 'valor',  # não está no schema
         }
-        valido, erros = self.engine.validate(filtros)
+        valido, _erros = self.engine.validate(filtros)
         self.assertTrue(valido)  # Não deve falhar por campos extras
     
     def test_valores_none_e_vazios_sao_ignorados(self):
@@ -129,7 +131,7 @@ class TestFilterEngineValidation(TestCase):
             'tipo_item': None,
             'valor_glosado__gte': '100',
         }
-        valido, erros = self.engine.validate(filtros)
+        valido, _erros = self.engine.validate(filtros)
         self.assertTrue(valido)
 
 

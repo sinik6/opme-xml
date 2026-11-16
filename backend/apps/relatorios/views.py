@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.db.models import Count, Q, Sum
 from django.http import FileResponse
 from django_filters.rest_framework import DjangoFilterBackend
@@ -11,6 +13,7 @@ from apps.glosas.models import Glosa
 from apps.importacao.models import LinhaImportacaoErro
 from apps.pagamentos.models import Pagamento
 
+from .filters import FILTER_SCHEMAS, FilterEngine
 from .models import FiltroSalvo, RelatorioExportacao, TipoRelatorio
 from .serializers import (
     FiltroSalvoSerializer,
@@ -21,12 +24,12 @@ from .tasks import gerar_pdf_relatorio
 
 
 class RelatorioExportacaoViewSet(viewsets.ModelViewSet):
-    queryset = RelatorioExportacao.objects.select_related('unidade', 'solicitado_por').all()
-    permission_classes = [permissions.IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ['tipo', 'formato', 'status', 'unidade']
-    search_fields = ['filtros']
-    ordering = ['-criado_em']
+    queryset: ClassVar = RelatorioExportacao.objects.select_related('unidade', 'solicitado_por').all()
+    permission_classes: ClassVar = [permissions.IsAuthenticated]
+    filter_backends: ClassVar = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_fields: ClassVar = ['tipo', 'formato', 'status', 'unidade']
+    search_fields: ClassVar = ['filtros']
+    ordering: ClassVar = ['-criado_em']
 
     def get_serializer_class(self):
         if self.action == 'create':
@@ -83,8 +86,6 @@ class RelatorioExportacaoViewSet(viewsets.ModelViewSet):
         relatorio = self.get_object()
         
         # Usa FilterEngine para buscar preview (primeiros 100)
-        from .filters import FilterEngine, FILTER_SCHEMAS
-        
         schema = FILTER_SCHEMAS.get(relatorio.tipo)
         if not schema:
             return Response({'error': 'Tipo não suportado'}, status=400)
@@ -326,13 +327,13 @@ class RelatorioExportacaoViewSet(viewsets.ModelViewSet):
 
 
 class FiltroSalvoViewSet(viewsets.ModelViewSet):
-    queryset = FiltroSalvo.objects.select_related('usuario').all()
-    serializer_class = FiltroSalvoSerializer
-    permission_classes = [permissions.IsAuthenticated]
-    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ['endpoint', 'compartilhado']
-    search_fields = ['nome', 'descricao']
-    ordering = ['-criado_em']
+    queryset: ClassVar = FiltroSalvo.objects.select_related('usuario').all()
+    serializer_class: ClassVar = FiltroSalvoSerializer
+    permission_classes: ClassVar = [permissions.IsAuthenticated]
+    filter_backends: ClassVar = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_fields: ClassVar = ['endpoint', 'compartilhado']
+    search_fields: ClassVar = ['nome', 'descricao']
+    ordering: ClassVar = ['-criado_em']
 
     def get_queryset(self):
         user = self.request.user

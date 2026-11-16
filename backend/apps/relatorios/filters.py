@@ -7,8 +7,9 @@ Suporta: exact, in, range, gte, lte, isnull, icontains
 """
 
 from dataclasses import dataclass
-from typing import Any
-from django.db.models import QuerySet, Q
+from typing import Any, ClassVar
+
+from django.db.models import QuerySet
 
 
 @dataclass
@@ -58,7 +59,7 @@ class FilterEngine:
     """
     
     # Mapeamento de tipo -> callable de validação/conversão
-    TYPE_VALIDATORS = {
+    TYPE_VALIDATORS: ClassVar[dict[str, Any]] = {
         'string': lambda v: str(v) if v is not None else None,
         'integer': lambda v: int(v) if v is not None else None,
         'decimal': lambda v: v if v is not None else None,
@@ -69,7 +70,7 @@ class FilterEngine:
     }
     
     # Lookups suportados
-    LOOKUP_HANDLERS = {
+    LOOKUP_HANDLERS: ClassVar[dict[str, Any]] = {
         'exact': lambda qs, field, value: qs.filter(**{field: value}),
         'in': lambda qs, field, value: qs.filter(**{f'{field}__in': value}) if value else qs,
         'gte': lambda qs, field, value: qs.filter(**{f'{field}__gte': value}),
@@ -170,8 +171,24 @@ class FilterEngine:
         if field_def.lookup == 'range':
             if not isinstance(value, dict):
                 return "Range deve ser objeto {min, max}"
-            if 'min' not in value and 'max' not in value:
-                return "Range deve ter min ou max"
+            # Verificar se tem min ou max válidos (não None, não string vazia)
+            has_min = 'min' in value and value['min'] is not None and value['min'] != ''
+            has_max = 'max' in value and value['max'] is not None and value['max'] != ''
+            if not has_min and not has_max:
+                return "Range deve ter min ou max válidos"
+            # Validar min/max se fornecidos
+            for key in ('min', 'max'):
+                if key in value and value[key] is not None and value[key] != '':
+                    validator = self.TYPE_VALIDATORS.get(field_def.type)
+                    if validator:
+                        try:
+                            validator(value[key])
+                        except (ValueError, TypeError) as e:
+                            return f"Valor inválido para {key}: {e}"
+        elif field_def.lookup in ('gte', 'lte'):
+            # gte/lte não aceitam dict - devem ser valores simples
+            if isinstance(value, dict):
+                return f"Lookup '{field_def.lookup}' não aceita objeto, use valor simples ou range (min/max)"
         elif field_def.lookup == 'in':
             if not isinstance(value, (list, tuple)):
                 return "Lookup 'in' requer lista"
@@ -234,7 +251,7 @@ class FilterEngine:
                             qs = handler(qs, field_def.field, 0)
                         else:
                             qs = handler(qs, field_def.field, value)
-                    except Exception as e:
+                    except (ValueError, TypeError, ArithmeticError) as e:
                         # Erro no handler = valor inválido que passou na validação
                         raise FilterValidationError([
                             f"Erro aplicando filtro {param_name}={value}: {e}"
