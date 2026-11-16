@@ -15,6 +15,31 @@ from weasyprint import HTML, CSS
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), 'templates')
 
 
+def _floatformat(value: Any, precision: int = 2) -> str:
+    """Jinja2 filter para formatar Decimal/float com precisão fixa (similar a Django floatformat)."""
+    if value is None:
+        return ''
+    try:
+        from decimal import Decimal, InvalidOperation
+        d = Decimal(str(value))
+        fmt = f'{{:,.{precision}f}}'
+        return fmt.format(d).replace(',', 'X').replace('.', ',').replace('X', '.')
+    except (InvalidOperation, ValueError, TypeError):
+        return str(value)
+
+
+def _floatformat_raw(value: Any, precision: int = 2) -> str:
+    """Versão sem formatação monetária (apenas ponto decimal)."""
+    if value is None:
+        return ''
+    try:
+        from decimal import Decimal, InvalidOperation
+        d = Decimal(str(value))
+        return f'{d:.{precision}f}'
+    except (InvalidOperation, ValueError, TypeError):
+        return str(value)
+
+
 class PDFRenderer:
     """
     Renderiza relatórios HTML → PDF usando WeasyPrint.
@@ -32,6 +57,9 @@ class PDFRenderer:
             trim_blocks=True,
             lstrip_blocks=True,
         )
+        # Registra filtros customizados
+        self.jinja_env.filters['floatformat'] = _floatformat
+        self.jinja_env.filters['floatformat_raw'] = _floatformat_raw
         # CSS base para todos os relatórios
         self.base_css = CSS(string=self._get_base_css())
     

@@ -18,17 +18,17 @@
         {% for item in group.items %}
         <tr>
             {% for col in columns %}
-            <td class="{{ col.class|default:'' }}">
+            <td class="{{ col.class|default('') }}">
                 {% set val = item.get(col.field) %}
                 {% if col.format == 'currency' %}
                     {% if val is not none %}
-                        R$ {{ val|floatformat:2|floatformat:"g" }}
+                        R$ {{ val|floatformat(2) }}
                     {% else %}
                         —
                     {% endif %}
                 {% elif col.format == 'decimal' %}
                     {% if val is not none %}
-                        {{ val|floatformat:3|floatformat:"g" }}
+                        {{ val|floatformat(3) }}
                     {% else %}
                         —
                     {% endif %}
@@ -40,13 +40,13 @@
                     {% endif %}
                 {% elif col.format == 'percent' %}
                     {% if val is not none %}
-                        {{ val|floatformat:2 }}%
+                        {{ val|floatformat(2) }}%
                     {% else %}
                         —
                     {% endif %}
                 {% elif col.format == 'date' %}
                     {% if val %}
-                        {{ val|date:"d/m/Y" }}
+                        {{ val|date("d/m/Y") }}
                     {% else %}
                         —
                     {% endif %}
@@ -57,7 +57,7 @@
                         —
                     {% endif %}
                 {% else %}
-                    {{ val|default:"—" }}
+                    {{ val|default("—") }}
                 {% endif %}
             </td>
             {% endfor %}
@@ -68,10 +68,10 @@
         <tr class="subtotal">
             <td colspan="2">Subtotal Conta {{ group.conta }} ({{ group.subtotal.qtd }} itens)</td>
             <td class="number">{{ group.subtotal.qtd }}</td>
-            <td class="currency">R$ {{ group.subtotal.valor_total|floatformat:2 }}</td>
-            <td class="currency">R$ {{ group.subtotal.valor_liberado|floatformat:2 }}</td>
-            <td class="currency">R$ {{ group.subtotal.valor_glosado|floatformat:2 }}</td>
-            <td class="currency">R$ {{ group.subtotal.valor_recuperado|floatformat:2 }}</td>
+            <td class="currency">R$ {{ group.subtotal.valor_total|floatformat(2) }}</td>
+            <td class="currency">R$ {{ group.subtotal.valor_liberado|floatformat(2) }}</td>
+            <td class="currency">R$ {{ group.subtotal.valor_glosado|floatformat(2) }}</td>
+            <td class="currency">R$ {{ group.subtotal.valor_recuperado|floatformat(2) }}</td>
             <td colspan="4"></td>
         </tr>
     </tbody>
@@ -84,10 +84,10 @@
         <tr class="totals">
             <td colspan="2">TOTAL GERAL ({{ totals.total_contas }} contas, {{ totals.total_itens }} itens)</td>
             <td class="number">{{ totals.total_itens }}</td>
-            <td class="currency">R$ {{ totals.valor_total|floatformat:2 }}</td>
-            <td class="currency">R$ {{ totals.valor_liberado|floatformat:2 }}</td>
-            <td class="currency">R$ {{ totals.valor_glosado|floatformat:2 }}</td>
-            <td class="currency">R$ {{ totals.valor_recuperado|floatformat:2 }}</td>
+            <td class="currency">R$ {{ totals.valor_total|floatformat(2) }}</td>
+            <td class="currency">R$ {{ totals.valor_liberado|floatformat(2) }}</td>
+            <td class="currency">R$ {{ totals.valor_glosado|floatformat(2) }}</td>
+            <td class="currency">R$ {{ totals.valor_recuperado|floatformat(2) }}</td>
             <td colspan="4"></td>
         </tr>
     </tfoot>
