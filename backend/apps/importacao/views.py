@@ -19,7 +19,15 @@ from .serializers import (
     LinhaImportacaoErroSerializer,
     MapeamentoColunaSerializer,
 )
-from .tasks import processar_xlsx
+from .tasks import processar_xlsx, processar_xml
+
+
+def _detectar_tipo_arquivo(nome_arquivo: str) -> str:
+    """Detecta o tipo de arquivo pela extensão."""
+    nome_lower = nome_arquivo.lower()
+    if nome_lower.endswith('.xml'):
+        return 'xml'
+    return 'xlsx'
 
 
 class ImportacaoUploadView(viewsets.GenericViewSet):
@@ -34,6 +42,9 @@ class ImportacaoUploadView(viewsets.GenericViewSet):
         unidade_id = serializer.validated_data['unidade_id']
         convenio_id = serializer.validated_data.get('convenio_id')
         force = serializer.validated_data.get('force', False)
+        
+        # Detectar tipo de arquivo pela extensão
+        tipo_arquivo = _detectar_tipo_arquivo(file.name)
         
         file.seek(0)
         file_hash = hashlib.sha256(file.read()).hexdigest()
@@ -57,7 +68,7 @@ class ImportacaoUploadView(viewsets.GenericViewSet):
         importacao = ArquivoImportacao.objects.create(
             unidade_id=unidade_id,
             convenio_id=convenio_id,
-            tipo_arquivo='xlsx',
+            tipo_arquivo=tipo_arquivo,
             nome_original=file.name,
             hash_sha256=file_hash,
             tamanho_bytes=file.size,
@@ -67,12 +78,17 @@ class ImportacaoUploadView(viewsets.GenericViewSet):
         
         importacao.arquivo_original.save(file.name, file, save=True)
         
-        processar_xlsx.delay(str(importacao.id))
+        # Disparar task apropriada baseada no tipo de arquivo
+        if tipo_arquivo == 'xml':
+            processar_xml.delay(str(importacao.id))
+        else:
+            processar_xlsx.delay(str(importacao.id))
         
         return Response({
             'importacao_id': str(importacao.id),
             'status': importacao.status,
-            'message': 'Arquivo recebido. Processamento iniciado em background.'
+            'tipo_arquivo': tipo_arquivo,
+            'message': f'Arquivo {tipo_arquivo.upper()} recebido. Processamento iniciado em background.'
         }, status=status.HTTP_202_ACCEPTED)
 
 
@@ -149,18 +165,25 @@ class MapeamentoColunaViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['post'], url_path='detectar')
     def detectar(self, request):
         """
-        Detecta mapeamento automático baseado nos headers do arquivo.
-        Body: {"headers": ["Conta", "Senha", ...], "tipo_arquivo": "xlsx", "unidade_id": "uuid", "convenio_id": "uuid?"}
+        Detecta mapeamento automático baseado nos headers do arquivo (XLSX) 
+        ou retorna mapeamento fixo para XML TISS.
+        Body: {"headers": ["Conta", "Senha", ...], "tipo_arquivo": "xlsx|xml", "unidade_id": "uuid", "convenio_id": "uuid?"}
         Retorna: {"existe": bool, "mapeamento_sugerido": {...}, "score": float, "headers_nao_mapeados": [...]} ou {"existe": True, "mapeamento": {...}, "nome": "..."}
         """
-        headers = request.data.get('headers', [])
         tipo = request.data.get('tipo_arquivo', 'xlsx')
         unidade_id = request.data.get('unidade_id')
         convenio_id = request.data.get('convenio_id')
         
+        # Para XML TISS, não precisa de headers - estrutura é fixa
+        if tipo == 'xml':
+            return self._detectar_xml_tiss(unidade_id, convenio_id)
+        
+        # Para XLSX, usa detecção baseada em headers
+        headers = request.data.get('headers', [])
+        
         if not headers:
             return Response({
-                'error': {'code': 400, 'message': 'headers é obrigatório', 'details': {}}
+                'error': {'code': 400, 'message': 'headers é obrigatório para arquivos XLSX', 'details': {}}
             }, status=status.HTTP_400_BAD_REQUEST)
         
         if not unidade_id:
@@ -183,7 +206,6 @@ class MapeamentoColunaViewSet(viewsets.ModelViewSet):
             try:
                 convenio = Convenio.objects.get(id=convenio_id)
             except (ValueError, Convenio.DoesNotExist):
-                # Convênio não encontrado - continua sem convenio para buscar fallback
                 convenio = None
         
         # Busca mapeamento existente ativo
@@ -195,7 +217,6 @@ class MapeamentoColunaViewSet(viewsets.ModelViewSet):
         if convenio:
             queryset = queryset.filter(convenio=convenio)
         else:
-            # Fallback: sem convênio específico
             queryset = queryset.filter(convenio__isnull=True)
         
         mapeamento_existente = queryset.first()
@@ -207,7 +228,7 @@ class MapeamentoColunaViewSet(viewsets.ModelViewSet):
                 'id': str(mapeamento_existente.id)
             })
         
-        # Detecta automaticamente
+        # Detecta automaticamente para XLSX
         from apps.importacao.parsers.xlsx_parser import XLSXParser
         parser = XLSXParser(None)
         parser.headers_detectados = headers
@@ -226,4 +247,80 @@ class MapeamentoColunaViewSet(viewsets.ModelViewSet):
             'score': round(score, 2),
             'headers_nao_mapeados': headers_nao_mapeados,
             'campos_obrigatorios_faltando': [c for c in ['conta', 'senha', 'codigo_item', 'descricao', 'valor_total'] if c not in mapeamento.values()]
+        })
+
+    def _detectar_xml_tiss(self, unidade_id, convenio_id):
+        """Retorna mapeamento fixo para XML TISS DEMONSTRATIVO_ANALISE_CONTA."""
+        from apps.unidades.models import Unidade, Convenio
+        
+        if not unidade_id:
+            return Response({
+                'error': {'code': 400, 'message': 'unidade_id é obrigatório', 'details': {}}
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            unidade = Unidade.objects.get(id=unidade_id)
+        except (ValueError, Unidade.DoesNotExist):
+            return Response({
+                'error': {'code': 404, 'message': 'Unidade não encontrada', 'details': {}}
+            }, status=status.HTTP_404_NOT_FOUND)
+        
+        convenio = None
+        if convenio_id:
+            try:
+                convenio = Convenio.objects.get(id=convenio_id)
+            except (ValueError, Convenio.DoesNotExist):
+                convenio = None
+        
+        # Busca mapeamento existente ativo para XML
+        queryset = MapeamentoColuna.objects.filter(
+            unidade=unidade,
+            tipo_arquivo='xml',
+            ativo=True
+        )
+        if convenio:
+            queryset = queryset.filter(convenio=convenio)
+        else:
+            queryset = queryset.filter(convenio__isnull=True)
+        
+        mapeamento_existente = queryset.first()
+        if mapeamento_existente:
+            return Response({
+                'existe': True,
+                'mapeamento': mapeamento_existente.mapeamento,
+                'nome': mapeamento_existente.nome,
+                'id': str(mapeamento_existente.id)
+            })
+        
+        # Mapeamento fixo para TISS XML (estrutura conhecida)
+        # Como XML tem estrutura fixa, o "mapeamento" aqui documenta os campos extraídos
+        mapeamento_tiss = {
+            'numeroGuiaPrestador': 'conta',
+            'numeroGuiaOperadora': 'senha',
+            'numeroCarteira': 'paciente',
+            'codigoTabela': 'codigo_tabela',
+            'codigoProcedimento': 'codigo_item',
+            'descricaoProcedimento': 'descricao',
+            'valorProcessado': 'valor_total',
+            'valorLiberado': 'valor_liberado',
+            'valorGlosa': 'valor_glosado',
+            'tipoGlosa': 'motivo_glosa',
+            'qtdExecutada': 'quantidade',
+            'dataRealizacao': 'data_atendimento',
+            'sequencialItem': 'sequencial_item',
+        }
+        
+        # Campos contextuais extraídos automaticamente
+        campos_contexto = [
+            'protocolo', 'lote', 'data_protocolo', 'demonstrativo_numero',
+            'demonstrativo_data', 'operadora_nome', 'operadora_cnpj',
+            'prestador_cnpj', 'prestador_cnes'
+        ]
+        
+        return Response({
+            'existe': False,
+            'mapeamento_sugerido': mapeamento_tiss,
+            'score': 1.0,  # XML TISS tem estrutura fixa, score máximo
+            'campos_contexto': campos_contexto,
+            'observacao': 'XML TISS DEMONSTRATIVO_ANALISE_CONTA - estrutura fixa, não requer mapeamento de colunas'
         })

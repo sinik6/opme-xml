@@ -1,0 +1,203 @@
+ESTRUTURA DO XML TISS - DEMONSTRATIVO_ANALISE_CONTA
+===================================================
+
+ans:mensagemTISS
+├── ans:cabecalho
+│   ├── ans:identificacaoTransacao
+│   │   ├── ans:tipoTransacao = "DEMONSTRATIVO_ANALISE_CONTA"
+│   │   ├── ans:sequencialTransacao = "1"
+│   │   ├── ans:dataRegistroTransacao = "2026-11-13"
+│   │   └── ans:horaRegistroTransacao = "14:08:00.4173912-03:00"
+│   ├── ans:origem
+│   │   └── ans:registroANS = "347361"
+│   ├── ans:destino
+│   │   └── ans:identificacaoPrestador
+│   │       └── ans:codigoPrestadorNaOperadora = "002092"
+│   └── ans:Padrao = "4.03.00"
+│
+└── ans:operadoraParaPrestador
+    └── ans:demonstrativosRetorno
+        └── ans:demonstrativoAnaliseConta
+            ├── ans:cabecalhoDemonstrativo
+            │   ├── ans:registroANS = "347361"
+            │   ├── ans:numeroDemonstrativo = "5443639"
+            │   ├── ans:nomeOperadora = "SERVIR  PLANO DE SAUDE"
+            │   ├── ans:numeroCNPJ = "26894022000136"
+            │   └── ans:dataEmissao = "2026-11-13"
+            │
+            ├── ans:dadosPrestador
+            │   ├── ans:dadosContratado
+            │   │   └── ans:cnpjContratado = "25016319000136"
+            │   └── ans:CNES = "9202749"
+            │
+            └── ans:dadosConta
+                ├── ans:dadosProtocolo  ← LOTE 1
+                │   ├── ans:numeroLotePrestador = "83455"
+                │   ├── ans:numeroProtocolo = "156717"
+                │   ├── ans:dataProtocolo = "2026-07-01"
+                │   ├── ans:situacaoProtocolo = "6"
+                │   ├── ans:valorInformadoProtocolo = "10063.0"
+                │   ├── ans:valorProcessadoProtocolo = "10063.0"
+                │   ├── ans:valorLiberadoProtocolo = "10063.0"
+                │   │
+                │   └── ans:relacaoGuias  ← CONTA/GUIA 1
+                │       ├── ans:numeroGuiaPrestador = "3722700"
+                │       ├── ans:numeroGuiaOperadora = "003722700"
+                │       ├── ans:senha = "3722700154"
+                │       ├── ans:numeroCarteira = "1860688631122"
+                │       ├── ans:dataInicioFat = "2026-05-05"
+                │       ├── ans:dataFimFat = "2026-05-05"
+                │       ├── ans:situacaoGuia = "6"
+                │       ├── ans:valorInformadoGuia = "427.8"
+                │       ├── ans:valorProcessadoGuia = "427.8"
+                │       ├── ans:valorLiberadoGuia = "427.8"
+                │       │
+                │       └── ans:detalhesGuia  ← ITEM 1
+                │           ├── ans:sequencialItem = "1"
+                │           ├── ans:dataRealizacao = "2026-05-05"
+                │           ├── ans:procedimento
+                │           │   ├── ans:codigoTabela = "22"
+                │           │   ├── ans:codigoProcedimento = "10101038"
+                │           │   └── ans:descricaoProcedimento = "PCT-COMP - ATENDIMENTO..."
+                │           ├── ans:valorInformado = "427.8"
+                │           ├── ans:qtdExecutada = "1"
+                │           ├── ans:valorProcessado = "427.8"
+                │           └── ans:valorLiberado = "427.8"
+                │
+                │       └── ans:detalhesGuia  ← ITEM 2
+                │           ...
+                │
+                ├── ans:dadosProtocolo  ← LOTE 2
+                │   ├── ans:numeroLotePrestador = "83869"
+                │   ├── ans:numeroProtocolo = "157560"
+                │   ├── ans:dataProtocolo = "2026-07-06"
+                │   │
+                │   └── ans:relacaoGuias  ← CONTA COM GLOSA/OPME
+                │       ├── ans:numeroGuiaPrestador = "3754204"
+                │       │
+                │       └── ans:detalhesGuia  ← ITEM COM OPME AGREGADO
+                │           ├── ans:sequencialItem = "6"
+                │           ├── ans:procedimento
+                │           │   ├── ans:codigoTabela = "19"
+                │           │   ├── ans:codigoProcedimento = "88888883"  ← OPME AGREGADO
+                │           │   └── ans:descricaoProcedimento = "OPME"
+                │           ├── ans:valorInformado = "136000"
+                │           ├── ans:qtdExecutada = "2"
+                │           ├── ans:valorProcessado = "136000"
+                │           ├── ans:valorLiberado = "0"
+                │           │
+                │           └── ans:relacaoGlosa  ← GLOSA EXPLÍCITA
+                │               ├── ans:valorGlosa = "136000"
+                │               └── ans:tipoGlosa = "2003"
+                │
+                │           └── ans:detalhesGuia  ← OUTRO OPME AGREGADO
+                │               ├── ans:codigoProcedimento = "88888883"
+                │               ├── ans:valorInformado = "20280"
+                │               ├── ans:valorProcessado = "20280"
+                │               ├── ans:valorLiberado = "0"
+                │               └── ans:relacaoGlosa
+                │                   ├── ans:valorGlosa = "20280"
+                │                   └── ans:tipoGlosa = "2003"
+                │
+                │           └── ans:detalhesGuia  ← MATERIAIS (tabela 19)
+                │               ├── ans:codigoProcedimento = "0000171520"
+                │               ├── ans:descricaoProcedimento = "FIO VICRYL PLUS FECH.GERAL"
+                │               ├── ans:valorProcessado = "81.48"
+                │               └── ans:valorLiberado = "81.48"
+                │
+                │           └── ans:detalhesGuia  ← MEDICAMENTOS (tabela 20)
+                │               ├── ans:codigoProcedimento = "2000060829"
+                │               ├── ans:descricaoProcedimento = "AGUA P/INJECAO"
+                │               ├── ans:valorProcessado = "2.44"
+                │               └── ans:valorLiberado = "2.44"
+                │
+                └── ... (mais protocolos)
+
+
+FLUXO DE PARSING DO SISTEMA
+===========================
+
+XML TISS (arquivo)
+       │
+       ▼
+XMLParser.parse()
+       │
+       ├── Extrai cabecalhoDemonstrativo → contexto global
+       │       (operadora, prestador, demonstrativo #, data)
+       │
+       ├── Extrai dadosPrestador → CNPJ, CNES
+       │
+       └── Para cada dadosProtocolo (lote):
+               │
+               ├── Extrai: numeroLotePrestador, numeroProtocolo, dataProtocolo
+               │
+               └── Para cada relacaoGuias (conta):
+                       │
+                       ├── Extrai: numeroGuiaPrestador (conta), numeroGuiaOperadora (senha),
+                       │         numeroCarteira (paciente), datas, totais da guia
+                       │
+                       └── Para cada detalhesGuia (item):
+                               │
+                               ├── Extrai procedimento:
+                               │       codigoTabela, codigoProcedimento, descricaoProcedimento
+                               │
+                               ├── Extrai valores:
+                               │       valorInformado, qtdExecutada, valorProcessado, valorLiberado
+                               │
+                               ├── Extrai data: dataRealizacao, sequencialItem
+                               │
+                               ├── Se existe relacaoGlosa:
+                               │       valorGlosa, tipoGlosa
+                               │
+                               ├── Monta dicionário normalizado:
+                               │       {
+                               │         'conta': numeroGuiaPrestador,
+                               │         'senha': numeroGuiaOperadora,
+                               │         'paciente': numeroCarteira,
+                               │         'codigo_item': codigoProcedimento,
+                               │         'descricao': descricaoProcedimento,
+                               │         'codigo_tabela': codigoTabela,
+                               │         'valor_total': valorProcessado,
+                               │         'valor_liberado': valorLiberado,
+                               │         'valor_glosado': valorGlosa OU (valorProcessado - valorLiberado),
+                               │         'motivo_glosa': tipoGlosa,
+                               │         'quantidade': qtdExecutada,
+                               │         'data_atendimento': dataRealizacao,
+                               │         'protocolo': numeroProtocolo,
+                               │         'lote': numeroLotePrestador,
+                               │         'demonstrativo_numero': ...,
+                               │         'operadora_nome': ...,
+                               │         ...
+                               │       }
+                               │
+                               ├── Classifica tipo_item:
+                               │       88888883 → AGREGADO_MAT_MED_OPME (score 100)
+                               │       tabela 20 → MEDICAMENTO (score 75)
+                               │       tabela 19 → MATERIAL_COMUM (score 75)
+                               │       8 dígitos → TAXA_DIARIA (score 70)
+                               │       0000* (10 dígitos) → MATERIAL_COMUM (score 80)
+                               │       demais → OUTRO (score 0)
+                               │
+                               ├── Valida campos obrigatórios
+                               ├── Detecta duplicidade
+                               └── Yield item para processamento em lote
+
+
+ESTATÍSTICAS DO ARQUIVO demonstrativo_servicos_1.xml
+====================================================
+
+Total de itens: 4.121
+├── Protocolos (lotes): 2
+├── Guias/Contas: ~35
+└── Itens por classificação:
+    ├── MEDICAMENTO (tabela 20): 1.829
+    ├── MATERIAL_COMUM (tabela 19): 1.317
+    ├── TAXA_DIARIA (TUSS 8 dígitos): 883
+    ├── AGREGADO_MAT_MED_OPME (88888883): 9  ← OPME glosado
+    └── OUTRO: 83
+
+Valores:
+├── Processado: R$ 49.825.245,00
+├── Liberado:   R$ 48.124.334,00
+├── Glosa:      R$ 1.688.158,00 (calculado)
+└── Glosa explícita (tipoGlosa=2003): 9 itens OPME = R$ ~166.460,00
