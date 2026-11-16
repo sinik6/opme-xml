@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ title }}</title>
+    <style>
+        /* CSS é injetado via WeasyPrint base_css */
+    </style>
+</head>
+<body>
+    {% block header %}
+    <div class="header">
+        <h1>{{ title }}</h1>
+        <div class="meta">
+            <div class="meta-row">
+                <span><span class="meta-label">Unidade:</span> {{ meta.unidade_nome | default('Todas') }}</span>
+                <span><span class="meta-label">Período:</span> {{ meta.periodo | default('Não informado') }}</span>
+                <span><span class="meta-label">Gerado em:</span> {{ meta.gerado_em | default('N/A') }}</span>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+    
+    {% block filters_info %}
+    {% if filtros_aplicados %}
+    <details class="filters-info">
+        <summary>Filtros Aplicados ({{ filtros_aplicados|length }})</summary>
+        <div class="filters-grid">
+            {% for key, value in filtros_aplicados.items() %}
+            {% if value and key not in ['order_by', 'page_size', 'max_pages'] %}
+                <div class="filter-item">
+                    <span class="filter-key">{{ key }}:</span>
+                    <span>{{ value|safe }}</span>
+                </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
+    {% endblock %}
+    
+    {% block content %}
+    {{ content }}
+    {% endblock %}
+    
+    {% block footer %}
+    <!-- Rodapé é gerado via @page CSS -->
+    {% endblock %}
+</body>
+</html>
