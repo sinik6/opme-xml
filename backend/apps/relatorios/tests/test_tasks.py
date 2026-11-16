@@ -257,7 +257,7 @@ class TestTaskIntegration(TestCase):
         refresh = RefreshToken.for_user(self.user)
         client.defaults['HTTP_AUTHORIZATION'] = f'Bearer {refresh.access_token}'
 
-        response = client.post('/api/v1/relatorios/', {
+        response = client.post('/api/v1/relatorios/relatorios/', {
             'tipo': 'itens_glosados',
             'formato': 'pdf',
             'filtros': {},

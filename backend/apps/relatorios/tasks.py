@@ -25,14 +25,14 @@ def _get_base_queryset(tipo_relatorio: str):
     if tipo_relatorio == 'itens_glosados':
         from apps.contas.models import ItemConta
         return ItemConta.objects.filter(valor_glosado__gt=0).select_related(
-            'conta__unidade', 'conta__convenio', 'procedimento'
+            'conta__unidade', 'conta__convenio', 'conta__arquivo_importacao'
         ).only(
             'id', 'conta__numero_conta', 'conta__paciente_ref', 'conta__data_atendimento',
             'conta__unidade__nome', 'conta__convenio__nome',
             'codigo_item', 'descricao', 'tipo_item', 'valor_total',
             'valor_liberado', 'valor_glosado', 'valor_recuperado',
             'motivo_glosa', 'justificativa', 'quantidade', 'valor_unitario',
-            'linha_origem', 'arquivo_importacao_id'
+            'linha_origem', 'conta__arquivo_importacao_id', 'procedimento'
         )
     
     elif tipo_relatorio == 'opme_procedimento':

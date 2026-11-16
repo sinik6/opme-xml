@@ -4,7 +4,7 @@ from rest_framework.routers import DefaultRouter
 from .views import FiltroSalvoViewSet, RelatorioExportacaoViewSet
 
 router = DefaultRouter()
-router.register(r'', RelatorioExportacaoViewSet, basename='relatorio')
+router.register(r'relatorios', RelatorioExportacaoViewSet, basename='relatorio')
 router.register(r'filtros', FiltroSalvoViewSet, basename='filtro-salvo')
 
 urlpatterns = [

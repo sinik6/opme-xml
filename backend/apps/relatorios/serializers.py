@@ -24,6 +24,9 @@ class RelatorioExportacaoCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = RelatorioExportacao
         fields = ['tipo', 'formato', 'filtros', 'unidade']
+        extra_kwargs = {
+            'unidade': {'required': True},
+        }
 
 class FiltroSalvoSerializer(serializers.ModelSerializer):
     usuario_nome = serializers.CharField(source='usuario.get_full_name', read_only=True)
