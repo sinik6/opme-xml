@@ -1,0 +1,6603 @@
+openapi: 3.0.3
+info:
+  title: Sistema OPME - API
+  version: 1.0.0
+  description: API para gestão de contas médicas, OPME e glosas
+paths:
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPairRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/v1/auth/refresh/:
+    post:
+      operationId: auth_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/auth/usuarios/:
+    get:
+      operationId: auth_usuarios_list
+      parameters:
+      - in: query
+        name: ativo
+        schema:
+          type: boolean
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - in: query
+        name: perfil
+        schema:
+          type: string
+          enum:
+          - administrador
+          - consulta
+          - faturamento_glosa
+        description: |-
+          * `administrador` - Administrador
+          * `faturamento_glosa` - Faturamento/Glosa
+          * `consulta` - Consulta (somente leitura)
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: unidades
+        schema:
+          type: array
+          items:
+            type: integer
+        explode: true
+        style: form
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsuarioList'
+          description: ''
+    post:
+      operationId: auth_usuarios_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UsuarioCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UsuarioCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioCreate'
+          description: ''
+  /api/v1/auth/usuarios/change_password/:
+    post:
+      operationId: auth_usuarios_change_password_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/v1/auth/usuarios/me/:
+    patch:
+      operationId: auth_usuarios_me_partial_update
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+    get:
+      operationId: auth_usuarios_me_retrieve
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/v1/auth/usuarios/{id}/:
+    put:
+      operationId: auth_usuarios_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este usuário.
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UsuarioUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UsuarioUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioUpdate'
+          description: ''
+    patch:
+      operationId: auth_usuarios_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este usuário.
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioUpdate'
+          description: ''
+    delete:
+      operationId: auth_usuarios_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este usuário.
+        required: true
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: auth_usuarios_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este usuário.
+        required: true
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/v1/auth/usuarios/{id}/toggle_ativo/:
+    post:
+      operationId: auth_usuarios_toggle_ativo_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este usuário.
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/v1/unidades/unidades/:
+    get:
+      operationId: unidades_unidades_list
+      parameters:
+      - in: query
+        name: ativo
+        schema:
+          type: boolean
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      tags:
+      - unidades
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUnidadeListList'
+          description: ''
+    post:
+      operationId: unidades_unidades_create
+      tags:
+      - unidades
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnidadeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UnidadeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UnidadeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unidade'
+          description: ''
+  /api/v1/unidades/unidades/{id}/:
+    put:
+      operationId: unidades_unidades_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este unidade.
+        required: true
+      tags:
+      - unidades
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnidadeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UnidadeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UnidadeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unidade'
+          description: ''
+    patch:
+      operationId: unidades_unidades_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este unidade.
+        required: true
+      tags:
+      - unidades
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUnidadeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUnidadeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUnidadeRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unidade'
+          description: ''
+    delete:
+      operationId: unidades_unidades_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este unidade.
+        required: true
+      tags:
+      - unidades
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: unidades_unidades_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este unidade.
+        required: true
+      tags:
+      - unidades
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unidade'
+          description: ''
+  /api/v1/unidades/convenios/:
+    get:
+      operationId: unidades_convenios_list
+      parameters:
+      - in: query
+        name: ativo
+        schema:
+          type: boolean
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: tipo
+        schema:
+          type: string
+          enum:
+          - operadora
+          - outro
+          - particular
+          - sus
+        description: |-
+          * `operadora` - Operadora de Plano
+          * `sus` - SUS
+          * `particular` - Particular
+          * `outro` - Outro
+      tags:
+      - unidades
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConvenioListList'
+          description: ''
+    post:
+      operationId: unidades_convenios_create
+      tags:
+      - unidades
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvenioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConvenioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConvenioRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Convenio'
+          description: ''
+  /api/v1/unidades/convenios/{id}/:
+    put:
+      operationId: unidades_convenios_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este convênio.
+        required: true
+      tags:
+      - unidades
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvenioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConvenioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConvenioRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Convenio'
+          description: ''
+    patch:
+      operationId: unidades_convenios_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este convênio.
+        required: true
+      tags:
+      - unidades
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConvenioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedConvenioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedConvenioRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Convenio'
+          description: ''
+    delete:
+      operationId: unidades_convenios_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este convênio.
+        required: true
+      tags:
+      - unidades
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: unidades_convenios_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este convênio.
+        required: true
+      tags:
+      - unidades
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Convenio'
+          description: ''
+  /api/v1/importacoes/upload/:
+    post:
+      operationId: importacoes_upload_create
+      tags:
+      - importacoes
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportacaoUploadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImportacaoUploadRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportacaoUpload'
+          description: ''
+  /api/v1/importacoes/:
+    get:
+      operationId: importacoes_list
+      parameters:
+      - in: query
+        name: convenio
+        schema:
+          type: integer
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - concluido
+          - concluido_com_erros
+          - falhou
+          - processando
+          - recebido
+        description: |-
+          * `recebido` - Recebido
+          * `processando` - Processando
+          * `concluido` - Concluído
+          * `concluido_com_erros` - Concluído com Erros
+          * `falhou` - Falhou
+      - in: query
+        name: tipo_arquivo
+        schema:
+          type: string
+          title: Tipo de arquivo
+          enum:
+          - xlsx
+          - xml
+        description: |-
+          * `xlsx` - XLSX
+          * `xml` - XML
+      - in: query
+        name: unidade
+        schema:
+          type: integer
+      tags:
+      - importacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedArquivoImportacaoListList'
+          description: ''
+  /api/v1/importacoes/{id}/:
+    get:
+      operationId: importacoes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - importacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArquivoImportacao'
+          description: ''
+  /api/v1/importacoes/{id}/conferencia/:
+    get:
+      operationId: importacoes_conferencia_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - importacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArquivoImportacao'
+          description: ''
+  /api/v1/importacoes/{id}/erros/:
+    get:
+      operationId: importacoes_erros_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - importacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArquivoImportacao'
+          description: ''
+  /api/v1/importacoes/mapeamentos/:
+    get:
+      operationId: importacoes_mapeamentos_list
+      parameters:
+      - in: query
+        name: ativo
+        schema:
+          type: boolean
+      - in: query
+        name: convenio
+        schema:
+          type: integer
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: tipo_arquivo
+        schema:
+          type: string
+          title: Tipo de arquivo
+          enum:
+          - xlsx
+          - xml
+        description: |-
+          * `xlsx` - XLSX
+          * `xml` - XML
+      - in: query
+        name: unidade
+        schema:
+          type: integer
+      tags:
+      - importacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMapeamentoColunaList'
+          description: ''
+    post:
+      operationId: importacoes_mapeamentos_create
+      tags:
+      - importacoes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapeamentoColunaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MapeamentoColunaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MapeamentoColunaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapeamentoColuna'
+          description: ''
+  /api/v1/importacoes/mapeamentos/detectar/:
+    post:
+      operationId: importacoes_mapeamentos_detectar_create
+      description: |-
+        Detecta mapeamento automático baseado nos headers do arquivo (XLSX)
+        ou retorna mapeamento fixo para XML TISS.
+        Body: {"headers": ["Conta", "Senha", ...], "tipo_arquivo": "xlsx|xml", "unidade_id": "uuid", "convenio_id": "uuid?"}
+        Retorna: {"existe": bool, "mapeamento_sugerido": {...}, "score": float, "headers_nao_mapeados": [...]} ou {"existe": True, "mapeamento": {...}, "nome": "..."}
+      tags:
+      - importacoes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapeamentoColunaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MapeamentoColunaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MapeamentoColunaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapeamentoColuna'
+          description: ''
+  /api/v1/importacoes/mapeamentos/{id}/:
+    put:
+      operationId: importacoes_mapeamentos_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - importacoes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapeamentoColunaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MapeamentoColunaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MapeamentoColunaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapeamentoColuna'
+          description: ''
+    patch:
+      operationId: importacoes_mapeamentos_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - importacoes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMapeamentoColunaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMapeamentoColunaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMapeamentoColunaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapeamentoColuna'
+          description: ''
+    delete:
+      operationId: importacoes_mapeamentos_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - importacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: importacoes_mapeamentos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - importacoes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapeamentoColuna'
+          description: ''
+  /api/v1/contas/:
+    get:
+      operationId: contas_list
+      parameters:
+      - in: query
+        name: arquivo_importacao
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: convenio
+        schema:
+          type: integer
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: status_conta
+        schema:
+          type: string
+          title: Status da conta
+          enum:
+          - cancelada
+          - com_glosa
+          - em_recurso
+          - processada
+          - quitada
+          - recebida
+        description: |-
+          * `recebida` - Recebida
+          * `processada` - Processada
+          * `com_glosa` - Com Glosa
+          * `em_recurso` - Em Recurso
+          * `quitada` - Quitada
+          * `cancelada` - Cancelada
+      - in: query
+        name: unidade
+        schema:
+          type: integer
+      tags:
+      - contas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContaMedicaListList'
+          description: ''
+  /api/v1/contas/{id}/:
+    get:
+      operationId: contas_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este conta médica.
+        required: true
+      tags:
+      - contas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContaMedica'
+          description: ''
+  /api/v1/contas/{id}/resumo/:
+    get:
+      operationId: contas_resumo_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este conta médica.
+        required: true
+      tags:
+      - contas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContaMedica'
+          description: ''
+  /api/v1/contas/procedimentos/:
+    get:
+      operationId: contas_procedimentos_list
+      parameters:
+      - in: query
+        name: conta
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: conta__convenio
+        schema:
+          type: integer
+      - in: query
+        name: conta__unidade
+        schema:
+          type: integer
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      tags:
+      - contas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProcedimentoList'
+          description: ''
+  /api/v1/contas/procedimentos/{id}/:
+    get:
+      operationId: contas_procedimentos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este procedimento.
+        required: true
+      tags:
+      - contas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Procedimento'
+          description: ''
+  /api/v1/contas/itens/:
+    get:
+      operationId: contas_itens_list
+      parameters:
+      - in: query
+        name: classificacao_origem
+        schema:
+          type: string
+          title: Origem da classificação
+          enum:
+          - catalogo
+          - manual
+          - nao_classificado
+          - regra_anvisa
+          - regra_codigo_agregado
+          - regra_codigo_interno
+          - regra_codigo_procedimento
+          - regra_palavra_chave
+          - regra_similaridade
+          - regra_tabela
+        description: |-
+          * `catalogo` - Catálogo Mestre
+          * `regra_tabela` - Regra por Tabela/Faixa
+          * `regra_anvisa` - Registro ANVISA
+          * `regra_palavra_chave` - Palavra-chave/Regex
+          * `regra_similaridade` - Similaridade Textual
+          * `manual` - Classificação Manual
+          * `regra_codigo_agregado` - Código de Agregado
+          * `regra_codigo_interno` - Código Interno
+          * `regra_codigo_procedimento` - Código de Procedimento
+          * `nao_classificado` - Não Classificado
+      - in: query
+        name: conta
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: conta__convenio
+        schema:
+          type: integer
+      - in: query
+        name: conta__unidade
+        schema:
+          type: integer
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - in: query
+        name: possivel_duplicidade
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: tipo_item
+        schema:
+          type: string
+          title: Tipo do item
+          enum:
+          - agregado_mat_med_opme
+          - material_comum
+          - medicamento
+          - opme
+          - outro
+          - taxa_diaria
+        description: |-
+          * `opme` - OPME
+          * `medicamento` - Medicamento
+          * `material_comum` - Material Médico Comum
+          * `taxa_diaria` - Taxa/Diária
+          * `agregado_mat_med_opme` - Agregado MAT/MED/OPME
+          * `outro` - Outro
+      tags:
+      - contas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedItemContaListList'
+          description: ''
+  /api/v1/contas/itens/{id}/:
+    get:
+      operationId: contas_itens_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este item da conta.
+        required: true
+      tags:
+      - contas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemConta'
+          description: ''
+  /api/v1/contas/itens/{id}/reclassificar/:
+    patch:
+      operationId: contas_itens_reclassificar_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este item da conta.
+        required: true
+      tags:
+      - contas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedItemContaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedItemContaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedItemContaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemConta'
+          description: ''
+  /api/v1/glosas/:
+    get:
+      operationId: glosas_list
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - in: query
+        name: item__conta__convenio
+        schema:
+          type: integer
+      - in: query
+        name: item__conta__unidade
+        schema:
+          type: integer
+      - in: query
+        name: item__tipo_item
+        schema:
+          type: string
+          title: Tipo do item
+          enum:
+          - agregado_mat_med_opme
+          - material_comum
+          - medicamento
+          - opme
+          - outro
+          - taxa_diaria
+        description: |-
+          * `opme` - OPME
+          * `medicamento` - Medicamento
+          * `material_comum` - Material Médico Comum
+          * `taxa_diaria` - Taxa/Diária
+          * `agregado_mat_med_opme` - Agregado MAT/MED/OPME
+          * `outro` - Outro
+      - in: query
+        name: motivo
+        schema:
+          type: integer
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - aceita
+          - aplicada
+          - em_recurso
+          - encerrada
+          - nao_aceita
+          - recuperada_parcial
+          - recuperada_total
+        description: |-
+          * `aplicada` - Aplicada
+          * `aceita` - Aceita (hospital assume perda)
+          * `nao_aceita` - Não Aceita (vai contestar)
+          * `em_recurso` - Em Recurso
+          * `recuperada_parcial` - Recuperada Parcial
+          * `recuperada_total` - Recuperada Total
+          * `encerrada` - Encerrada (recurso negado)
+      tags:
+      - glosas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGlosaListList'
+          description: ''
+    post:
+      operationId: glosas_create
+      tags:
+      - glosas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GlosaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GlosaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GlosaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Glosa'
+          description: ''
+  /api/v1/glosas/acao_em_lote/:
+    post:
+      operationId: glosas_acao_em_lote_create
+      tags:
+      - glosas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GlosaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GlosaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GlosaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Glosa'
+          description: ''
+  /api/v1/glosas/resumo/:
+    get:
+      operationId: glosas_resumo_retrieve
+      tags:
+      - glosas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Glosa'
+          description: ''
+  /api/v1/glosas/{id}/:
+    put:
+      operationId: glosas_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este glosa.
+        required: true
+      tags:
+      - glosas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GlosaUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GlosaUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GlosaUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlosaUpdate'
+          description: ''
+    patch:
+      operationId: glosas_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este glosa.
+        required: true
+      tags:
+      - glosas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGlosaUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedGlosaUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedGlosaUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlosaUpdate'
+          description: ''
+    delete:
+      operationId: glosas_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este glosa.
+        required: true
+      tags:
+      - glosas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: glosas_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este glosa.
+        required: true
+      tags:
+      - glosas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Glosa'
+          description: ''
+  /api/v1/glosas/motivos/:
+    get:
+      operationId: glosas_motivos_list
+      parameters:
+      - in: query
+        name: ativo
+        schema:
+          type: boolean
+      - in: query
+        name: categoria
+        schema:
+          type: string
+          enum:
+          - administrativa
+          - autorizacao
+          - documentacao
+          - outra
+          - preco_tabela
+          - tecnica
+        description: |-
+          * `administrativa` - Administrativa
+          * `tecnica` - Técnica
+          * `documentacao` - Documentação
+          * `autorizacao` - Autorização
+          * `preco_tabela` - Preço/Tabela
+          * `outra` - Outra
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      tags:
+      - glosas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMotivoGlosaList'
+          description: ''
+    post:
+      operationId: glosas_motivos_create
+      tags:
+      - glosas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MotivoGlosaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MotivoGlosaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MotivoGlosaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MotivoGlosa'
+          description: ''
+  /api/v1/glosas/motivos/{id}/:
+    put:
+      operationId: glosas_motivos_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este motivo de glosa.
+        required: true
+      tags:
+      - glosas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MotivoGlosaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MotivoGlosaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MotivoGlosaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MotivoGlosa'
+          description: ''
+    patch:
+      operationId: glosas_motivos_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este motivo de glosa.
+        required: true
+      tags:
+      - glosas
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMotivoGlosaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMotivoGlosaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMotivoGlosaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MotivoGlosa'
+          description: ''
+    delete:
+      operationId: glosas_motivos_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este motivo de glosa.
+        required: true
+      tags:
+      - glosas
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: glosas_motivos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este motivo de glosa.
+        required: true
+      tags:
+      - glosas
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MotivoGlosa'
+          description: ''
+  /api/v1/pagamentos/:
+    get:
+      operationId: pagamentos_list
+      parameters:
+      - in: query
+        name: conta
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: conta__convenio
+        schema:
+          type: integer
+      - in: query
+        name: conta__unidade
+        schema:
+          type: integer
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      tags:
+      - pagamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPagamentoList'
+          description: ''
+    post:
+      operationId: pagamentos_create
+      tags:
+      - pagamentos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PagamentoCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PagamentoCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PagamentoCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagamentoCreate'
+          description: ''
+  /api/v1/pagamentos/resumo/:
+    get:
+      operationId: pagamentos_resumo_retrieve
+      tags:
+      - pagamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+          description: ''
+  /api/v1/pagamentos/{id}/:
+    put:
+      operationId: pagamentos_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este pagamento.
+        required: true
+      tags:
+      - pagamentos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PagamentoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PagamentoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PagamentoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+          description: ''
+    patch:
+      operationId: pagamentos_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este pagamento.
+        required: true
+      tags:
+      - pagamentos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPagamentoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPagamentoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPagamentoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+          description: ''
+    delete:
+      operationId: pagamentos_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este pagamento.
+        required: true
+      tags:
+      - pagamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: pagamentos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este pagamento.
+        required: true
+      tags:
+      - pagamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+          description: ''
+  /api/v1/pagamentos/previsoes/:
+    get:
+      operationId: pagamentos_previsoes_list
+      parameters:
+      - in: query
+        name: conta
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - in: query
+        name: realizada
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      tags:
+      - pagamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPrevisaoPagamentoList'
+          description: ''
+    post:
+      operationId: pagamentos_previsoes_create
+      tags:
+      - pagamentos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrevisaoPagamentoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrevisaoPagamentoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrevisaoPagamentoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrevisaoPagamento'
+          description: ''
+  /api/v1/pagamentos/previsoes/{id}/:
+    put:
+      operationId: pagamentos_previsoes_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este previsão de pagamento.
+        required: true
+      tags:
+      - pagamentos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrevisaoPagamentoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrevisaoPagamentoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrevisaoPagamentoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrevisaoPagamento'
+          description: ''
+    patch:
+      operationId: pagamentos_previsoes_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este previsão de pagamento.
+        required: true
+      tags:
+      - pagamentos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPrevisaoPagamentoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPrevisaoPagamentoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPrevisaoPagamentoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrevisaoPagamento'
+          description: ''
+    delete:
+      operationId: pagamentos_previsoes_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este previsão de pagamento.
+        required: true
+      tags:
+      - pagamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: pagamentos_previsoes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este previsão de pagamento.
+        required: true
+      tags:
+      - pagamentos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrevisaoPagamento'
+          description: ''
+  /api/v1/catalogo/itens/:
+    get:
+      operationId: catalogo_itens_list
+      parameters:
+      - in: query
+        name: ativo
+        schema:
+          type: boolean
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - in: query
+        name: eh_opme
+        schema:
+          type: boolean
+      - in: query
+        name: fabricante
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: tipo_item
+        schema:
+          type: string
+          title: Tipo do item
+          enum:
+          - agregado_mat_med_opme
+          - material_comum
+          - medicamento
+          - opme
+          - outro
+          - taxa_diaria
+        description: |-
+          * `opme` - OPME
+          * `medicamento` - Medicamento
+          * `material_comum` - Material Médico Comum
+          * `taxa_diaria` - Taxa/Diária
+          * `agregado_mat_med_opme` - Agregado MAT/MED/OPME
+          * `outro` - Outro
+      tags:
+      - catalogo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCatalogoItemList'
+          description: ''
+    post:
+      operationId: catalogo_itens_create
+      tags:
+      - catalogo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogoItemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CatalogoItemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CatalogoItemRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogoItem'
+          description: ''
+  /api/v1/catalogo/itens/{id}/:
+    put:
+      operationId: catalogo_itens_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este item do catálogo.
+        required: true
+      tags:
+      - catalogo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogoItemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CatalogoItemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CatalogoItemRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogoItem'
+          description: ''
+    patch:
+      operationId: catalogo_itens_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este item do catálogo.
+        required: true
+      tags:
+      - catalogo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCatalogoItemRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCatalogoItemRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCatalogoItemRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogoItem'
+          description: ''
+    delete:
+      operationId: catalogo_itens_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este item do catálogo.
+        required: true
+      tags:
+      - catalogo
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: catalogo_itens_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este item do catálogo.
+        required: true
+      tags:
+      - catalogo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogoItem'
+          description: ''
+  /api/v1/catalogo/regras/:
+    get:
+      operationId: catalogo_regras_list
+      parameters:
+      - in: query
+        name: ativo
+        schema:
+          type: boolean
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: tipo_regra
+        schema:
+          type: string
+          title: Tipo de regra
+          enum:
+          - codigo_exato
+          - palavra_chave
+          - prefixo_codigo
+          - regex
+          - registro_anvisa
+          - tabela
+        description: |-
+          * `prefixo_codigo` - Prefixo de Código
+          * `tabela` - Tabela (TUSS/TNUMM/CBHPM)
+          * `palavra_chave` - Palavra-chave
+          * `regex` - Regex
+          * `registro_anvisa` - Registro ANVISA
+          * `codigo_exato` - Código Exato
+      - in: query
+        name: tipo_resultado
+        schema:
+          type: string
+          enum:
+          - agregado_mat_med_opme
+          - material_comum
+          - medicamento
+          - opme
+          - outro
+          - taxa_diaria
+        description: |-
+          * `opme` - OPME
+          * `medicamento` - Medicamento
+          * `material_comum` - Material Médico Comum
+          * `taxa_diaria` - Taxa/Diária
+          * `agregado_mat_med_opme` - Agregado MAT/MED/OPME
+          * `outro` - Outro
+      tags:
+      - catalogo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRegraClassificacaoList'
+          description: ''
+    post:
+      operationId: catalogo_regras_create
+      tags:
+      - catalogo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegraClassificacaoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegraClassificacaoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegraClassificacaoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegraClassificacao'
+          description: ''
+  /api/v1/catalogo/regras/{id}/:
+    put:
+      operationId: catalogo_regras_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este regra de classificação.
+        required: true
+      tags:
+      - catalogo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegraClassificacaoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegraClassificacaoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegraClassificacaoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegraClassificacao'
+          description: ''
+    patch:
+      operationId: catalogo_regras_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este regra de classificação.
+        required: true
+      tags:
+      - catalogo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRegraClassificacaoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRegraClassificacaoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRegraClassificacaoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegraClassificacao'
+          description: ''
+    delete:
+      operationId: catalogo_regras_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este regra de classificação.
+        required: true
+      tags:
+      - catalogo
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: catalogo_regras_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este regra de classificação.
+        required: true
+      tags:
+      - catalogo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegraClassificacao'
+          description: ''
+  /api/v1/catalogo/aprendidas/:
+    get:
+      operationId: catalogo_aprendidas_list
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - in: query
+        name: origem
+        schema:
+          type: string
+          enum:
+          - manual
+          - regra_criada
+        description: |-
+          * `manual` - Correção Manual
+          * `regra_criada` - Regra Criada Automaticamente
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: tipo_item
+        schema:
+          type: string
+          title: Tipo do item
+          enum:
+          - agregado_mat_med_opme
+          - material_comum
+          - medicamento
+          - opme
+          - outro
+          - taxa_diaria
+        description: |-
+          * `opme` - OPME
+          * `medicamento` - Medicamento
+          * `material_comum` - Material Médico Comum
+          * `taxa_diaria` - Taxa/Diária
+          * `agregado_mat_med_opme` - Agregado MAT/MED/OPME
+          * `outro` - Outro
+      tags:
+      - catalogo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedClassificacaoAprendidaList'
+          description: ''
+  /api/v1/catalogo/aprendidas/{id}/:
+    get:
+      operationId: catalogo_aprendidas_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este classificação aprendida.
+        required: true
+      tags:
+      - catalogo
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassificacaoAprendida'
+          description: ''
+  /api/v1/busca/:
+    get:
+      operationId: busca_retrieve
+      tags:
+      - busca
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemContaList'
+          description: ''
+  /api/v1/busca/sinonimos/:
+    get:
+      operationId: busca_sinonimos_list
+      parameters:
+      - in: query
+        name: ativo
+        schema:
+          type: boolean
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      tags:
+      - busca
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSinonimoBuscaList'
+          description: ''
+    post:
+      operationId: busca_sinonimos_create
+      tags:
+      - busca
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SinonimoBuscaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SinonimoBuscaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SinonimoBuscaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SinonimoBusca'
+          description: ''
+  /api/v1/busca/sinonimos/{id}/:
+    put:
+      operationId: busca_sinonimos_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este sinônimo de busca.
+        required: true
+      tags:
+      - busca
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SinonimoBuscaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SinonimoBuscaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SinonimoBuscaRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SinonimoBusca'
+          description: ''
+    patch:
+      operationId: busca_sinonimos_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este sinônimo de busca.
+        required: true
+      tags:
+      - busca
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSinonimoBuscaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSinonimoBuscaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSinonimoBuscaRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SinonimoBusca'
+          description: ''
+    delete:
+      operationId: busca_sinonimos_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este sinônimo de busca.
+        required: true
+      tags:
+      - busca
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: busca_sinonimos_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este sinônimo de busca.
+        required: true
+      tags:
+      - busca
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SinonimoBusca'
+          description: ''
+  /api/v1/relatorios/relatorios/:
+    get:
+      operationId: relatorios_relatorios_list
+      parameters:
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - in: query
+        name: formato
+        schema:
+          type: string
+          enum:
+          - csv
+          - pdf
+          - xlsx
+        description: |-
+          * `xlsx` - XLSX
+          * `csv` - CSV
+          * `pdf` - PDF
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - concluido
+          - erro
+          - pendente
+          - processando
+        description: |-
+          * `pendente` - Pendente
+          * `processando` - Processando
+          * `concluido` - Concluído
+          * `erro` - Erro
+      - in: query
+        name: tipo
+        schema:
+          type: string
+          enum:
+          - contas_medicas
+          - erros_importacao
+          - glosa_convenio_unidade
+          - glosa_motivo
+          - itens_classificar
+          - itens_glosados
+          - opme_procedimento
+          - pagamentos
+          - recuperacao_glosa
+        description: |-
+          * `contas_medicas` - Contas Médicas
+          * `itens_glosados` - Itens Glosados
+          * `opme_procedimento` - OPME por Procedimento
+          * `glosa_motivo` - Glosa por Motivo
+          * `glosa_convenio_unidade` - Glosa por Convênio/Unidade
+          * `recuperacao_glosa` - Recuperação de Glosa
+          * `pagamentos` - Pagamentos
+          * `itens_classificar` - Itens a Classificar
+          * `erros_importacao` - Erros de Importação
+      - in: query
+        name: unidade
+        schema:
+          type: integer
+      tags:
+      - relatorios
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRelatorioExportacaoList'
+          description: ''
+    post:
+      operationId: relatorios_relatorios_create
+      tags:
+      - relatorios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelatorioExportacaoCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RelatorioExportacaoCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RelatorioExportacaoCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioExportacaoCreate'
+          description: ''
+  /api/v1/relatorios/relatorios/{id}/:
+    put:
+      operationId: relatorios_relatorios_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este relatório de exportação.
+        required: true
+      tags:
+      - relatorios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelatorioExportacaoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RelatorioExportacaoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RelatorioExportacaoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioExportacao'
+          description: ''
+    patch:
+      operationId: relatorios_relatorios_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este relatório de exportação.
+        required: true
+      tags:
+      - relatorios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRelatorioExportacaoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRelatorioExportacaoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRelatorioExportacaoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioExportacao'
+          description: ''
+    delete:
+      operationId: relatorios_relatorios_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este relatório de exportação.
+        required: true
+      tags:
+      - relatorios
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: relatorios_relatorios_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este relatório de exportação.
+        required: true
+      tags:
+      - relatorios
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioExportacao'
+          description: ''
+  /api/v1/relatorios/relatorios/{id}/download/:
+    get:
+      operationId: relatorios_relatorios_download_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este relatório de exportação.
+        required: true
+      tags:
+      - relatorios
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioExportacao'
+          description: ''
+  /api/v1/relatorios/relatorios/{id}/exportar/:
+    post:
+      operationId: relatorios_relatorios_exportar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este relatório de exportação.
+        required: true
+      tags:
+      - relatorios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelatorioExportacaoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RelatorioExportacaoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RelatorioExportacaoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioExportacao'
+          description: ''
+  /api/v1/relatorios/relatorios/{id}/preview/:
+    get:
+      operationId: relatorios_relatorios_preview_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este relatório de exportação.
+        required: true
+      tags:
+      - relatorios
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioExportacao'
+          description: ''
+  /api/v1/relatorios/filtros/:
+    get:
+      operationId: relatorios_filtros_list
+      parameters:
+      - in: query
+        name: compartilhado
+        schema:
+          type: boolean
+      - name: cursor
+        required: false
+        in: query
+        description: O valor do cursor de paginação.
+        schema:
+          type: string
+      - in: query
+        name: endpoint
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      tags:
+      - relatorios
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFiltroSalvoList'
+          description: ''
+    post:
+      operationId: relatorios_filtros_create
+      tags:
+      - relatorios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FiltroSalvoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FiltroSalvoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FiltroSalvoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiltroSalvo'
+          description: ''
+  /api/v1/relatorios/filtros/{id}/:
+    put:
+      operationId: relatorios_filtros_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este filtro salvo.
+        required: true
+      tags:
+      - relatorios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FiltroSalvoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FiltroSalvoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FiltroSalvoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiltroSalvo'
+          description: ''
+    patch:
+      operationId: relatorios_filtros_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este filtro salvo.
+        required: true
+      tags:
+      - relatorios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFiltroSalvoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFiltroSalvoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFiltroSalvoRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiltroSalvo'
+          description: ''
+    delete:
+      operationId: relatorios_filtros_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este filtro salvo.
+        required: true
+      tags:
+      - relatorios
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+    get:
+      operationId: relatorios_filtros_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este filtro salvo.
+        required: true
+      tags:
+      - relatorios
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FiltroSalvo'
+          description: ''
+components:
+  schemas:
+    AnexosGlosa:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        arquivo:
+          type: string
+          format: uri
+        nome_original:
+          type: string
+          maxLength: 255
+        tipo:
+          type: string
+          maxLength: 50
+        enviado_por:
+          type: integer
+          nullable: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - arquivo
+      - criado_em
+      - id
+      - nome_original
+    AnexosGlosaRequest:
+      type: object
+      properties:
+        arquivo:
+          type: string
+          format: binary
+        nome_original:
+          type: string
+          minLength: 1
+          maxLength: 255
+        tipo:
+          type: string
+          maxLength: 50
+        enviado_por:
+          type: integer
+          nullable: true
+      required:
+      - arquivo
+      - nome_original
+    ArquivoImportacao:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        unidade:
+          type: integer
+        unidade_nome:
+          type: string
+          readOnly: true
+        convenio:
+          type: integer
+          nullable: true
+          title: Convênio
+        convenio_nome:
+          type: string
+          readOnly: true
+        tipo_arquivo:
+          allOf:
+          - $ref: '#/components/schemas/TipoArquivoEnum'
+          title: Tipo de arquivo
+        tipo_arquivo_display:
+          type: string
+          readOnly: true
+        nome_original:
+          type: string
+          maxLength: 255
+        hash_sha256:
+          type: string
+          readOnly: true
+          title: Hash SHA-256
+        tamanho_bytes:
+          type: integer
+          readOnly: true
+          title: Tamanho (bytes)
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusF4cEnum'
+          readOnly: true
+        status_display:
+          type: string
+          readOnly: true
+        total_linhas:
+          type: integer
+          readOnly: true
+          title: Total de linhas
+        linhas_ok:
+          type: integer
+          readOnly: true
+        linhas_erro:
+          type: integer
+          readOnly: true
+          title: Linhas com erro
+        soma_valor_processado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+        soma_valor_liberado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+        soma_valor_glosa:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+        linhas_possivel_duplicidade:
+          type: integer
+          readOnly: true
+          title: Possíveis duplicidades
+        linhas_agregado_opme:
+          type: integer
+          readOnly: true
+        valor_agregado_opme_glosa:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+          title: Valor glosa agregado OPME
+        divergencias_codigo_operadora:
+          type: integer
+          readOnly: true
+          title: Divergências código operadora
+        divergencias_rrg_soma:
+          type: integer
+          readOnly: true
+          title: Divergências RRG soma
+        linhas_sem_rrg:
+          type: integer
+          readOnly: true
+        linhas_sem_justificativa:
+          type: integer
+          readOnly: true
+        usuario:
+          type: integer
+          readOnly: true
+          title: Usuário
+        usuario_nome:
+          type: string
+          readOnly: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        iniciado_em:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        concluido_em:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Concluído em
+        progresso_percentual:
+          type: string
+          readOnly: true
+        conferencia:
+          type: string
+          readOnly: true
+      required:
+      - concluido_em
+      - conferencia
+      - convenio_nome
+      - criado_em
+      - divergencias_codigo_operadora
+      - divergencias_rrg_soma
+      - hash_sha256
+      - id
+      - iniciado_em
+      - linhas_agregado_opme
+      - linhas_erro
+      - linhas_ok
+      - linhas_possivel_duplicidade
+      - linhas_sem_justificativa
+      - linhas_sem_rrg
+      - nome_original
+      - progresso_percentual
+      - soma_valor_glosa
+      - soma_valor_liberado
+      - soma_valor_processado
+      - status
+      - status_display
+      - tamanho_bytes
+      - tipo_arquivo
+      - tipo_arquivo_display
+      - total_linhas
+      - unidade
+      - unidade_nome
+      - usuario
+      - usuario_nome
+      - valor_agregado_opme_glosa
+    ArquivoImportacaoList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        unidade:
+          type: integer
+        unidade_nome:
+          type: string
+          readOnly: true
+        convenio:
+          type: integer
+          nullable: true
+          title: Convênio
+        convenio_nome:
+          type: string
+          readOnly: true
+        tipo_arquivo:
+          allOf:
+          - $ref: '#/components/schemas/TipoArquivoEnum'
+          title: Tipo de arquivo
+        nome_original:
+          type: string
+          maxLength: 255
+        status:
+          $ref: '#/components/schemas/StatusF4cEnum'
+        status_display:
+          type: string
+          readOnly: true
+        total_linhas:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: Total de linhas
+        linhas_ok:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        linhas_erro:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: Linhas com erro
+        soma_valor_processado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        soma_valor_glosa:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        progresso_percentual:
+          type: string
+          readOnly: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - convenio_nome
+      - criado_em
+      - id
+      - nome_original
+      - progresso_percentual
+      - status_display
+      - tipo_arquivo
+      - unidade
+      - unidade_nome
+    CatalogoItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        codigo:
+          type: string
+          title: Código
+          maxLength: 50
+        descricao_padrao:
+          type: string
+          title: Descrição padrão
+          maxLength: 500
+        descricao_normalizada:
+          type: string
+          readOnly: true
+          title: Descrição normalizada
+        tipo_item:
+          allOf:
+          - $ref: '#/components/schemas/TipoItemEnum'
+          title: Tipo do item
+        tipo_item_display:
+          type: string
+          readOnly: true
+        eh_opme:
+          type: boolean
+          title: É OPME
+        registro_anvisa:
+          type: string
+          maxLength: 50
+        fabricante:
+          type: string
+          maxLength: 200
+        sinonimos:
+          title: Sinônimos/abreviações
+        ativo:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - codigo
+      - criado_em
+      - descricao_normalizada
+      - descricao_padrao
+      - id
+      - tipo_item_display
+    CatalogoItemRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          title: Código
+          maxLength: 50
+        descricao_padrao:
+          type: string
+          minLength: 1
+          title: Descrição padrão
+          maxLength: 500
+        tipo_item:
+          allOf:
+          - $ref: '#/components/schemas/TipoItemEnum'
+          title: Tipo do item
+        eh_opme:
+          type: boolean
+          title: É OPME
+        registro_anvisa:
+          type: string
+          maxLength: 50
+        fabricante:
+          type: string
+          maxLength: 200
+        sinonimos:
+          title: Sinônimos/abreviações
+        ativo:
+          type: boolean
+      required:
+      - codigo
+      - descricao_padrao
+    CategoriaEnum:
+      enum:
+      - administrativa
+      - tecnica
+      - documentacao
+      - autorizacao
+      - preco_tabela
+      - outra
+      type: string
+      description: |-
+        * `administrativa` - Administrativa
+        * `tecnica` - Técnica
+        * `documentacao` - Documentação
+        * `autorizacao` - Autorização
+        * `preco_tabela` - Preço/Tabela
+        * `outra` - Outra
+    ClassificacaoAprendida:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        codigo_item:
+          type: string
+          title: Código do item
+          maxLength: 50
+        descricao_normalizada:
+          type: string
+          title: Descrição normalizada
+          maxLength: 500
+        tipo_item:
+          allOf:
+          - $ref: '#/components/schemas/TipoItemEnum'
+          title: Tipo do item
+        tipo_item_display:
+          type: string
+          readOnly: true
+        origem:
+          $ref: '#/components/schemas/OrigemEnum'
+        contador_usos:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: Vezes aplicada
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - codigo_item
+      - criado_em
+      - descricao_normalizada
+      - id
+      - origem
+      - tipo_item
+      - tipo_item_display
+    ClassificacaoOrigemEnum:
+      enum:
+      - catalogo
+      - regra_tabela
+      - regra_anvisa
+      - regra_palavra_chave
+      - regra_similaridade
+      - manual
+      - regra_codigo_agregado
+      - regra_codigo_interno
+      - regra_codigo_procedimento
+      - nao_classificado
+      type: string
+      description: |-
+        * `catalogo` - Catálogo Mestre
+        * `regra_tabela` - Regra por Tabela/Faixa
+        * `regra_anvisa` - Registro ANVISA
+        * `regra_palavra_chave` - Palavra-chave/Regex
+        * `regra_similaridade` - Similaridade Textual
+        * `manual` - Classificação Manual
+        * `regra_codigo_agregado` - Código de Agregado
+        * `regra_codigo_interno` - Código Interno
+        * `regra_codigo_procedimento` - Código de Procedimento
+        * `nao_classificado` - Não Classificado
+    ContaMedica:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        unidade:
+          type: integer
+        unidade_nome:
+          type: string
+          readOnly: true
+        convenio:
+          type: integer
+          nullable: true
+          title: Convênio
+        convenio_nome:
+          type: string
+          readOnly: true
+        arquivo_importacao:
+          type: string
+          format: uuid
+          nullable: true
+          title: Arquivo de importação
+        numero_conta:
+          type: string
+          title: Número da conta
+          maxLength: 50
+        numero_guia:
+          type: string
+          title: Número da guia/senha
+          maxLength: 50
+        paciente_ref:
+          type: string
+          title: Referência do paciente (hash)
+          maxLength: 64
+        data_atendimento:
+          type: string
+          format: date
+          nullable: true
+          title: Data de atendimento
+        data_internacao:
+          type: string
+          format: date
+          nullable: true
+          title: Data de internação
+        data_alta:
+          type: string
+          format: date
+          nullable: true
+          title: Data de alta
+        data_envio:
+          type: string
+          format: date
+          nullable: true
+          title: Data de envio
+        status_conta:
+          allOf:
+          - $ref: '#/components/schemas/StatusContaEnum'
+          title: Status da conta
+        status_display:
+          type: string
+          readOnly: true
+        valor_apresentado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_glosado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_pago:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        saldo:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+        observacoes:
+          type: string
+          title: Observações
+        itens:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemContaList'
+          readOnly: true
+        total_itens:
+          type: string
+          readOnly: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - convenio_nome
+      - criado_em
+      - id
+      - itens
+      - numero_conta
+      - numero_guia
+      - paciente_ref
+      - saldo
+      - status_display
+      - total_itens
+      - unidade
+      - unidade_nome
+    ContaMedicaList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        unidade:
+          type: integer
+        unidade_nome:
+          type: string
+          readOnly: true
+        convenio:
+          type: integer
+          nullable: true
+          title: Convênio
+        convenio_nome:
+          type: string
+          readOnly: true
+        numero_conta:
+          type: string
+          title: Número da conta
+          maxLength: 50
+        numero_guia:
+          type: string
+          title: Número da guia/senha
+          maxLength: 50
+        data_atendimento:
+          type: string
+          format: date
+          nullable: true
+          title: Data de atendimento
+        status_conta:
+          allOf:
+          - $ref: '#/components/schemas/StatusContaEnum'
+          title: Status da conta
+        status_display:
+          type: string
+          readOnly: true
+        valor_apresentado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_glosado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_pago:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        saldo:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - convenio_nome
+      - criado_em
+      - id
+      - numero_conta
+      - numero_guia
+      - saldo
+      - status_display
+      - unidade
+      - unidade_nome
+    Convenio:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 200
+        registro_ans:
+          type: string
+          maxLength: 20
+        cnpj:
+          type: string
+          maxLength: 18
+        tipo:
+          $ref: '#/components/schemas/Tipo659Enum'
+        ativo:
+          type: boolean
+        observacoes:
+          type: string
+          title: Observações
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - criado_em
+      - id
+      - nome
+    ConvenioList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 200
+        registro_ans:
+          type: string
+          maxLength: 20
+        tipo:
+          $ref: '#/components/schemas/Tipo659Enum'
+        ativo:
+          type: boolean
+      required:
+      - id
+      - nome
+    ConvenioRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 200
+        registro_ans:
+          type: string
+          maxLength: 20
+        cnpj:
+          type: string
+          maxLength: 18
+        tipo:
+          $ref: '#/components/schemas/Tipo659Enum'
+        ativo:
+          type: boolean
+        observacoes:
+          type: string
+          title: Observações
+      required:
+      - nome
+    FiltroSalvo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 100
+        descricao:
+          type: string
+          title: Descrição
+        endpoint:
+          type: string
+          maxLength: 100
+        parametros:
+          title: Parâmetros
+        usuario:
+          type: integer
+          readOnly: true
+        usuario_nome:
+          type: string
+          readOnly: true
+        compartilhado:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - criado_em
+      - endpoint
+      - id
+      - nome
+      - parametros
+      - usuario
+      - usuario_nome
+    FiltroSalvoRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 100
+        descricao:
+          type: string
+          title: Descrição
+        endpoint:
+          type: string
+          minLength: 1
+          maxLength: 100
+        parametros:
+          title: Parâmetros
+        compartilhado:
+          type: boolean
+      required:
+      - endpoint
+      - nome
+      - parametros
+    FormatoEnum:
+      enum:
+      - xlsx
+      - csv
+      - pdf
+      type: string
+      description: |-
+        * `xlsx` - XLSX
+        * `csv` - CSV
+        * `pdf` - PDF
+    Glosa:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        item:
+          type: string
+          format: uuid
+          nullable: true
+        item_codigo:
+          type: string
+          readOnly: true
+        item_descricao:
+          type: string
+          readOnly: true
+        conta:
+          type: string
+          format: uuid
+          nullable: true
+        conta_numero:
+          type: string
+          readOnly: true
+        data_glosa:
+          type: string
+          format: date
+          nullable: true
+          title: Data da glosa
+        valor_glosado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        motivo:
+          type: integer
+        motivo_codigo:
+          type: string
+          readOnly: true
+        motivo_descricao:
+          type: string
+          readOnly: true
+        codigo_motivo:
+          type: string
+          title: Código do motivo
+          maxLength: 20
+        descricao_motivo:
+          type: string
+          title: Descrição do motivo
+          maxLength: 200
+        status:
+          $ref: '#/components/schemas/StatusDc5Enum'
+        status_display:
+          type: string
+          readOnly: true
+        justificativa:
+          type: string
+          title: Justificativa do hospital
+        justificativa_operadora:
+          type: string
+          title: Justificativa da operadora
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        glosa_liquida:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+        percentual_recuperacao:
+          type: number
+          format: double
+          readOnly: true
+        data_recurso:
+          type: string
+          format: date
+          nullable: true
+          title: Data do recurso
+        data_resposta:
+          type: string
+          format: date
+          nullable: true
+          title: Data da resposta
+        usuario_responsavel:
+          type: integer
+          nullable: true
+          title: Usuário responsável
+        usuario_responsavel_nome:
+          type: string
+          readOnly: true
+        anexos:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnexosGlosa'
+          readOnly: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - anexos
+      - atualizado_em
+      - codigo_motivo
+      - conta_numero
+      - criado_em
+      - descricao_motivo
+      - glosa_liquida
+      - id
+      - item_codigo
+      - item_descricao
+      - motivo
+      - motivo_codigo
+      - motivo_descricao
+      - percentual_recuperacao
+      - status_display
+      - usuario_responsavel_nome
+      - valor_glosado
+    GlosaList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        item:
+          type: string
+          format: uuid
+          nullable: true
+        conta:
+          type: string
+          format: uuid
+          nullable: true
+        data_glosa:
+          type: string
+          format: date
+          nullable: true
+          title: Data da glosa
+        valor_glosado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        codigo_motivo:
+          type: string
+          title: Código do motivo
+          maxLength: 20
+        descricao_motivo:
+          type: string
+          title: Descrição do motivo
+          maxLength: 200
+        status:
+          $ref: '#/components/schemas/StatusDc5Enum'
+        status_display:
+          type: string
+          readOnly: true
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        glosa_liquida:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+        data_recurso:
+          type: string
+          format: date
+          nullable: true
+          title: Data do recurso
+        data_resposta:
+          type: string
+          format: date
+          nullable: true
+          title: Data da resposta
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - codigo_motivo
+      - criado_em
+      - descricao_motivo
+      - glosa_liquida
+      - id
+      - status_display
+      - valor_glosado
+    GlosaRequest:
+      type: object
+      properties:
+        item:
+          type: string
+          format: uuid
+          nullable: true
+        conta:
+          type: string
+          format: uuid
+          nullable: true
+        data_glosa:
+          type: string
+          format: date
+          nullable: true
+          title: Data da glosa
+        valor_glosado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        motivo:
+          type: integer
+        codigo_motivo:
+          type: string
+          minLength: 1
+          title: Código do motivo
+          maxLength: 20
+        descricao_motivo:
+          type: string
+          minLength: 1
+          title: Descrição do motivo
+          maxLength: 200
+        status:
+          $ref: '#/components/schemas/StatusDc5Enum'
+        justificativa:
+          type: string
+          title: Justificativa do hospital
+        justificativa_operadora:
+          type: string
+          title: Justificativa da operadora
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        data_recurso:
+          type: string
+          format: date
+          nullable: true
+          title: Data do recurso
+        data_resposta:
+          type: string
+          format: date
+          nullable: true
+          title: Data da resposta
+        usuario_responsavel:
+          type: integer
+          nullable: true
+          title: Usuário responsável
+      required:
+      - codigo_motivo
+      - descricao_motivo
+      - motivo
+      - valor_glosado
+    GlosaUpdate:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusDc5Enum'
+        justificativa:
+          type: string
+          title: Justificativa do hospital
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        data_recurso:
+          type: string
+          format: date
+          nullable: true
+          title: Data do recurso
+        data_resposta:
+          type: string
+          format: date
+          nullable: true
+          title: Data da resposta
+        usuario_responsavel:
+          type: integer
+          nullable: true
+          title: Usuário responsável
+        anexos: {}
+    GlosaUpdateRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusDc5Enum'
+        justificativa:
+          type: string
+          title: Justificativa do hospital
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        data_recurso:
+          type: string
+          format: date
+          nullable: true
+          title: Data do recurso
+        data_resposta:
+          type: string
+          format: date
+          nullable: true
+          title: Data da resposta
+        usuario_responsavel:
+          type: integer
+          nullable: true
+          title: Usuário responsável
+        anexos: {}
+    ImportacaoUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+        unidade_id:
+          type: integer
+        convenio_id:
+          type: integer
+          nullable: true
+      required:
+      - file
+      - unidade_id
+    ImportacaoUploadRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        unidade_id:
+          type: integer
+        convenio_id:
+          type: integer
+          nullable: true
+        force:
+          type: boolean
+          writeOnly: true
+          default: false
+      required:
+      - file
+      - unidade_id
+    ItemConta:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        conta:
+          type: string
+          format: uuid
+        conta_numero:
+          type: string
+          readOnly: true
+        procedimento:
+          type: string
+          format: uuid
+          nullable: true
+        linha_origem:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: Linha de origem no arquivo
+        codigo_tabela:
+          type: string
+          title: Código da tabela
+          maxLength: 20
+        codigo_item:
+          type: string
+          title: Código do item
+          maxLength: 50
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 500
+        descricao_normalizada:
+          type: string
+          readOnly: true
+          title: Descrição normalizada
+        tipo_item:
+          allOf:
+          - $ref: '#/components/schemas/TipoItemEnum'
+          title: Tipo do item
+        tipo_item_display:
+          type: string
+          readOnly: true
+        classificacao_origem:
+          allOf:
+          - $ref: '#/components/schemas/ClassificacaoOrigemEnum'
+          title: Origem da classificação
+        classificacao_origem_display:
+          type: string
+          readOnly: true
+        classificacao_score:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Score de classificação
+        classificacao_motivo:
+          type: string
+          title: Motivo da classificação
+        registro_anvisa:
+          type: string
+          maxLength: 50
+        lote:
+          type: string
+          maxLength: 50
+        fabricante:
+          type: string
+          maxLength: 200
+        quantidade:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,3})?$
+        valor_unitario:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          title: Valor unitário
+        valor_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_liberado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_glosado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        glosa_liquida:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+        data_utilizacao:
+          type: string
+          format: date
+          nullable: true
+          title: Data de utilização
+        possivel_duplicidade:
+          type: boolean
+          title: Possível duplicidade
+        ordem_repeticao:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: Ordem de repetição
+        valor_rrg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+        valor_mantido:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+        codigo_operadora:
+          type: string
+          title: Código operadora
+          maxLength: 100
+        motivo_glosa:
+          type: string
+          title: Motivo da glosa
+          maxLength: 500
+        justificativa:
+          type: string
+          nullable: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - classificacao_origem_display
+      - codigo_item
+      - conta
+      - conta_numero
+      - criado_em
+      - descricao
+      - descricao_normalizada
+      - glosa_liquida
+      - id
+      - linha_origem
+      - tipo_item_display
+    ItemContaList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        conta:
+          type: string
+          format: uuid
+        linha_origem:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: Linha de origem no arquivo
+        codigo_item:
+          type: string
+          title: Código do item
+          maxLength: 50
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 500
+        tipo_item:
+          allOf:
+          - $ref: '#/components/schemas/TipoItemEnum'
+          title: Tipo do item
+        tipo_item_display:
+          type: string
+          readOnly: true
+        quantidade:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,3})?$
+        valor_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_liberado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_glosado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        glosa_liquida:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          readOnly: true
+        data_utilizacao:
+          type: string
+          format: date
+          nullable: true
+          title: Data de utilização
+        possivel_duplicidade:
+          type: boolean
+          title: Possível duplicidade
+        registro_anvisa:
+          type: string
+          maxLength: 50
+      required:
+      - codigo_item
+      - conta
+      - descricao
+      - glosa_liquida
+      - id
+      - linha_origem
+      - tipo_item_display
+    MapeamentoColuna:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        unidade:
+          type: integer
+        unidade_nome:
+          type: string
+          readOnly: true
+        convenio:
+          type: integer
+          nullable: true
+          title: Convênio
+        convenio_nome:
+          type: string
+          readOnly: true
+        tipo_arquivo:
+          allOf:
+          - $ref: '#/components/schemas/TipoArquivoEnum'
+          title: Tipo de arquivo
+        tipo_arquivo_display:
+          type: string
+          readOnly: true
+        nome:
+          type: string
+          title: Nome do mapeamento
+          maxLength: 100
+        ativo:
+          type: boolean
+          default: true
+        mapeamento:
+          description: 'JSON: {"coluna_arquivo": "campo_sistema", ...}'
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - convenio_nome
+      - criado_em
+      - id
+      - mapeamento
+      - nome
+      - tipo_arquivo
+      - tipo_arquivo_display
+      - unidade
+      - unidade_nome
+    MapeamentoColunaRequest:
+      type: object
+      properties:
+        unidade:
+          type: integer
+        convenio:
+          type: integer
+          nullable: true
+          title: Convênio
+        tipo_arquivo:
+          allOf:
+          - $ref: '#/components/schemas/TipoArquivoEnum'
+          title: Tipo de arquivo
+        nome:
+          type: string
+          minLength: 1
+          title: Nome do mapeamento
+          maxLength: 100
+        ativo:
+          type: boolean
+          default: true
+        mapeamento:
+          description: 'JSON: {"coluna_arquivo": "campo_sistema", ...}'
+      required:
+      - mapeamento
+      - nome
+      - tipo_arquivo
+      - unidade
+    MotivoGlosa:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        codigo:
+          type: string
+          title: Código TISS
+          maxLength: 20
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 200
+        categoria:
+          $ref: '#/components/schemas/CategoriaEnum'
+        categoria_display:
+          type: string
+          readOnly: true
+        ativo:
+          type: boolean
+        modelo_justificativa:
+          type: string
+          title: Modelo de justificativa
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - categoria_display
+      - codigo
+      - criado_em
+      - descricao
+      - id
+    MotivoGlosaRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          title: Código TISS
+          maxLength: 20
+        descricao:
+          type: string
+          minLength: 1
+          title: Descrição
+          maxLength: 200
+        categoria:
+          $ref: '#/components/schemas/CategoriaEnum'
+        ativo:
+          type: boolean
+        modelo_justificativa:
+          type: string
+          title: Modelo de justificativa
+      required:
+      - codigo
+      - descricao
+    OrigemEnum:
+      enum:
+      - manual
+      - regra_criada
+      type: string
+      description: |-
+        * `manual` - Correção Manual
+        * `regra_criada` - Regra Criada Automaticamente
+    Pagamento:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        conta:
+          type: string
+          format: uuid
+        conta_numero:
+          type: string
+          readOnly: true
+        unidade_nome:
+          type: string
+          readOnly: true
+        data_pagamento:
+          type: string
+          format: date
+          title: Data do pagamento
+        valor_pago:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        referencia_lote:
+          type: string
+          title: Referência do lote
+          maxLength: 100
+        observacao:
+          type: string
+          title: Observação
+        usuario:
+          type: integer
+          nullable: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - conta
+      - conta_numero
+      - criado_em
+      - data_pagamento
+      - id
+      - unidade_nome
+      - valor_pago
+    PagamentoCreate:
+      type: object
+      properties:
+        conta:
+          type: string
+          format: uuid
+        data_pagamento:
+          type: string
+          format: date
+          title: Data do pagamento
+        valor_pago:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        referencia_lote:
+          type: string
+          title: Referência do lote
+          maxLength: 100
+        observacao:
+          type: string
+          title: Observação
+      required:
+      - conta
+      - data_pagamento
+      - valor_pago
+    PagamentoCreateRequest:
+      type: object
+      properties:
+        conta:
+          type: string
+          format: uuid
+        data_pagamento:
+          type: string
+          format: date
+          title: Data do pagamento
+        valor_pago:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        referencia_lote:
+          type: string
+          title: Referência do lote
+          maxLength: 100
+        observacao:
+          type: string
+          title: Observação
+      required:
+      - conta
+      - data_pagamento
+      - valor_pago
+    PagamentoRequest:
+      type: object
+      properties:
+        conta:
+          type: string
+          format: uuid
+        data_pagamento:
+          type: string
+          format: date
+          title: Data do pagamento
+        valor_pago:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        referencia_lote:
+          type: string
+          title: Referência do lote
+          maxLength: 100
+        observacao:
+          type: string
+          title: Observação
+        usuario:
+          type: integer
+          nullable: true
+      required:
+      - conta
+      - data_pagamento
+      - valor_pago
+    PaginatedArquivoImportacaoListList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArquivoImportacaoList'
+    PaginatedCatalogoItemList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogoItem'
+    PaginatedClassificacaoAprendidaList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClassificacaoAprendida'
+    PaginatedContaMedicaListList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContaMedicaList'
+    PaginatedConvenioListList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConvenioList'
+    PaginatedFiltroSalvoList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FiltroSalvo'
+    PaginatedGlosaListList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GlosaList'
+    PaginatedItemContaListList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemContaList'
+    PaginatedMapeamentoColunaList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MapeamentoColuna'
+    PaginatedMotivoGlosaList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MotivoGlosa'
+    PaginatedPagamentoList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pagamento'
+    PaginatedPrevisaoPagamentoList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrevisaoPagamento'
+    PaginatedProcedimentoList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Procedimento'
+    PaginatedRegraClassificacaoList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegraClassificacao'
+    PaginatedRelatorioExportacaoList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RelatorioExportacao'
+    PaginatedSinonimoBuscaList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SinonimoBusca'
+    PaginatedUnidadeListList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnidadeList'
+    PaginatedUsuarioList:
+      type: object
+      required:
+      - results
+      properties:
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cD00ODY%3D"
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?cursor=cj0xJnA9NDg3
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Usuario'
+    PatchedCatalogoItemRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          title: Código
+          maxLength: 50
+        descricao_padrao:
+          type: string
+          minLength: 1
+          title: Descrição padrão
+          maxLength: 500
+        tipo_item:
+          allOf:
+          - $ref: '#/components/schemas/TipoItemEnum'
+          title: Tipo do item
+        eh_opme:
+          type: boolean
+          title: É OPME
+        registro_anvisa:
+          type: string
+          maxLength: 50
+        fabricante:
+          type: string
+          maxLength: 200
+        sinonimos:
+          title: Sinônimos/abreviações
+        ativo:
+          type: boolean
+    PatchedConvenioRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 200
+        registro_ans:
+          type: string
+          maxLength: 20
+        cnpj:
+          type: string
+          maxLength: 18
+        tipo:
+          $ref: '#/components/schemas/Tipo659Enum'
+        ativo:
+          type: boolean
+        observacoes:
+          type: string
+          title: Observações
+    PatchedFiltroSalvoRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 100
+        descricao:
+          type: string
+          title: Descrição
+        endpoint:
+          type: string
+          minLength: 1
+          maxLength: 100
+        parametros:
+          title: Parâmetros
+        compartilhado:
+          type: boolean
+    PatchedGlosaUpdateRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusDc5Enum'
+        justificativa:
+          type: string
+          title: Justificativa do hospital
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        data_recurso:
+          type: string
+          format: date
+          nullable: true
+          title: Data do recurso
+        data_resposta:
+          type: string
+          format: date
+          nullable: true
+          title: Data da resposta
+        usuario_responsavel:
+          type: integer
+          nullable: true
+          title: Usuário responsável
+        anexos: {}
+    PatchedItemContaRequest:
+      type: object
+      properties:
+        conta:
+          type: string
+          format: uuid
+        procedimento:
+          type: string
+          format: uuid
+          nullable: true
+        linha_origem:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: Linha de origem no arquivo
+        codigo_tabela:
+          type: string
+          minLength: 1
+          title: Código da tabela
+          maxLength: 20
+        codigo_item:
+          type: string
+          minLength: 1
+          title: Código do item
+          maxLength: 50
+        descricao:
+          type: string
+          minLength: 1
+          title: Descrição
+          maxLength: 500
+        tipo_item:
+          allOf:
+          - $ref: '#/components/schemas/TipoItemEnum'
+          title: Tipo do item
+        classificacao_origem:
+          allOf:
+          - $ref: '#/components/schemas/ClassificacaoOrigemEnum'
+          title: Origem da classificação
+        classificacao_score:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          title: Score de classificação
+        classificacao_motivo:
+          type: string
+          title: Motivo da classificação
+        registro_anvisa:
+          type: string
+          maxLength: 50
+        lote:
+          type: string
+          maxLength: 50
+        fabricante:
+          type: string
+          maxLength: 200
+        quantidade:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,3})?$
+        valor_unitario:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          title: Valor unitário
+        valor_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_liberado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_glosado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        valor_recuperado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        data_utilizacao:
+          type: string
+          format: date
+          nullable: true
+          title: Data de utilização
+        possivel_duplicidade:
+          type: boolean
+          title: Possível duplicidade
+        ordem_repeticao:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          title: Ordem de repetição
+        valor_rrg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+        valor_mantido:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+        codigo_operadora:
+          type: string
+          title: Código operadora
+          maxLength: 100
+        motivo_glosa:
+          type: string
+          title: Motivo da glosa
+          maxLength: 500
+        justificativa:
+          type: string
+          nullable: true
+    PatchedMapeamentoColunaRequest:
+      type: object
+      properties:
+        unidade:
+          type: integer
+        convenio:
+          type: integer
+          nullable: true
+          title: Convênio
+        tipo_arquivo:
+          allOf:
+          - $ref: '#/components/schemas/TipoArquivoEnum'
+          title: Tipo de arquivo
+        nome:
+          type: string
+          minLength: 1
+          title: Nome do mapeamento
+          maxLength: 100
+        ativo:
+          type: boolean
+          default: true
+        mapeamento:
+          description: 'JSON: {"coluna_arquivo": "campo_sistema", ...}'
+    PatchedMotivoGlosaRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          title: Código TISS
+          maxLength: 20
+        descricao:
+          type: string
+          minLength: 1
+          title: Descrição
+          maxLength: 200
+        categoria:
+          $ref: '#/components/schemas/CategoriaEnum'
+        ativo:
+          type: boolean
+        modelo_justificativa:
+          type: string
+          title: Modelo de justificativa
+    PatchedPagamentoRequest:
+      type: object
+      properties:
+        conta:
+          type: string
+          format: uuid
+        data_pagamento:
+          type: string
+          format: date
+          title: Data do pagamento
+        valor_pago:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        referencia_lote:
+          type: string
+          title: Referência do lote
+          maxLength: 100
+        observacao:
+          type: string
+          title: Observação
+        usuario:
+          type: integer
+          nullable: true
+    PatchedPrevisaoPagamentoRequest:
+      type: object
+      properties:
+        conta:
+          type: string
+          format: uuid
+        data_prevista:
+          type: string
+          format: date
+        valor_previsto:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 200
+        realizada:
+          type: boolean
+        pagamento_realizado:
+          type: string
+          format: uuid
+          nullable: true
+    PatchedRegraClassificacaoRequest:
+      type: object
+      properties:
+        tipo_regra:
+          allOf:
+          - $ref: '#/components/schemas/TipoRegraEnum'
+          title: Tipo de regra
+        padrao:
+          type: string
+          minLength: 1
+          title: Padrão
+          maxLength: 500
+        tipo_resultado:
+          $ref: '#/components/schemas/TipoResultadoEnum'
+        prioridade:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        ativo:
+          type: boolean
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 200
+    PatchedRelatorioExportacaoRequest:
+      type: object
+      properties:
+        tipo:
+          $ref: '#/components/schemas/TipoCdeEnum'
+        formato:
+          $ref: '#/components/schemas/FormatoEnum'
+        filtros:
+          title: Filtros aplicados
+        unidade:
+          type: integer
+          nullable: true
+    PatchedSinonimoBuscaRequest:
+      type: object
+      properties:
+        termo:
+          type: string
+          minLength: 1
+          maxLength: 100
+        expansao:
+          type: string
+          minLength: 1
+          title: Expansão
+          maxLength: 200
+        ativo:
+          type: boolean
+    PatchedUnidadeRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 200
+        cnpj:
+          type: string
+          minLength: 1
+          maxLength: 18
+        codigo_sus:
+          type: string
+          title: Código SUS
+          maxLength: 20
+        endereco:
+          type: string
+          title: Endereço
+        telefone:
+          type: string
+          maxLength: 20
+        email:
+          title: E-mail
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        ativo:
+          type: boolean
+    PatchedUsuarioRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          title: Usuário
+          description: Obrigatório. 150 caracteres ou menos. Letras, números e @/./+/-/_
+            apenas.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+          title: E-mail
+          maxLength: 254
+        first_name:
+          type: string
+          title: Primeiro nome
+          maxLength: 150
+        last_name:
+          type: string
+          title: Último nome
+          maxLength: 150
+        perfil:
+          $ref: '#/components/schemas/PerfilEnum'
+        unidades:
+          type: array
+          items:
+            type: integer
+            title: Unidades permitidas
+          title: Unidades permitidas
+        telefone:
+          type: string
+          maxLength: 20
+        ativo:
+          type: boolean
+    PatchedUsuarioUpdateRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          title: Primeiro nome
+          maxLength: 150
+        last_name:
+          type: string
+          title: Último nome
+          maxLength: 150
+        perfil:
+          $ref: '#/components/schemas/PerfilEnum'
+        unidades:
+          type: array
+          items:
+            type: integer
+            title: Unidades permitidas
+          title: Unidades permitidas
+        telefone:
+          type: string
+          maxLength: 20
+        ativo:
+          type: boolean
+    PerfilEnum:
+      enum:
+      - administrador
+      - faturamento_glosa
+      - consulta
+      type: string
+      description: |-
+        * `administrador` - Administrador
+        * `faturamento_glosa` - Faturamento/Glosa
+        * `consulta` - Consulta (somente leitura)
+    PrevisaoPagamento:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        conta:
+          type: string
+          format: uuid
+        conta_numero:
+          type: string
+          readOnly: true
+        data_prevista:
+          type: string
+          format: date
+        valor_previsto:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 200
+        realizada:
+          type: boolean
+        pagamento_realizado:
+          type: string
+          format: uuid
+          nullable: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - conta
+      - conta_numero
+      - criado_em
+      - data_prevista
+      - id
+      - valor_previsto
+    PrevisaoPagamentoRequest:
+      type: object
+      properties:
+        conta:
+          type: string
+          format: uuid
+        data_prevista:
+          type: string
+          format: date
+        valor_previsto:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 200
+        realizada:
+          type: boolean
+        pagamento_realizado:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - conta
+      - data_prevista
+      - valor_previsto
+    Procedimento:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        codigo_tuss:
+          type: string
+          title: Código TUSS
+          maxLength: 20
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 500
+        data_realizacao:
+          type: string
+          format: date
+          nullable: true
+          title: Data de realização
+        medico_ref:
+          type: string
+          title: Médico (ref)
+          maxLength: 64
+        valor:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - codigo_tuss
+      - criado_em
+      - descricao
+      - id
+    RegraClassificacao:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tipo_regra:
+          allOf:
+          - $ref: '#/components/schemas/TipoRegraEnum'
+          title: Tipo de regra
+        tipo_regra_display:
+          type: string
+          readOnly: true
+        padrao:
+          type: string
+          title: Padrão
+          maxLength: 500
+        tipo_resultado:
+          $ref: '#/components/schemas/TipoResultadoEnum'
+        tipo_resultado_display:
+          type: string
+          readOnly: true
+        prioridade:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        ativo:
+          type: boolean
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 200
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - criado_em
+      - id
+      - padrao
+      - tipo_regra
+      - tipo_regra_display
+      - tipo_resultado
+      - tipo_resultado_display
+    RegraClassificacaoRequest:
+      type: object
+      properties:
+        tipo_regra:
+          allOf:
+          - $ref: '#/components/schemas/TipoRegraEnum'
+          title: Tipo de regra
+        padrao:
+          type: string
+          minLength: 1
+          title: Padrão
+          maxLength: 500
+        tipo_resultado:
+          $ref: '#/components/schemas/TipoResultadoEnum'
+        prioridade:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        ativo:
+          type: boolean
+        descricao:
+          type: string
+          title: Descrição
+          maxLength: 200
+      required:
+      - padrao
+      - tipo_regra
+      - tipo_resultado
+    RelatorioExportacao:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tipo:
+          $ref: '#/components/schemas/TipoCdeEnum'
+        tipo_display:
+          type: string
+          readOnly: true
+        formato:
+          $ref: '#/components/schemas/FormatoEnum'
+        formato_display:
+          type: string
+          readOnly: true
+        filtros:
+          title: Filtros aplicados
+        unidade:
+          type: integer
+          nullable: true
+        unidade_nome:
+          type: string
+          readOnly: true
+        arquivo:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+          title: Arquivo gerado
+        status:
+          allOf:
+          - $ref: '#/components/schemas/RelatorioExportacaoStatusEnum'
+          readOnly: true
+        erro_mensagem:
+          type: string
+          readOnly: true
+          title: Mensagem de erro
+        total_registros:
+          type: integer
+          readOnly: true
+          title: Total de registros
+        solicitado_por:
+          type: integer
+          readOnly: true
+          nullable: true
+        solicitado_por_nome:
+          type: string
+          readOnly: true
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        concluido_em:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Concluído em
+      required:
+      - arquivo
+      - concluido_em
+      - criado_em
+      - erro_mensagem
+      - formato
+      - formato_display
+      - id
+      - solicitado_por
+      - solicitado_por_nome
+      - status
+      - tipo
+      - tipo_display
+      - total_registros
+      - unidade_nome
+    RelatorioExportacaoCreate:
+      type: object
+      properties:
+        tipo:
+          $ref: '#/components/schemas/TipoCdeEnum'
+        formato:
+          $ref: '#/components/schemas/FormatoEnum'
+        filtros:
+          title: Filtros aplicados
+        unidade:
+          type: integer
+          nullable: true
+      required:
+      - formato
+      - tipo
+      - unidade
+    RelatorioExportacaoCreateRequest:
+      type: object
+      properties:
+        tipo:
+          $ref: '#/components/schemas/TipoCdeEnum'
+        formato:
+          $ref: '#/components/schemas/FormatoEnum'
+        filtros:
+          title: Filtros aplicados
+        unidade:
+          type: integer
+          nullable: true
+      required:
+      - formato
+      - tipo
+      - unidade
+    RelatorioExportacaoRequest:
+      type: object
+      properties:
+        tipo:
+          $ref: '#/components/schemas/TipoCdeEnum'
+        formato:
+          $ref: '#/components/schemas/FormatoEnum'
+        filtros:
+          title: Filtros aplicados
+        unidade:
+          type: integer
+          nullable: true
+      required:
+      - formato
+      - tipo
+    RelatorioExportacaoStatusEnum:
+      enum:
+      - pendente
+      - processando
+      - concluido
+      - erro
+      type: string
+      description: |-
+        * `pendente` - Pendente
+        * `processando` - Processando
+        * `concluido` - Concluído
+        * `erro` - Erro
+    SinonimoBusca:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        termo:
+          type: string
+          maxLength: 100
+        expansao:
+          type: string
+          title: Expansão
+          maxLength: 200
+        ativo:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - criado_em
+      - expansao
+      - id
+      - termo
+    SinonimoBuscaRequest:
+      type: object
+      properties:
+        termo:
+          type: string
+          minLength: 1
+          maxLength: 100
+        expansao:
+          type: string
+          minLength: 1
+          title: Expansão
+          maxLength: 200
+        ativo:
+          type: boolean
+      required:
+      - expansao
+      - termo
+    StatusContaEnum:
+      enum:
+      - recebida
+      - processada
+      - com_glosa
+      - em_recurso
+      - quitada
+      - cancelada
+      type: string
+      description: |-
+        * `recebida` - Recebida
+        * `processada` - Processada
+        * `com_glosa` - Com Glosa
+        * `em_recurso` - Em Recurso
+        * `quitada` - Quitada
+        * `cancelada` - Cancelada
+    StatusDc5Enum:
+      enum:
+      - aplicada
+      - aceita
+      - nao_aceita
+      - em_recurso
+      - recuperada_parcial
+      - recuperada_total
+      - encerrada
+      type: string
+      description: |-
+        * `aplicada` - Aplicada
+        * `aceita` - Aceita (hospital assume perda)
+        * `nao_aceita` - Não Aceita (vai contestar)
+        * `em_recurso` - Em Recurso
+        * `recuperada_parcial` - Recuperada Parcial
+        * `recuperada_total` - Recuperada Total
+        * `encerrada` - Encerrada (recurso negado)
+    StatusF4cEnum:
+      enum:
+      - recebido
+      - processando
+      - concluido
+      - concluido_com_erros
+      - falhou
+      type: string
+      description: |-
+        * `recebido` - Recebido
+        * `processando` - Processando
+        * `concluido` - Concluído
+        * `concluido_com_erros` - Concluído com Erros
+        * `falhou` - Falhou
+    Tipo659Enum:
+      enum:
+      - operadora
+      - sus
+      - particular
+      - outro
+      type: string
+      description: |-
+        * `operadora` - Operadora de Plano
+        * `sus` - SUS
+        * `particular` - Particular
+        * `outro` - Outro
+    TipoArquivoEnum:
+      enum:
+      - xlsx
+      - xml
+      type: string
+      description: |-
+        * `xlsx` - XLSX
+        * `xml` - XML
+    TipoCdeEnum:
+      enum:
+      - contas_medicas
+      - itens_glosados
+      - opme_procedimento
+      - glosa_motivo
+      - glosa_convenio_unidade
+      - recuperacao_glosa
+      - pagamentos
+      - itens_classificar
+      - erros_importacao
+      type: string
+      description: |-
+        * `contas_medicas` - Contas Médicas
+        * `itens_glosados` - Itens Glosados
+        * `opme_procedimento` - OPME por Procedimento
+        * `glosa_motivo` - Glosa por Motivo
+        * `glosa_convenio_unidade` - Glosa por Convênio/Unidade
+        * `recuperacao_glosa` - Recuperação de Glosa
+        * `pagamentos` - Pagamentos
+        * `itens_classificar` - Itens a Classificar
+        * `erros_importacao` - Erros de Importação
+    TipoItemEnum:
+      enum:
+      - opme
+      - medicamento
+      - material_comum
+      - taxa_diaria
+      - agregado_mat_med_opme
+      - outro
+      type: string
+      description: |-
+        * `opme` - OPME
+        * `medicamento` - Medicamento
+        * `material_comum` - Material Médico Comum
+        * `taxa_diaria` - Taxa/Diária
+        * `agregado_mat_med_opme` - Agregado MAT/MED/OPME
+        * `outro` - Outro
+    TipoRegraEnum:
+      enum:
+      - prefixo_codigo
+      - tabela
+      - palavra_chave
+      - regex
+      - registro_anvisa
+      - codigo_exato
+      type: string
+      description: |-
+        * `prefixo_codigo` - Prefixo de Código
+        * `tabela` - Tabela (TUSS/TNUMM/CBHPM)
+        * `palavra_chave` - Palavra-chave
+        * `regex` - Regex
+        * `registro_anvisa` - Registro ANVISA
+        * `codigo_exato` - Código Exato
+    TipoResultadoEnum:
+      enum:
+      - opme
+      - medicamento
+      - material_comum
+      - taxa_diaria
+      - agregado_mat_med_opme
+      - outro
+      type: string
+      description: |-
+        * `opme` - OPME
+        * `medicamento` - Medicamento
+        * `material_comum` - Material Médico Comum
+        * `taxa_diaria` - Taxa/Diária
+        * `agregado_mat_med_opme` - Agregado MAT/MED/OPME
+        * `outro` - Outro
+    TokenObtainPair:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - refresh
+    TokenObtainPairRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    Unidade:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 200
+        cnpj:
+          type: string
+          maxLength: 18
+        codigo_sus:
+          type: string
+          title: Código SUS
+          maxLength: 20
+        endereco:
+          type: string
+          title: Endereço
+        telefone:
+          type: string
+          maxLength: 20
+        email:
+          title: E-mail
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        ativo:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - atualizado_em
+      - cnpj
+      - criado_em
+      - id
+      - nome
+    UnidadeList:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nome:
+          type: string
+          maxLength: 200
+        cnpj:
+          type: string
+          maxLength: 18
+        ativo:
+          type: boolean
+      required:
+      - cnpj
+      - id
+      - nome
+    UnidadeRequest:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 1
+          maxLength: 200
+        cnpj:
+          type: string
+          minLength: 1
+          maxLength: 18
+        codigo_sus:
+          type: string
+          title: Código SUS
+          maxLength: 20
+        endereco:
+          type: string
+          title: Endereço
+        telefone:
+          type: string
+          maxLength: 20
+        email:
+          title: E-mail
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        ativo:
+          type: boolean
+      required:
+      - cnpj
+      - nome
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          title: Usuário
+          description: Obrigatório. 150 caracteres ou menos. Letras, números e @/./+/-/_
+            apenas.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: E-mail
+          maxLength: 254
+        first_name:
+          type: string
+          title: Primeiro nome
+          maxLength: 150
+        last_name:
+          type: string
+          title: Último nome
+          maxLength: 150
+        perfil:
+          $ref: '#/components/schemas/PerfilEnum'
+        perfil_display:
+          type: string
+          readOnly: true
+        unidades:
+          type: array
+          items:
+            type: integer
+            title: Unidades permitidas
+          title: Unidades permitidas
+        unidades_nomes:
+          type: string
+          readOnly: true
+        telefone:
+          type: string
+          maxLength: 20
+        ativo:
+          type: boolean
+        criado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        atualizado_em:
+          type: string
+          format: date-time
+          readOnly: true
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Último login
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Data de registro
+      required:
+      - atualizado_em
+      - criado_em
+      - date_joined
+      - email
+      - id
+      - last_login
+      - perfil_display
+      - unidades_nomes
+      - username
+    UsuarioCreate:
+      type: object
+      properties:
+        username:
+          type: string
+          title: Usuário
+          description: Obrigatório. 150 caracteres ou menos. Letras, números e @/./+/-/_
+            apenas.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: E-mail
+          maxLength: 254
+        first_name:
+          type: string
+          title: Primeiro nome
+          maxLength: 150
+        last_name:
+          type: string
+          title: Último nome
+          maxLength: 150
+        perfil:
+          $ref: '#/components/schemas/PerfilEnum'
+        unidades:
+          type: array
+          items:
+            type: integer
+            title: Unidades permitidas
+          title: Unidades permitidas
+        telefone:
+          type: string
+          maxLength: 20
+      required:
+      - email
+      - username
+    UsuarioCreateRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          title: Usuário
+          description: Obrigatório. 150 caracteres ou menos. Letras, números e @/./+/-/_
+            apenas.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+          title: E-mail
+          maxLength: 254
+        first_name:
+          type: string
+          title: Primeiro nome
+          maxLength: 150
+        last_name:
+          type: string
+          title: Último nome
+          maxLength: 150
+        perfil:
+          $ref: '#/components/schemas/PerfilEnum'
+        unidades:
+          type: array
+          items:
+            type: integer
+            title: Unidades permitidas
+          title: Unidades permitidas
+        telefone:
+          type: string
+          maxLength: 20
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password_confirm:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+      - password_confirm
+      - username
+    UsuarioRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          title: Usuário
+          description: Obrigatório. 150 caracteres ou menos. Letras, números e @/./+/-/_
+            apenas.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+          title: E-mail
+          maxLength: 254
+        first_name:
+          type: string
+          title: Primeiro nome
+          maxLength: 150
+        last_name:
+          type: string
+          title: Último nome
+          maxLength: 150
+        perfil:
+          $ref: '#/components/schemas/PerfilEnum'
+        unidades:
+          type: array
+          items:
+            type: integer
+            title: Unidades permitidas
+          title: Unidades permitidas
+        telefone:
+          type: string
+          maxLength: 20
+        ativo:
+          type: boolean
+      required:
+      - email
+      - username
+    UsuarioUpdate:
+      type: object
+      properties:
+        first_name:
+          type: string
+          title: Primeiro nome
+          maxLength: 150
+        last_name:
+          type: string
+          title: Último nome
+          maxLength: 150
+        perfil:
+          $ref: '#/components/schemas/PerfilEnum'
+        unidades:
+          type: array
+          items:
+            type: integer
+            title: Unidades permitidas
+          title: Unidades permitidas
+        telefone:
+          type: string
+          maxLength: 20
+        ativo:
+          type: boolean
+    UsuarioUpdateRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          title: Primeiro nome
+          maxLength: 150
+        last_name:
+          type: string
+          title: Último nome
+          maxLength: 150
+        perfil:
+          $ref: '#/components/schemas/PerfilEnum'
+        unidades:
+          type: array
+          items:
+            type: integer
+            title: Unidades permitidas
+          title: Unidades permitidas
+        telefone:
+          type: string
+          maxLength: 20
+        ativo:
+          type: boolean
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

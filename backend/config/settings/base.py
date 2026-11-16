@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     'drf_spectacular',
     'simple_history',
     'corsheaders',
+    'debug_toolbar',
     # Local apps
     'apps.accounts',
     'apps.unidades',
@@ -52,6 +53,9 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'simple_history.middleware.HistoryRequestMiddleware',
 ]
+
+if DEBUG:
+    MIDDLEWARE = ['debug_toolbar.middleware.DebugToolbarMiddleware'] + MIDDLEWARE
 
 ROOT_URLCONF = 'config.urls'
 

@@ -33,6 +33,7 @@ def _detectar_tipo_arquivo(nome_arquivo: str) -> str:
 class ImportacaoUploadView(viewsets.GenericViewSet):
     parser_classes = [MultiPartParser, FormParser]
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = ImportacaoUploadSerializer
 
     def create(self, request):
         serializer = ImportacaoUploadSerializer(data=request.data)

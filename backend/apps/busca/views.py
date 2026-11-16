@@ -21,6 +21,7 @@ from .serializers import SinonimoBuscaSerializer
 
 class BuscaViewSet(viewsets.GenericViewSet):
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = ItemContaListSerializer
     
     @action(detail=False, methods=['get'])
     def itens(self, request):
