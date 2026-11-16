@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if not rows %}
+<div class="no-data">Nenhuma conta médica encontrada com os filtros aplicados.</div>
+{% else %}
+
+<table>
+    <thead>
+        <tr>
+            {% for col in columns %}
+            <th style="width: {{ col.width }}">{{ col.label }}</th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+        <tr>
+            {% for col in columns %}
+            <td class="{{ col.class|default('') }}">
+                {% set val = row.get(col.field) %}
+                {% if col.format == 'currency' %}
+                    {% if val is not none %}
+                        R$ {{ val|floatformat(2) }}
+                    {% else %}
+                        —
+                    {% endif %}
+                {% elif col.format == 'decimal' %}
+                    {% if val is not none %}
+                        {{ val|floatformat(3) }}
+                    {% else %}
+                        —
+                    {% endif %}
+                {% elif col.format == 'integer' %}
+                    {% if val is not none %}
+                        {{ val }}
+                    {% else %}
+                        —
+                    {% endif %}
+                {% elif col.format == 'date' %}
+                    {% if val %}
+                        {{ val|date("d/m/Y") }}
+                    {% else %}
+                        —
+                    {% endif %}
+                {% elif col.format == 'badge' %}
+                    {% if val %}
+                        <span class="badge badge-{{ val|lower|replace(' ', '_') }}">{{ val }}</span>
+                    {% else %}
+                        —
+                    {% endif %}
+                {% else %}
+                    {{ val|default("—") }}
+                {% endif %}
+            </td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<!-- Total Geral -->
+<table>
+    <tfoot>
+        <tr class="totals">
+            <td colspan="5">TOTAL GERAL ({{ totals.total_contas }} contas)</td>
+            <td class="currency">R$ {{ totals.valor_apresentado|floatformat(2) }}</td>
+            <td class="currency">R$ {{ totals.valor_glosado|floatformat(2) }}</td>
+            <td class="currency">R$ {{ totals.valor_recuperado|floatformat(2) }}</td>
+            <td class="currency">R$ {{ totals.valor_pago|floatformat(2) }}</td>
+            <td class="currency">R$ {{ totals.saldo|floatformat(2) }}</td>
+        </tr>
+    </tfoot>
+</table>
+
+{% endif %}
+{% endblock %}
