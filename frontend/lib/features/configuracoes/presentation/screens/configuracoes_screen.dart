@@ -80,6 +80,6 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
 }
 
 class _AboutRow extends StatelessWidget { final String label; final String value;
-  const _AboutRow({required this.label, required this.value});
+  _AboutRow({required this.label, required this.value});
   @override Widget build(BuildContext context) { final theme = Theme.of(context); return Padding(padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs), child: Row(children: [SizedBox(width: 100, child: Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant))), Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'JetBrains Mono'))])); }
 }

@@ -152,13 +152,15 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
           child: Column(
             children: [
               DataTable(
-                columns: columns,
+                columns: widget.columns,
                 rows: widget.data.asMap().entries.map((entry) {
                   final index = entry.key;
                   final item = entry.value;
                   final isSelected = widget.selectedItems.contains(item);
+                  final baseRow = widget.rowBuilder(item, index);
                   
-                  return widget.rowBuilder(item, index).copyWith(
+                  return DataRow(
+                    cells: baseRow.cells,
                     selected: isSelected,
                     onSelectChanged: widget.showCheckboxColumn && widget.onSelectionChanged != null
                         ? (selected) => widget.onSelectionChanged!(item, selected ?? false)
@@ -166,6 +168,7 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
                     onLongPress: widget.onRowTap != null
                         ? () => widget.onRowTap!(item)
                         : null,
+                    color: baseRow.color,
                   );
                 }).toList(),
                 showCheckboxColumn: widget.showCheckboxColumn,
@@ -292,7 +295,7 @@ class PaginationState<T> {
 }
 
 class PaginationNotifier<T> extends StateNotifier<PaginationState<T>> {
-  PaginationNotifier() : super(const PaginationState<T>());
+  PaginationNotifier() : super(PaginationState<T>());
 
   void setLoading(bool loading) {
     state = state.copyWith(isLoading: loading);
@@ -317,6 +320,6 @@ class PaginationNotifier<T> extends StateNotifier<PaginationState<T>> {
   }
 
   void clear() {
-    state = const PaginationState<T>();
+    state = PaginationState<T>();
   }
 }

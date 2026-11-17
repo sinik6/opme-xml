@@ -36,7 +36,7 @@ class OpmeApp extends ConsumerWidget {
       builder: (context, child) {
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(MediaQuery.of(context).textScaler.clamp(maxScaleFactor: 1.3)),
+            textScaler: TextScaler.linear(MediaQuery.of(context).textScaleFactor.clamp(1.0, 1.3)),
           ),
           child: child!,
         );

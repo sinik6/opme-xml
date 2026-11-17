@@ -207,5 +207,5 @@ class TestImportacaoXLSX:
             tipo_item=TipoItem.AGREGADO_MAT_MED_OPME
         ).count()
         
-        # Este arquivo não tem códigos 88888882/88888883, então 0
-        assert itens_agregado == 0
+        # O arquivo fixture tem 20 linhas com códigos 88888882/88888883 (agregado OPME)
+        assert itens_agregado == 20

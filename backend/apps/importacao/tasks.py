@@ -238,12 +238,14 @@ def _criar_item_conta(dados, conta, procedimento):
     from decimal import Decimal
 
     from apps.contas.models import ItemConta
+    from apps.catalogo.services import classificador
     
     # Usa codigo_procedimento como codigo_item (o XLSX não tem campo separado)
     codigo_item = dados.get('codigo_item') or dados.get('codigo_procedimento', '')
     descricao = dados.get('descricao') or dados.get('descricao_procedimento', '')
     
-    item = ItemConta(
+    # Criar item temporário para classificação
+    item_temp = ItemConta(
         conta=conta,
         procedimento=procedimento,
         linha_origem=dados['linha_origem'],
@@ -273,7 +275,56 @@ def _criar_item_conta(dados, conta, procedimento):
         possivel_duplicidade=dados.get('possivel_duplicidade', False),
         ordem_repeticao=dados.get('ordem_repeticao', 1),
     )
-    return item
+    
+    # Aplicar classificação avançada (Feature 004)
+    # Usa classificador se item não foi classificado nas camadas 1-2 (parser)
+    if item_temp.classificacao_origem == 'nao_classificado' or item_temp.classificacao_score < 50:
+        try:
+            resultado = classificador.classificar(item_temp)
+            item_temp.tipo_item = resultado.tipo
+            item_temp.classificacao_origem = resultado.origem
+            item_temp.classificacao_score = resultado.score
+            item_temp.classificacao_motivo = _formatar_motivo_classificacao(resultado)
+            
+            # Se precisa revisão, criar entrada na fila (será feito após save)
+            item_temp._precisa_revisao = resultado.precisa_revisao
+            item_temp._resultado_classificacao = resultado
+        except Exception as e:
+            logger.warning(f"Erro na classificação avançada: {e}")
+    
+    return item_temp
+
+def _formatar_motivo_classificacao(resultado) -> str:
+    """Formata motivo da classificação para auditoria."""
+    origens = {
+        'catalogo': 'Catálogo Mestre OPME',
+        'regex': 'Regex/Palavras-chave',
+        'similaridade': 'Similaridade Textual',
+        'manual': 'Manual',
+        'nao_classificado': 'Não Classificado',
+    }
+    origem_str = origens.get(resultado.origem, resultado.origem)
+    if resultado.origem == 'catalogo' and 'catalogo' in resultado.evidencias:
+        cat = resultado.evidencias['catalogo']
+        return f'{origem_str}: {cat.get("codigo_tuss", "")} - {cat.get("descricao", "")[:80]}'
+    elif resultado.origem == 'regex' and 'regex' in resultado.evidencias:
+        matches = resultado.evidencias['regex'].get('matches', [])
+        return f'{origem_str}: matches={matches[:3]}'
+    elif resultado.origem == 'similaridade' and 'similaridade' in resultado.evidencias:
+        top = resultado.evidencias['similaridade'].get('top3', [])
+        if top:
+            return f'{origem_str}: {top[0].get("codigo_tuss", "")} ({top[0].get("score", 0)}%)'
+    return f'{origem_str}: score={resultado.score}'
+
+
+def _processar_classificacao_pos_save(item, precisa_revisao, resultado_classificacao):
+    """Processa classificação após item ser salvo (cria fila de revisão se necessário)."""
+    if precisa_revisao and resultado_classificacao:
+        from apps.catalogo.services import classificador
+        try:
+            classificador.criar_ou_atualizar_revisao(item, resultado_classificacao)
+        except Exception as e:
+            logger.warning(f"Erro ao criar revisão para item {item.id}: {e}")
 
 def _salvar_lote(contas, procedimentos, itens, erros):
     from apps.contas.models import ContaMedica, ItemConta, Procedimento
@@ -285,6 +336,14 @@ def _salvar_lote(contas, procedimentos, itens, erros):
         Procedimento.objects.bulk_create(procedimentos, ignore_conflicts=True)
     if itens:
         ItemConta.objects.bulk_create(itens)
+        # Processar classificação avançada pós-save
+        for item in itens:
+            if hasattr(item, '_precisa_revisao') and item._precisa_revisao:
+                _processar_classificacao_pos_save(
+                    item, 
+                    item._precisa_revisao, 
+                    getattr(item, '_resultado_classificacao', None)
+                )
     if erros:
         LinhaImportacaoErro.objects.bulk_create(erros)
 

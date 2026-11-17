@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/utils/formatters.dart'
+import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/paginated_table.dart';
 import '../../../shared/widgets/filter_chips.dart';
 

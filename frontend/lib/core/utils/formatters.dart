@@ -163,7 +163,7 @@ class NumberFormatter {
     
     int intValue;
     if (value is Decimal) {
-      intValue = value.toInt();
+      intValue = value.truncate();
     } else if (value is num) {
       intValue = value.toInt();
     } else if (value is String) {

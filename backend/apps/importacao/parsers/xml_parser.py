@@ -330,9 +330,10 @@ class XMLParser:
         return None
 
     def _gerar_linha_origem(self, conta: str, sequencial: str) -> int:
-        """Gera número de linha único baseado na conta e sequencial."""
+        """Gera número de linha único baseado na conta e sequencial (max 2^31-1)."""
         chave = f"{conta}|{sequencial}"
-        return int(hashlib.md5(chave.encode()).hexdigest()[:8], 16)
+        # Usar apenas 7 chars hex (28 bits) para caber em PositiveIntegerField
+        return int(hashlib.md5(chave.encode()).hexdigest()[:7], 16) % 2147483647
 
     def _detectar_duplicidade(self, dados: dict):
         """Detecta possíveis duplicidades."""

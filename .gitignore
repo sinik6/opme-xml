@@ -1,1 +1,102 @@
-.pytest_cache/ 
+# Flutter SDK (external dependency)
+flutter/
+
+# Django Admin Theme (external dependency)
+django-admin-main/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+env/
+ENV/
+.env
+.venv
+
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+static/
+
+# Django migrations (keep __init__.py)
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment files
+.env
+.env.local
+.env.production
+.env.development
+
+# Test coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+.pytest_cache/
+.tox/
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Logs
+logs/
+*.log
+
+# Database
+*.sqlite
+*.db
+
+# Frontend (Flutter project)
+frontend/.dart_tool/
+frontend/.packages
+frontend/build/
+frontend/*.lock
+frontend/pubspec.lock
+
+# Docker
+docker-compose.override.yml
+
+# Backup
+*.bak
+*.backup
