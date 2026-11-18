@@ -1,4 +1,5 @@
 import uuid
+from typing import ClassVar
 
 from django.conf import settings
 from django.db import models
@@ -39,7 +40,15 @@ class ArquivoImportacao(models.Model):
         choices=TipoArquivo.choices
     )
     nome_original = models.CharField(_('nome original'), max_length=255)
-    hash_sha256 = models.CharField(_('hash SHA-256'), max_length=64, unique=True, db_index=True)
+    hash_sha256 = models.CharField(_('hash SHA-256'), max_length=64, db_index=True)
+    reimportacao_de = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reimportacoes',
+        verbose_name=_('reimportação de'),
+    )
     tamanho_bytes = models.PositiveBigIntegerField(_('tamanho (bytes)'))
     arquivo_original = models.FileField(_('arquivo original'), upload_to='importacoes/%Y/%m/', null=True, blank=True)
     status = models.CharField(
@@ -81,12 +90,13 @@ class ArquivoImportacao(models.Model):
         db_table = 'arquivos_importacao'
         verbose_name = _('arquivo de importação')
         verbose_name_plural = _('arquivos de importação')
-        ordering = ['-criado_em']
-        indexes = [
+        ordering: ClassVar[list[str]] = ['-criado_em']
+        indexes = (
             models.Index(fields=['unidade', 'status']),
             models.Index(fields=['convenio', 'status']),
             models.Index(fields=['criado_em']),
-        ]
+            models.Index(fields=['unidade', 'hash_sha256'], name='idx_imp_unidade_hash'),
+        )
 
     def __str__(self):
         return f"{self.nome_original} ({self.status})"
@@ -120,10 +130,10 @@ class LinhaImportacaoErro(models.Model):
         db_table = 'linhas_importacao_erro'
         verbose_name = _('erro de linha de importação')
         verbose_name_plural = _('erros de linha de importação')
-        ordering = ['arquivo', 'linha_numero']
-        indexes = [
+        ordering: ClassVar[list[str]] = ['arquivo', 'linha_numero']
+        indexes = (
             models.Index(fields=['arquivo', 'linha_numero']),
-        ]
+        )
 
     def __str__(self):
         return f"Linha {self.linha_numero}: {self.motivo}"
@@ -163,14 +173,14 @@ class MapeamentoColuna(models.Model):
         db_table = 'mapeamentos_coluna'
         verbose_name = _('mapeamento de coluna')
         verbose_name_plural = _('mapeamentos de coluna')
-        ordering = ['-criado_em']
-        constraints = [
+        ordering: ClassVar[list[str]] = ['-criado_em']
+        constraints = (
             models.UniqueConstraint(
                 fields=['unidade', 'convenio', 'tipo_arquivo', 'ativo'],
                 condition=models.Q(ativo=True),
                 name='unique_ativo_por_unidade_convenio_tipo'
-            )
-        ]
+            ),
+        )
 
     def __str__(self):
         return self.nome

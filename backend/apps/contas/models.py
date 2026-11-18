@@ -1,6 +1,11 @@
+import re
+import unicodedata
 import uuid
 from decimal import Decimal
+from typing import ClassVar
 
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVectorField
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
@@ -84,33 +89,46 @@ class ContaMedica(models.Model):
         db_table = 'contas_medicas'
         verbose_name = _('conta médica')
         verbose_name_plural = _('contas médicas')
-        ordering = ['-data_atendimento', '-criado_em']
-        constraints = [
+        ordering: ClassVar[list[str]] = ['-data_atendimento', '-criado_em']
+        constraints = (
             models.UniqueConstraint(
                 fields=['unidade', 'convenio', 'numero_conta', 'numero_guia'],
-                name='unique_conta_por_unidade_convenio'
-            )
-        ]
-        indexes = [
+                nulls_distinct=False,
+                name='unique_conta_por_unidade_convenio',
+            ),
+        )
+        indexes = (
             models.Index(fields=['unidade', 'convenio', 'data_atendimento']),
             models.Index(fields=['status_conta']),
             models.Index(fields=['numero_conta']),
-        ]
+        )
 
     def __str__(self):
         return f"{self.numero_conta}/{self.numero_guia} ({self.unidade.nome})"
 
     @property
     def saldo(self):
-        return self.valor_apresentado - self.valor_glosado + self.valor_recuperado - self.valor_pago
+        apresentado = self.valor_apresentado if self.valor_apresentado is not None else Decimal('0.00')
+        glosado = self.valor_glosado if self.valor_glosado is not None else Decimal('0.00')
+        recuperado = self.valor_recuperado if self.valor_recuperado is not None else Decimal('0.00')
+        pago = self.valor_pago if self.valor_pago is not None else Decimal('0.00')
+        return apresentado - glosado + recuperado - pago
 
     def recalcular_totais(self):
         from django.db.models import Sum
-        itens = self.itens.all()
-        self.valor_apresentado = itens.aggregate(s=Sum('valor_total'))['s'] or Decimal(0)
-        self.valor_glosado = itens.aggregate(s=Sum('valor_glosado'))['s'] or Decimal(0)
-        self.valor_recuperado = itens.aggregate(s=Sum('valor_recuperado'))['s'] or Decimal(0)
-        self.save(update_fields=['valor_apresentado', 'valor_glosado', 'valor_recuperado'])
+        agg = self.itens.aggregate(
+            apresentado=Sum('valor_total'),
+            glosado=Sum('valor_glosado'),
+            recuperado=Sum('valor_recuperado'),
+        )
+        self.valor_apresentado = agg['apresentado'] or Decimal('0.00')
+        self.valor_glosado = agg['glosado'] or Decimal('0.00')
+        self.valor_recuperado = agg['recuperado'] or Decimal('0.00')
+        update_fields = ['valor_apresentado', 'valor_glosado', 'valor_recuperado', 'atualizado_em']
+        if self.status_conta in (StatusConta.RECEBIDA, StatusConta.PROCESSADA, StatusConta.COM_GLOSA):
+            self.status_conta = StatusConta.COM_GLOSA if self.valor_glosado > Decimal('0.00') else StatusConta.PROCESSADA
+            update_fields.append('status_conta')
+        self.save(update_fields=update_fields)
 
 
 class Procedimento(models.Model):
@@ -133,10 +151,10 @@ class Procedimento(models.Model):
         db_table = 'procedimentos'
         verbose_name = _('procedimento')
         verbose_name_plural = _('procedimentos')
-        ordering = ['data_realizacao', 'codigo_tuss']
-        indexes = [
+        ordering: ClassVar[list[str]] = ['data_realizacao', 'codigo_tuss']
+        indexes = (
             models.Index(fields=['conta', 'codigo_tuss']),
-        ]
+        )
 
     def __str__(self):
         return f"{self.codigo_tuss} - {self.descricao}"
@@ -204,17 +222,18 @@ class ItemConta(models.Model):
     codigo_operadora = models.CharField(_('código operadora'), max_length=100, blank=True)
     motivo_glosa = models.CharField(_('motivo da glosa'), max_length=500, blank=True)
     justificativa = models.TextField(_('justificativa'), blank=True, null=True)
+    search_vector = SearchVectorField(null=True, blank=True)
     
     criado_em = models.DateTimeField(_('criado em'), auto_now_add=True)
     atualizado_em = models.DateTimeField(_('atualizado em'), auto_now=True)
-    history = HistoricalRecords()
+    history = HistoricalRecords(excluded_fields=['search_vector'])
 
     class Meta:
         db_table = 'itens_conta'
         verbose_name = _('item da conta')
         verbose_name_plural = _('itens da conta')
-        ordering = ['conta', 'linha_origem']
-        indexes = [
+        ordering: ClassVar[list[str]] = ['conta', 'linha_origem']
+        indexes = (
             models.Index(fields=['conta', 'tipo_item']),
             models.Index(fields=['data_utilizacao']),
             models.Index(fields=['codigo_item']),
@@ -222,11 +241,26 @@ class ItemConta(models.Model):
             models.Index(fields=['fabricante']),
             models.Index(fields=['possivel_duplicidade']),
             models.Index(fields=['tipo_item', 'classificacao_origem']),
-        ]
+            GinIndex(fields=['search_vector'], name='idx_itens_conta_search_vec'),
+        )
 
     def __str__(self):
         return f"{self.codigo_item} - {self.descricao[:50]}"
 
     @property
     def glosa_liquida(self):
-        return self.valor_glosado - self.valor_recuperado
+        glosado = self.valor_glosado if self.valor_glosado is not None else Decimal('0.00')
+        recuperado = self.valor_recuperado if self.valor_recuperado is not None else Decimal('0.00')
+        return glosado - recuperado
+
+    @staticmethod
+    def normalizar_descricao(desc: str) -> str:
+        if not desc:
+            return ''
+        texto = unicodedata.normalize('NFD', str(desc).upper())
+        texto = ''.join(c for c in texto if unicodedata.category(c) != 'Mn')
+        texto = re.sub(r'[^\w\s]', ' ', texto)
+        texto = re.sub(r'\s+', ' ', texto)
+        return texto.strip()
+
+    _normalizar_descricao = normalizar_descricao

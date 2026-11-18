@@ -1,4 +1,5 @@
 import uuid
+from typing import ClassVar
 
 from django.conf import settings
 from django.db import models
@@ -32,8 +33,8 @@ class Pagamento(models.Model):
         db_table = 'pagamentos'
         verbose_name = _('pagamento')
         verbose_name_plural = _('pagamentos')
-        ordering = ['-data_pagamento', '-criado_em']
-        indexes = [
+        ordering: ClassVar[list[str]] = ['-data_pagamento', '-criado_em']
+        indexes: ClassVar[list[models.Index]] = [
             models.Index(fields=['conta', 'data_pagamento']),
         ]
 
@@ -66,4 +67,4 @@ class PrevisaoPagamento(models.Model):
         db_table = 'previsoes_pagamento'
         verbose_name = _('previsão de pagamento')
         verbose_name_plural = _('previsões de pagamento')
-        ordering = ['data_prevista']
+        ordering: ClassVar[list[str]] = ['data_prevista']

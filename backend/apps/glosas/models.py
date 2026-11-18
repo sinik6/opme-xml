@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
@@ -42,7 +43,7 @@ class MotivoGlosa(models.Model):
         db_table = 'motivos_glosa'
         verbose_name = _('motivo de glosa')
         verbose_name_plural = _('motivos de glosa')
-        ordering = ['codigo']
+        ordering = ('codigo',)
 
     def __str__(self):
         return f"{self.codigo} - {self.descricao}"
@@ -105,13 +106,13 @@ class Glosa(models.Model):
         db_table = 'glosas'
         verbose_name = _('glosa')
         verbose_name_plural = _('glosas')
-        ordering = ['-data_glosa', '-criado_em']
-        indexes = [
+        ordering = ('-data_glosa', '-criado_em')
+        indexes = (
             models.Index(fields=['status', 'data_glosa']),
             models.Index(fields=['motivo']),
             models.Index(fields=['item']),
             models.Index(fields=['conta']),
-        ]
+        )
 
     def __str__(self):
         ref = self.item.codigo_item if self.item else (self.conta.numero_conta if self.conta else 'N/A')
@@ -119,12 +120,16 @@ class Glosa(models.Model):
 
     @property
     def glosa_liquida(self):
-        return self.valor_glosado - self.valor_recuperado
+        glosado = self.valor_glosado if self.valor_glosado is not None else Decimal('0.00')
+        recuperado = self.valor_recuperado if self.valor_recuperado is not None else Decimal('0.00')
+        return glosado - recuperado
 
     @property
     def percentual_recuperacao(self):
-        if self.valor_glosado > 0:
-            return round(float(self.valor_recuperado / self.valor_glosado * 100), 2)
+        glosado = self.valor_glosado if self.valor_glosado is not None else Decimal('0.00')
+        recuperado = self.valor_recuperado if self.valor_recuperado is not None else Decimal('0.00')
+        if glosado > 0:
+            return round(float(recuperado / glosado * 100), 2)
         return 0
 
 
