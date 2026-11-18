@@ -1,0 +1,139 @@
+name: CI — Backend (Django/PostgreSQL 16) & Frontend (Flutter Web)
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend Lint & Pytest (PostgreSQL 16 + Redis 7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: opme_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d opme_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DJANGO_SECRET_KEY: ci-ephemeral-django-secret-key-not-used-in-production-50ch
+      PATIENT_HASH_SALT: ci-ephemeral-patient-hmac-salt-not-used-in-production-32b
+      DEBUG: "False"
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: opme_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres_ci_password
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/1
+      CELERY_TASK_ALWAYS_EAGER: "True"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install system dependencies (WeasyPrint & PostgreSQL)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libcairo2 \
+            libpango-1.0-0 \
+            libpangocairo-1.0-0 \
+            libpangoft2-1.0-0 \
+            libgdk-pixbuf-2.0-0 \
+            shared-mime-info \
+            fonts-dejavu-core \
+            libpq-dev \
+            postgresql-client
+
+      - name: Enable PostgreSQL extensions (pg_trgm, fuzzystrmatch, uuid-ossp)
+        run: |
+          PGPASSWORD=postgres_ci_password psql -h localhost -U postgres -d template1 -f init-db/01-extensions.sql
+          PGPASSWORD=postgres_ci_password psql -h localhost -U postgres -d opme_db -f init-db/01-extensions.sql
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Run Ruff linter
+        working-directory: backend
+        run: ruff check .
+
+      - name: Check pending Django migrations
+        working-directory: backend
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run Pytest suite with coverage against PostgreSQL 16
+        working-directory: backend
+        run: pytest --cov=apps --cov-report=term-missing
+
+  frontend:
+    name: Frontend Flutter Analyze, Test & Web Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare asset directories & install packages
+        working-directory: frontend
+        run: |
+          mkdir -p assets/images assets/icons
+          flutter pub get
+
+      - name: Run Flutter static analysis
+        working-directory: frontend
+        run: flutter analyze
+
+      - name: Run Flutter unit & widget tests
+        working-directory: frontend
+        run: flutter test
+
+      - name: Build Flutter Web release bundle
+        working-directory: frontend
+        run: flutter build web --release

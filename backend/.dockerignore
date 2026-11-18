@@ -1,0 +1,59 @@
+# Version control & specs
+.git
+.gitignore
+.specs
+.opencode
+
+# Secrets & local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Runtime / generated artifacts & local PII test dumps
+staticfiles/
+media/
+test_media/
+celerybeat-schedule*
+*.log
+*.sqlite3
+*.sqlite3-journal
+*.pdf
+fix_test*.py
+
+# Real data spreadsheets/XMLs (keep synthetic_* and golden/*.json)
+auditar_glosas_*.xlsx
+demonstrativo_servicos_*.xml
+tests/fixtures/*.xlsx
+tests/fixtures/*.xml
+!tests/fixtures/synthetic_*
+!tests/fixtures/golden/**
+
+# IDE & OS
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
