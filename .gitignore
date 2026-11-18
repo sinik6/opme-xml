@@ -1,1 +1,89 @@
-.pytest_cache/ 
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Django & Celery runtime artifacts
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/
+backend/media/
+test_media/
+backend/test_media/
+staticfiles/
+backend/staticfiles/
+static/
+celerybeat-schedule*
+backend/celerybeat-schedule*
+
+# Scratch / Ad-hoc scripts & local PDFs
+fix_test*.py
+test*.pdf
+
+# LGPD: Real health/billing spreadsheets & TISS XMLs (keep synthetic & golden JSON fixtures)
+auditar_glosas_*.xlsx
+demonstrativo_servicos_*.xml
+xml_structure_tree.txt
+tests/fixtures/*.xlsx
+tests/fixtures/*.xml
+backend/tests/fixtures/*.xlsx
+backend/tests/fixtures/*.xml
+!backend/tests/fixtures/synthetic_*
+!backend/tests/fixtures/golden/
+!backend/tests/fixtures/golden/**
+!tests/fixtures/golden/
+!tests/fixtures/golden/**
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+
+# Build artifacts
+/dist/
+/build/
+frontend/build/
+*.egg-info/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Tooling
+.opencode/
