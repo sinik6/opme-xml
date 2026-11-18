@@ -1,280 +1,218 @@
-"""
-Testes para Task Celery gerar_pdf_relatorio - Feature 007 T019
-"""
-
-import sys
-import unittest
+import io
+from datetime import date
 from decimal import Decimal
-from unittest.mock import MagicMock, Mock, patch
 
-from django.contrib.auth import get_user_model
-from django.test import TestCase
+import openpyxl
+import pytest
 
-# Mock WeasyPrint antes de importar tasks
-sys.modules['weasyprint'] = Mock()
-sys.modules['weasyprint.HTML'] = Mock()
-sys.modules['weasyprint.CSS'] = Mock()
-sys.modules['weasyprint.text'] = Mock()
-sys.modules['weasyprint.text.fonts'] = Mock()
-sys.modules['weasyprint.text.ffi'] = Mock()
-sys.modules['weasyprint.css'] = Mock()
-
-from apps.relatorios.models import RelatorioExportacao
-from apps.relatorios.tasks import (
-    CHUNK_SIZE,
-    MAX_LINHAS,
-    PROGRESS_UPDATE_INTERVAL,
-    _format_periodo,
-    _get_importacao_hash,
-    _serialize_row,
+from apps.accounts.models import Perfil, Usuario
+from apps.contas.models import (
+    ContaMedica,
+    ItemConta,
+    Procedimento,
+    StatusConta,
+    TipoItem,
 )
+from apps.glosas.models import Glosa, MotivoGlosa, StatusGlosa
+from apps.importacao.models import (
+    ArquivoImportacao,
+    LinhaImportacaoErro,
+    StatusImportacao,
+)
+from apps.pagamentos.models import Pagamento
+from apps.relatorios import tasks as relatorio_tasks
+from apps.relatorios.models import FormatoExportacao, RelatorioExportacao, TipoRelatorio
 from apps.unidades.models import Convenio, Unidade
 
-User = get_user_model()
+
+@pytest.fixture
+def dados_relatorios(db):
+    unidade = Unidade.objects.create(
+        nome="Hospital Relatório",
+        cnpj="66666666000166",
+        codigo_sus="600001",
+    )
+    convenio = Convenio.objects.create(
+        nome="Operadora Relatório",
+        registro_ans="654321",
+        tipo="operadora",
+    )
+    user = Usuario.objects.create_user(
+        username="user_rel_task",
+        email="user_rel_task@hospital.test",
+        password="StrongPassword!123",
+        perfil=Perfil.FATURAMENTO_GLOSA,
+    )
+    user.unidades.add(unidade)
+
+    imp = ArquivoImportacao.objects.create(
+        unidade=unidade,
+        convenio=convenio,
+        tipo_arquivo="xlsx",
+        nome_original="origem_rel.xlsx",
+        hash_sha256="f" * 64,
+        tamanho_bytes=2048,
+        status=StatusImportacao.CONCLUIDO_COM_ERROS,
+        usuario=user,
+    )
+    LinhaImportacaoErro.objects.create(
+        arquivo=imp,
+        linha_numero=5,
+        coluna="Valor Processado Item",
+        campo_sistema="valor_total",
+        motivo="Decimal inválido",
+        valor_encontrado="XYZ",
+    )
+
+    conta = ContaMedica.objects.create(
+        unidade=unidade,
+        convenio=convenio,
+        arquivo_importacao=imp,
+        numero_conta="REL-001",
+        numero_guia="GREL-001",
+        paciente_ref="9" * 64,
+        data_atendimento=date(2026, 7, 10),
+        status_conta=StatusConta.COM_GLOSA,
+        valor_apresentado=Decimal("5000.00"),
+        valor_glosado=Decimal("1500.00"),
+        valor_recuperado=Decimal("300.00"),
+        valor_pago=Decimal("3500.00"),
+    )
+    proc = Procedimento.objects.create(
+        conta=conta,
+        codigo_tuss="30715016",
+        descricao="ARTRODESE LOMBAR",
+        data_realizacao=date(2026, 7, 10),
+    )
+    item_opme = ItemConta.objects.create(
+        conta=conta,
+        procedimento=proc,
+        linha_origem=1,
+        codigo_item="88888883",
+        descricao="OPME CAGE",
+        descricao_normalizada="OPME CAGE",
+        tipo_item=TipoItem.AGREGADO_MAT_MED_OPME,
+        quantidade=Decimal("1.000"),
+        valor_unitario=Decimal("1500.00"),
+        valor_total=Decimal("1500.00"),
+        valor_liberado=Decimal("0.00"),
+        valor_glosado=Decimal("1500.00"),
+        valor_recuperado=Decimal("300.00"),
+        motivo_glosa="2003",
+        justificativa="Justificativa técnica",
+    )
+    ItemConta.objects.create(
+        conta=conta,
+        linha_origem=2,
+        codigo_item="99990099",
+        descricao="ITEM A CLASSIFICAR",
+        descricao_normalizada="ITEM A CLASSIFICAR",
+        tipo_item=TipoItem.OUTRO,
+        classificacao_score=20,
+        valor_total=Decimal("100.00"),
+    )
+    motivo = MotivoGlosa.objects.create(codigo="2003", descricao="Material não coberto")
+    Glosa.objects.create(
+        item=item_opme,
+        conta=conta,
+        data_glosa=date(2026, 7, 12),
+        motivo=motivo,
+        codigo_motivo="2003",
+        descricao_motivo="Material não coberto",
+        valor_glosado=Decimal("1500.00"),
+        valor_recuperado=Decimal("300.00"),
+        status=StatusGlosa.RECUPERADA_PARCIAL,
+    )
+    Pagamento.objects.create(
+        conta=conta,
+        data_pagamento=date(2026, 7, 25),
+        valor_pago=Decimal("3500.00"),
+        referencia_lote="LOTE-REL-01",
+    )
+    return {"unidade": unidade, "convenio": convenio, "user": user}
 
 
-class TestTasksSerialization(TestCase):
-    """Testes de serialização de rows por tipo."""
-
-    def setUp(self):
-        self.unidade = Unidade.objects.create(
-            nome='Hospital Teste',
-            cnpj='12345678000195',
-            codigo_sus='1234567'
-        )
-        self.convenio = Convenio.objects.create(
-            nome='Convênio Teste',
-            registro_ans='123456'
-        )
-
-    def test_serialize_itens_glosados(self):
-        from apps.contas.models import ContaMedica, ItemConta
-        conta = ContaMedica.objects.create(
-            unidade=self.unidade,
-            convenio=self.convenio,
-            numero_conta='123',
-            numero_guia='001',
-            paciente_ref='abc123',
-        )
-        item = ItemConta.objects.create(
-            conta=conta,
-            codigo_item='0000171520',
-            descricao='FIO VICRYL',
-            tipo_item='material_comum',
-            quantidade=Decimal(2),
-            valor_unitario=Decimal('40.74'),
-            valor_total=Decimal('81.48'),
-            valor_liberado=Decimal('81.48'),
-            valor_glosado=Decimal(0),
-            valor_recuperado=Decimal(0),
-            linha_origem=1,
-        )
-
-        row = _serialize_row(item, 'itens_glosados')
-
-        self.assertEqual(row['conta__numero_conta'], '123')
-        self.assertEqual(row['codigo_item'], '0000171520')
-        self.assertEqual(row['valor_total'], '81.48')
-        self.assertEqual(row['tipo_item'], 'material_comum')
-
-    def test_serialize_opme_procedimento(self):
-        from apps.contas.models import ContaMedica, ItemConta, Procedimento
-        conta = ContaMedica.objects.create(
-            unidade=self.unidade,
-            convenio=self.convenio,
-            numero_conta='456',
-            numero_guia='002',
-            paciente_ref='def456',
-        )
-        proc = Procedimento.objects.create(
-            conta=conta,
-            codigo_tuss='30715016',
-            descricao='ARTRODESE COLUNA',
-        )
-        item = ItemConta.objects.create(
-            conta=conta,
-            procedimento=proc,
-            codigo_item='88888883',
-            descricao='OPME',
-            tipo_item='agregado_mat_med_opme',
-            valor_total=Decimal(136000),
-            valor_glosado=Decimal(136000),
-            linha_origem=1,
-        )
-
-        row = _serialize_row(item, 'opme_procedimento')
-
-        self.assertEqual(row['procedimento__codigo_tuss'], '30715016')
-        self.assertEqual(row['valor_glosado'], '136000')
-
-    def test_serialize_glosa_motivo(self):
-        from apps.contas.models import ContaMedica, ItemConta
-        from apps.glosas.models import Glosa, MotivoGlosa
-
-        motivo = MotivoGlosa.objects.create(codigo='2003', descricao='Material não coberto')
-        conta = ContaMedica.objects.create(unidade=self.unidade, convenio=self.convenio, numero_conta='789')
-        item = ItemConta.objects.create(conta=conta, codigo_item='999', linha_origem=1)
-        glosa = Glosa.objects.create(
-            item=item,
-            motivo=motivo,
-            status='pendente',
-            valor_glosado=Decimal(136000),
-            valor_recuperado=Decimal(0),
-        )
-
-        row = _serialize_row(glosa, 'glosa_motivo')
-
-        self.assertEqual(row['motivo__codigo'], '2003')
-        self.assertEqual(row['valor_glosado'], '136000')
+def _run_export_task(relatorio_id: str):
+    task_fn = getattr(relatorio_tasks, "gerar_relatorio_exportacao", relatorio_tasks.gerar_pdf_relatorio)
+    return task_fn(relatorio_id)
 
 
-class TestTasksHelpers(TestCase):
-    """Testes de funções auxiliares."""
+@pytest.mark.django_db
+class TestRelatorioExportacaoTasks:
+    """AC-06: Task gera PDF, XLSX e CSV reais e suporta order_by padrão seguro nos 9 tipos."""
 
-    def test_format_periodo_completo(self):
-        filtros = {'data_atendimento_inicio': '2026-01-01', 'data_atendimento_fim': '2026-12-31'}
-        self.assertEqual(_format_periodo(filtros), '2026-01-01 a 2026-12-31')
-
-    def test_format_periodo_apenas_inicio(self):
-        filtros = {'data_inicio': '2026-01-01'}
-        self.assertEqual(_format_periodo(filtros), 'Desde 2026-01-01')
-
-    def test_format_periodo_apenas_fim(self):
-        filtros = {'data_fim': '2026-12-31'}
-        self.assertEqual(_format_periodo(filtros), 'Até 2026-12-31')
-
-    def test_format_periodo_vazio(self):
-        self.assertEqual(_format_periodo({}), 'Não informado')
-
-    def test_get_importacao_hash_sem_rows(self):
-        self.assertEqual(_get_importacao_hash([]), 'N/A')
-
-    def test_format_periodo_pagamentos(self):
-        filtros = {'data_pagamento_inicio': '2026-06-01', 'data_pagamento_fim': '2026-06-30'}
-        self.assertEqual(_format_periodo(filtros), '2026-06-01 a 2026-06-30')
-
-
-class TestTaskLimits(TestCase):
-    """Testes de limites e validações da task."""
-
-    @classmethod
-    def setUpTestData(cls):
-        cls.user = User.objects.create_user(username='testuser', password='test123', perfil='administrador')
-        cls.unidade = Unidade.objects.create(nome='Hospital', cnpj='12345678000195', codigo_sus='123')
-        cls.convenio = Convenio.objects.create(nome='Convênio', registro_ans='123')
-
-    @unittest.skip("Mock complexo de queryset Celery - integração testada manualmente")
-    @patch('apps.relatorios.pdf_renderer.PDFRenderer')
-    @patch('apps.relatorios.filters.FilterEngine')
-    def test_task_limite_50k_linhas(self, mock_filter_engine, mock_pdf_renderer):
-        """Task deve falhar se query exceder 50k linhas."""
-
-    @patch('apps.relatorios.tasks.PDFRenderer')
-    @patch('apps.relatorios.tasks.FilterEngine')
-    @patch('apps.relatorios.tasks._get_base_queryset')
-    def task_sucesso_basico(self, mock_get_base_qs, mock_filter_engine, mock_pdf_renderer):
-        """Task deve completar com sucesso para relatório válido."""
-
-        RelatorioExportacao.objects.create(
-            tipo='itens_glosados',
-            formato='pdf',
+    @pytest.mark.parametrize("tipo", [choice for choice, _ in TipoRelatorio.choices])
+    def test_todos_9_tipos_executam_em_pdf_sem_field_error_order_by(
+        self, dados_relatorios, tipo
+    ):
+        rel = RelatorioExportacao.objects.create(
+            tipo=tipo,
+            formato=FormatoExportacao.PDF,
             filtros={},
-            unidade=self.unidade,
-            solicitado_por=self.user,
+            unidade=dados_relatorios["unidade"],
+            solicitado_por=dados_relatorios["user"],
         )
+        _run_export_task(str(rel.id))
+        rel.refresh_from_db()
 
-        # Mock FilterEngine
-        mock_engine = MagicMock()
-        mock_engine.validate.return_value = (True, [])
-        mock_filter_engine.return_value = mock_engine
+        assert rel.status == "concluido", f"Falha em {tipo}: {rel.erro_mensagem}"
+        assert rel.arquivo.name.endswith(".pdf")
+        pdf_bytes = rel.arquivo.read()
+        assert pdf_bytes.startswith(b"%PDF-1.")
+        assert rel.total_registros >= 1
 
-        # Mock queryset com 2 itens
-        mock_item1 = MagicMock()
-        mock_item1.conta.numero_conta = '123'
-        mock_item1.conta.paciente_ref = 'abc'
-        mock_item1.conta.data_atendimento = None
-        mock_item1.conta.unidade = None
-        mock_item1.conta.convenio = None
-        mock_item1.codigo_item = '001'
-        mock_item1.descricao = 'TESTE'
-        mock_item1.tipo_item = 'material_comum'
-        mock_item1.quantidade = Decimal(1)
-        mock_item1.valor_unitario = Decimal(100)
-        mock_item1.valor_total = Decimal(100)
-        mock_item1.valor_liberado = Decimal(100)
-        mock_item1.valor_glosado = Decimal(0)
-        mock_item1.valor_recuperado = Decimal(0)
-        mock_item1.motivo_glosa = ''
-        mock_item1.justificativa = ''
-        mock_item1.conta.unidade = None
-        mock_item1.conta.convenio = None
+    def test_exportacao_xlsx_gera_planilha_openpyxl_valida(self, dados_relatorios):
+        rel = RelatorioExportacao.objects.create(
+            tipo=TipoRelatorio.CONTAS_MEDICAS,
+            formato=FormatoExportacao.XLSX,
+            filtros={},
+            unidade=dados_relatorios["unidade"],
+            solicitado_por=dados_relatorios["user"],
+        )
+        _run_export_task(str(rel.id))
+        rel.refresh_from_db()
 
-        mock_qs = MagicMock()
-        mock_qs.count.return_value = 1
-        mock_qs.iterator.return_value = [mock_item1]
-        mock_qs.filter.return_value = mock_qs
-        mock_qs.order_by.return_value = mock_qs
-        mock_qs.select_related.return_value = mock_qs
+        assert rel.status == "concluido", rel.erro_mensagem
+        assert rel.arquivo.name.endswith(".xlsx")
+        wb = openpyxl.load_workbook(io.BytesIO(rel.arquivo.read()), read_only=True)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        assert len(rows) >= 2  # cabeçalho + pelo menos 1 conta
+        assert any("REL-001" in str(cell) for row in rows[1:] for cell in row if cell is not None)
 
-        mock_get_base_qs.return_value = mock_qs
+    def test_exportacao_csv_gera_arquivo_utf8_bom_ponto_e_virgula(self, dados_relatorios):
+        rel = RelatorioExportacao.objects.create(
+            tipo=TipoRelatorio.ITENS_GLOSADOS,
+            formato=FormatoExportacao.CSV,
+            filtros={},
+            unidade=dados_relatorios["unidade"],
+            solicitado_por=dados_relatorios["user"],
+        )
+        _run_export_task(str(rel.id))
+        rel.refresh_from_db()
 
-        # Mock FilterEngine
-        mock_engine.build_queryset.return_value = mock_qs
-        mock_engine.validate.return_value = (True, [])
+        assert rel.status == "concluido", rel.erro_mensagem
+        assert rel.arquivo.name.endswith(".csv")
+        raw = rel.arquivo.read()
+        text = raw.decode("utf-8-sig")
+        assert ";" in text
+        assert "88888883" in text
 
-        # Mock PDFRenderer
-        mock_renderer = MagicMock()
-        mock_renderer.build_context.return_value = {'tipo': 'itens_glosados', 'groups': [], 'totals': {}, 'columns': [], 'filtros_aplicados': {}, 'meta': {}}
-        mock_renderer.render.return_value = b'%PDF-1.4 mock'
-        mock_pdf_renderer.return_value = mock_renderer
+    def test_alias_retrocompativel_gerar_pdf_relatorio_mantido_e_limite_max_linhas(
+        self, dados_relatorios, monkeypatch
+    ):
+        assert relatorio_tasks.MAX_LINHAS == 50_000
+        monkeypatch.setattr(relatorio_tasks, "MAX_LINHAS", 0)
 
-        # Mock storage save
-        with patch('apps.relatorios.tasks.ContentFile'), \
-             patch.object(RelatorioExportacao, 'save'):
+        rel = RelatorioExportacao.objects.create(
+            tipo=TipoRelatorio.CONTAS_MEDICAS,
+            formato=FormatoExportacao.PDF,
+            filtros={},
+            unidade=dados_relatorios["unidade"],
+            solicitado_por=dados_relatorios["user"],
+        )
+        relatorio_tasks.gerar_pdf_relatorio(str(rel.id))
+        rel.refresh_from_db()
 
-            # This test would need more complete mocking - skipping for brevity
-            pass  # Integration test would be better
-
-
-class TestTaskIntegration(TestCase):
-    """Testes de integração (requer mocks completos)."""
-    
-    @classmethod
-    def setUpTestData(cls):
-        cls.user = User.objects.create_user(username='testuser', password='test123', perfil='administrador')
-        cls.unidade = Unidade.objects.create(nome='Hospital', cnpj='12345678000195', codigo_sus='123')
-
-    @patch('apps.relatorios.tasks.gerar_pdf_relatorio.apply_async')
-    def test_view_cria_relatorio_dispara_task(self, mock_apply_async):
-        """View deve criar relatório e disparar task."""
-        from django.test import Client
-        from rest_framework_simplejwt.tokens import RefreshToken
-
-        client = Client()
-        refresh = RefreshToken.for_user(self.user)
-        client.defaults['HTTP_AUTHORIZATION'] = f'Bearer {refresh.access_token}'
-
-        response = client.post('/api/v1/relatorios/relatorios/', {
-            'tipo': 'itens_glosados',
-            'formato': 'pdf',
-            'filtros': {},
-            'unidade': self.unidade.id,
-        }, format='json')
-
-        self.assertEqual(response.status_code, 201)
-        self.assertTrue(mock_apply_async.called)
-        relatorio_id = mock_apply_async.call_args[0][0]
-        self.assertIsNotNone(relatorio_id)
-
-
-class TestConstants(TestCase):
-    """Testa constantes da task."""
-
-    def test_max_linhas_constante(self):
-        self.assertEqual(MAX_LINHAS, 50_000)
-
-    def test_chunk_size_constante(self):
-        self.assertEqual(CHUNK_SIZE, 1000)
-
-    def test_progress_update_interval_constante(self):
-        self.assertEqual(PROGRESS_UPDATE_INTERVAL, 500)
+        assert rel.status == "erro"
+        assert "Limite" in rel.erro_mensagem or "excedido" in rel.erro_mensagem

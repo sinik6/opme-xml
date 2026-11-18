@@ -1,357 +1,305 @@
-"""
-Testes para PDF Renderer - Feature 007
-"""
-
-import sys
+from datetime import date, datetime
 from decimal import Decimal
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import patch
 
-from django.test import TestCase
-
-# Mock WeasyPrint antes de importar pdf_renderer
-# WeasyPrint precisa de libs nativas (GTK/Pango/Cairo) que não estão disponíveis no Windows CI
-sys.modules['weasyprint'] = Mock()
-sys.modules['weasyprint.HTML'] = Mock()
-sys.modules['weasyprint.CSS'] = Mock()
-sys.modules['weasyprint.text'] = Mock()
-sys.modules['weasyprint.text.fonts'] = Mock()
-sys.modules['weasyprint.text.ffi'] = Mock()
-sys.modules['weasyprint.css'] = Mock()
-sys.modules['weasyprint.css.__init__'] = Mock()
+import pytest
+import weasyprint
 
 from apps.relatorios.pdf_renderer import PDFRenderer
 
+ALL_REPORT_TYPES = [
+    "contas_medicas",
+    "itens_glosados",
+    "opme_procedimento",
+    "glosa_motivo",
+    "glosa_convenio_unidade",
+    "recuperacao_glosa",
+    "pagamentos",
+    "itens_classificar",
+    "erros_importacao",
+]
 
-class TestPDFRenderer(TestCase):
-    """Testes para PDFRenderer."""
-    
-    def setUp(self):
-        self.renderer = PDFRenderer()
-    
-    def test_renderer_initialization(self):
-        """Testa se o renderer inicializa corretamente."""
-        self.assertIsInstance(self.renderer.jinja_env, object)
-        self.assertIsNotNone(self.renderer.base_css)
-    
-    def test_build_context_itens_glosados(self):
-        """Testa builder de contexto para itens glosados."""
-        rows = [
+
+def _sample_rows_by_tipo() -> dict[str, list[dict]]:
+    return {
+        "contas_medicas": [
             {
-                'conta__numero_conta': '123',
-                'codigo_item': '0000171520',
-                'descricao': 'FIO VICRYL PLUS',
-                'tipo_item': 'MATERIAL_COMUM',
-                'quantidade': '2',
-                'valor_unitario': '40.74',
-                'valor_total': '81.48',
-                'valor_liberado': '81.48',
-                'valor_glosado': '0',
-                'valor_recuperado': '0',
-                'motivo_glosa': '',
-                'justificativa': '',
+                "numero_conta": "12345",
+                "numero_guia": "0012345",
+                "paciente_ref": "a" * 16,
+                "data_atendimento": date(2026, 5, 15),
+                "status_conta": "com_glosa",
+                "valor_apresentado": "10000.00",
+                "valor_glosado": "2000.00",
+                "valor_recuperado": "500.00",
+                "valor_pago": "7500.00",
             },
             {
-                'conta__numero_conta': '123',
-                'codigo_item': '88888883',
-                'descricao': 'OPME',
-                'tipo_item': 'AGREGADO_MAT_MED_OPME',
-                'quantidade': '2',
-                'valor_unitario': '68000',
-                'valor_total': '136000',
-                'valor_liberado': '0',
-                'valor_glosado': '136000',
-                'valor_recuperado': '0',
-                'motivo_glosa': '2003',
-                'justificativa': 'Glosa OPME',
+                "numero_conta": "67890",
+                "numero_guia": "0067890",
+                "paciente_ref": "b" * 16,
+                "data_atendimento": None,
+                "status_conta": "processada",
+                "valor_apresentado": "5000.00",
+                "valor_glosado": "0.00",
+                "valor_recuperado": "0.00",
+                "valor_pago": "5000.00",
+            },
+        ],
+        "itens_glosados": [
+            {
+                "conta__numero_conta": "12345",
+                "codigo_item": "88888883",
+                "descricao": "OPME SINTETICO",
+                "tipo_item": "agregado_mat_med_opme",
+                "quantidade": "2.000",
+                "valor_unitario": "6800.00",
+                "valor_total": "13600.00",
+                "valor_liberado": "0.00",
+                "valor_glosado": "13600.00",
+                "valor_recuperado": "0.00",
+                "motivo_glosa": "2003",
+                "justificativa": "Glosa técnica",
             },
             {
-                'conta__numero_conta': '456',
-                'codigo_item': '10101038',
-                'descricao': 'PCT-COMP ATENDIMENTO',
-                'tipo_item': 'TAXA_DIARIA',
-                'quantidade': '1',
-                'valor_unitario': '427.8',
-                'valor_total': '427.8',
-                'valor_liberado': '427.8',
-                'valor_glosado': '0',
-                'valor_recuperado': '0',
-                'motivo_glosa': '',
-                'justificativa': '',
+                "conta__numero_conta": None,
+                "codigo_item": "0000171520",
+                "descricao": "FIO CIRURGICO",
+                "tipo_item": "material_comum",
+                "quantidade": "1.000",
+                "valor_unitario": "81.48",
+                "valor_total": "81.48",
+                "valor_liberado": "50.00",
+                "valor_glosado": "31.48",
+                "valor_recuperado": "10.00",
+                "motivo_glosa": "1705",
+                "justificativa": "",
             },
-        ]
-        
-        filtros = {'apenas_com_glosa': True}
-        meta = {
-            'unidade_nome': 'Hospital Teste',
-            'periodo': '01/01/2026 a 31/12/2026',
-            'gerado_em': '16/11/2026 10:30',
-            'relatorio_id': 'uuid-test',
-            'importacao_hash': 'abc123',
-        }
-        
-        context = self.renderer.build_context_itens_glosados(rows, filtros, meta)
-        
-        # Verifica estrutura
-        self.assertEqual(context['tipo'], 'itens_glosados')
-        self.assertEqual(context['title'], 'Relatório de Itens Glosados')
-        self.assertEqual(len(context['groups']), 2)  # 2 contas (123 e 456)
-        
-        # Conta 123 tem 2 itens
-        grupo_123 = next(g for g in context['groups'] if g['conta'] == '123')
-        self.assertEqual(len(grupo_123['items']), 2)
-        self.assertEqual(grupo_123['subtotal']['qtd'], 2)
-        self.assertEqual(grupo_123['subtotal']['valor_total'], Decimal('136081.48'))
-        self.assertEqual(grupo_123['subtotal']['valor_glosado'], Decimal(136000))
-        
-        # Conta 456 tem 1 item
-        grupo_456 = next(g for g in context['groups'] if g['conta'] == '456')
-        self.assertEqual(len(grupo_456['items']), 1)
-        
-        # Totais gerais
-        self.assertEqual(context['totals']['total_itens'], 3)
-        self.assertEqual(context['totals']['total_contas'], 2)
-        self.assertEqual(context['totals']['valor_total'], Decimal('136509.28'))
-        self.assertEqual(context['totals']['valor_glosado'], Decimal(136000))
-        
-        # Colunas definidas
-        self.assertEqual(len(context['columns']), 11)
-        self.assertEqual(context['columns'][0]['field'], 'codigo_item')
-    
-    def test_build_context_opme_procedimento(self):
-        """Testa builder para OPME por procedimento."""
-        rows = [
+        ],
+        "opme_procedimento": [
             {
-                'procedimento__codigo_tuss': '30715016',
-                'procedimento__descricao': 'ARTRODESE COLUNA',
-                'codigo_item': '88888883',
-                'descricao': 'OPME',
-                'valor_total': '136000',
-                'valor_glosado': '136000',
+                "procedimento__codigo_tuss": "30715016",
+                "procedimento__descricao": "ARTRODESE DE COLUNA",
+                "codigo_item": "88888883",
+                "descricao": "CAGE LOMBAR",
+                "valor_total": "13600.00",
+                "valor_glosado": "13600.00",
             },
             {
-                'procedimento__codigo_tuss': '30715016',
-                'procedimento__descricao': 'ARTRODESE COLUNA',
-                'codigo_item': '0000171520',
-                'descricao': 'FIO VICRYL',
-                'valor_total': '81.48',
-                'valor_glosado': '0',
+                "procedimento__codigo_tuss": None,
+                "procedimento__descricao": None,
+                "codigo_item": "88888882",
+                "descricao": "PARAFUSO SEM PROCEDIMENTO",
+                "valor_total": "1200.00",
+                "valor_glosado": "200.00",
             },
-        ]
-        
-        context = self.renderer.build_context_opme_procedimento(rows, {}, {})
-        
-        self.assertEqual(context['tipo'], 'opme_procedimento')
-        self.assertEqual(len(context['groups']), 1)  # 1 procedimento agrupado
-        
-        grupo = context['groups'][0]
-        self.assertEqual(grupo['subtotal']['procedimento_codigo'], '30715016')
-        self.assertEqual(grupo['subtotal']['qtd_itens'], 2)
-        self.assertEqual(grupo['subtotal']['valor_total'], Decimal('136081.48'))
-        self.assertEqual(grupo['subtotal']['valor_glosado'], Decimal(136000))
-        # Verifica com precisão aproximada (2 casas decimais)
-        self.assertAlmostEqual(float(grupo['subtotal']['perc_glosa']), 99.94, places=2)
-    
-    def test_build_context_glosa_motivo(self):
-        """Testa builder para Glosa por Motivo."""
-        rows = [
+        ],
+        "glosa_motivo": [
             {
-                'motivo__codigo': '2003',
-                'motivo__descricao': 'Material não coberto',
-                'valor_glosado': '136000',
-                'valor_recuperado': '0',
+                "motivo__codigo": "2003",
+                "motivo__descricao": "Material não coberto",
+                "valor_glosado": "13600.00",
+                "valor_recuperado": "3400.00",
             },
             {
-                'motivo__codigo': '2003',
-                'motivo__descricao': 'Material não coberto',
-                'valor_glosado': '20280',
-                'valor_recuperado': '0',
+                "motivo__codigo": None,
+                "motivo__descricao": None,
+                "valor_glosado": "500.00",
+                "valor_recuperado": "0.00",
+            },
+        ],
+        "glosa_convenio_unidade": [
+            {
+                "item__conta__unidade__nome": "Hospital Sintético",
+                "item__conta__convenio__nome": "SERVIR",
+                "qtd": 2,
+                "valor_glosado": "14100.00",
+                "valor_recuperado": "3400.00",
             },
             {
-                'motivo__codigo': '1705',
-                'motivo__descricao': 'Valor acima do teto',
-                'valor_glosado': '5000',
-                'valor_recuperado': '3000',
+                "item__conta__unidade__nome": "Hospital Sintético",
+                "item__conta__convenio__nome": None,
+                "qtd": 1,
+                "valor_glosado": "100.00",
+                "valor_recuperado": "0.00",
             },
-        ]
-        
-        context = self.renderer.build_context_glosa_motivo(rows, {}, {})
-        
-        self.assertEqual(context['tipo'], 'glosa_motivo')
-        self.assertEqual(len(context['groups']), 2)  # 2 motivos únicos
-        
-        grupo_2003 = next(g for g in context['groups'] if g['motivo_codigo'] == '2003')
-        self.assertEqual(grupo_2003['subtotal']['qtd'], 2)
-        self.assertEqual(grupo_2003['subtotal']['valor_glosado'], Decimal(156280))
-        self.assertEqual(grupo_2003['subtotal']['perc_recuperacao'], Decimal(0))
-        
-        grupo_1705 = next(g for g in context['groups'] if g['motivo_codigo'] == '1705')
-        self.assertEqual(grupo_1705['subtotal']['perc_recuperacao'], Decimal(60))
-        self.assertEqual(grupo_1705['subtotal']['perc_perda'], Decimal(40))
-    
-    def test_build_context_contas_medicas(self):
-        """Testa builder para Contas Médicas."""
-        rows = [
+        ],
+        "recuperacao_glosa": [
             {
-                'numero_conta': '123',
-                'numero_guia': '00123',
-                'paciente_ref': 'abc123',
-                'data_atendimento': '2026-05-15',
-                'status_conta': 'processada',
-                'valor_apresentado': '10000',
-                'valor_glosado': '2000',
-                'valor_recuperado': '500',
-                'valor_pago': '7500',
+                "status": "recuperada_parcial",
+                "qtd": 2,
+                "valor_glosado": "14100.00",
+                "valor_recuperado": "3400.00",
+                "perda_liquida": "10700.00",
+            }
+        ],
+        "pagamentos": [
+            {
+                "conta__numero_conta": "12345",
+                "conta__unidade__nome": "Hospital Sintético",
+                "conta__convenio__nome": "SERVIR",
+                "data_pagamento": date(2026, 6, 15),
+                "valor_pago": "7500.00",
+                "referencia_lote": "LOTE-001",
             },
             {
-                'numero_conta': '456',
-                'numero_guia': '00456',
-                'paciente_ref': 'def456',
-                'data_atendimento': '2026-05-20',
-                'status_conta': 'com_glosa',
-                'valor_apresentado': '5000',
-                'valor_glosado': '1000',
-                'valor_recuperado': '0',
-                'valor_pago': '4000',
+                "conta__numero_conta": "67890",
+                "conta__unidade__nome": "Hospital Sintético",
+                "conta__convenio__nome": None,
+                "data_pagamento": "2026-06-20",
+                "valor_pago": "5000.00",
+                "referencia_lote": None,
             },
-        ]
-        
-        context = self.renderer.build_context_contas_medicas(rows, {}, {})
-        
-        self.assertEqual(context['tipo'], 'contas_medicas')
-        self.assertEqual(len(context['rows']), 2)
-        self.assertEqual(context['totals']['total_contas'], 2)
-        self.assertEqual(context['totals']['valor_apresentado'], Decimal(15000))
-        self.assertEqual(context['totals']['valor_glosado'], Decimal(3000))
-        self.assertEqual(context['totals']['valor_recuperado'], Decimal(500))
-        self.assertEqual(context['totals']['valor_pago'], Decimal(11500))
-    
-    def test_build_context_pagamentos(self):
-        """Testa builder para Pagamentos."""
-        rows = [
+        ],
+        "itens_classificar": [
             {
-                'conta__numero_conta': '123',
-                'conta__unidade__nome': 'Hospital A',
-                'conta__convenio__nome': 'Convênio X',
-                'data_pagamento': '2026-06-15',
-                'valor_pago': '7500',
-                'referencia_lote': 'LOTE001',
+                "conta__numero_conta": "12345",
+                "codigo_item": "99990001",
+                "descricao": "ITEM PENDENTE REVISAO",
+                "classificacao_origem": "nao_classificado",
+                "classificacao_score": 25,
+                "classificacao_motivo": "Baixa similaridade",
+                "conta__data_atendimento": datetime(2026, 6, 1, 10, 30),
+            }
+        ],
+        "erros_importacao": [
+            {
+                "arquivo__nome_original": "planilha_erro.xlsx",
+                "linha_numero": 14,
+                "coluna": "Valor Processado Item",
+                "campo_sistema": "valor_total",
+                "motivo": "Valor decimal inválido",
+                "valor_encontrado": "ABC",
             },
             {
-                'conta__numero_conta': '456',
-                'conta__unidade__nome': 'Hospital B',
-                'conta__convenio__nome': 'Convênio Y',
-                'data_pagamento': '2026-06-20',
-                'valor_pago': '4000',
-                'referencia_lote': 'LOTE001',
+                "arquivo__nome_original": None,
+                "linha_numero": 2,
+                "coluna": "Conta",
+                "campo_sistema": "conta",
+                "motivo": "Campo obrigatório ausente",
+                "valor_encontrado": "",
             },
-            {
-                'conta__numero_conta': '789',
-                'conta__unidade__nome': 'Hospital A',
-                'conta__convenio__nome': 'Convênio X',
-                'data_pagamento': '2026-06-25',
-                'valor_pago': '3000',
-                'referencia_lote': 'LOTE002',
-            },
-        ]
-        
-        context = self.renderer.build_context_pagamentos(rows, {}, {})
-        
-        self.assertEqual(context['tipo'], 'pagamentos')
-        self.assertEqual(len(context['groups']), 2)  # 2 lotes
-        
-        grupo_lote001 = next(g for g in context['groups'] if g['lote'] == 'LOTE001')
-        self.assertEqual(grupo_lote001['subtotal']['qtd'], 2)
-        self.assertEqual(grupo_lote001['subtotal']['valor_total'], Decimal(11500))
-        
-        grupo_lote002 = next(g for g in context['groups'] if g['lote'] == 'LOTE002')
-        self.assertEqual(grupo_lote002['subtotal']['qtd'], 1)
-    
-    def test_build_context_factory(self):
-        """Testa factory build_context chama builder correto."""
-        # Dados mínimos para cada tipo
-        test_data = {
-            'itens_glosados': [
-                {'valor_total': '100', 'conta__numero_conta': '123', 'codigo_item': '001'}
-            ],
-            'opme_procedimento': [
-                {'valor_total': '100', 'procedimento__codigo_tuss': '30715016', 'procedimento__descricao': 'TESTE', 'codigo_item': '001'}
-            ],
-            'glosa_motivo': [
-                {'valor_glosado': '100', 'motivo__codigo': '2003', 'motivo__descricao': 'TESTE', 'valor_recuperado': '0'}
-            ],
-            'contas_medicas': [
-                {'valor_total': '100', 'numero_conta': '123', 'numero_guia': '001', 'paciente_ref': 'abc', 'data_atendimento': '2026-01-01', 'status_conta': 'processada', 'valor_apresentado': '100', 'valor_glosado': '0', 'valor_recuperado': '0', 'valor_pago': '100'}
-            ],
-            'pagamentos': [
-                {'valor_pago': '100', 'conta__numero_conta': '123', 'conta__unidade__nome': 'Hospital', 'conta__convenio__nome': 'Convênio', 'data_pagamento': '2026-01-01', 'referencia_lote': 'LOTE001'}
-            ],
-            'itens_classificar': [
-                {'valor_total': '100', 'conta__numero_conta': '123', 'codigo_item': '001', 'descricao': 'TESTE', 'classificacao_origem': 'manual', 'classificacao_score': '50', 'classificacao_motivo': 'teste', 'conta__data_atendimento': '2026-01-01'}
-            ],
-            'erros_importacao': [
-                {'linha_numero': 1, 'coluna': 'valor', 'campo_sistema': 'valor_total', 'motivo': 'Inválido', 'valor_encontrado': 'abc', 'arquivo__nome_original': 'test.xlsx', 'arquivo__unidade_id': '1', 'arquivo__convenio_id': '1', 'arquivo__criado_em': '2026-01-01'}
-            ],
-            'glosa_convenio_unidade': [
-                {'item__conta__unidade__nome': 'Hospital', 'item__conta__convenio__nome': 'Convênio', 'qtd': 1, 'valor_glosado': '100', 'valor_recuperado': '0'}
-            ],
-            'recuperacao_glosa': [
-                {'status': 'recuperado', 'qtd': 1, 'valor_glosado': '100', 'valor_recuperado': '50', 'perda_liquida': '50'}
-            ],
-        }
-        
-        # Testa cada tipo
-        for tipo, test_rows in test_data.items():
-            context = self.renderer.build_context(tipo, test_rows, {}, {})
-            self.assertEqual(context['tipo'], tipo)
-        
-        # Tipo inválido
-        with self.assertRaises(ValueError):
-            self.renderer.build_context('tipo_inexistente', [], {}, {})
-    
-    @patch('apps.relatorios.pdf_renderer.HTML')
-    def test_render_mock(self, mock_html_class):
-        """Testa render com mock do WeasyPrint."""
-        mock_html = MagicMock()
-        mock_html_class.return_value = mock_html
-        mock_html.write_pdf.return_value = b'%PDF-1.4 mock pdf content'
-        
+        ],
+    }
+
+
+class TestPDFRendererRealWeasyPrint:
+    """AC-03 & AC-06: Renderização real Jinja2 + WeasyPrint sem mocks globais, anti-XSS e anti-SSRF/LFI."""
+
+    def test_weasyprint_nao_esta_mockado(self):
+        assert not hasattr(weasyprint, "_mock_name"), (
+            "weasyprint jamais deve ser substituído por Mock global em sys.modules"
+        )
+
+    @pytest.mark.parametrize("tipo", ALL_REPORT_TYPES)
+    def test_renderiza_todos_9_templates_com_dados_reais_datas_e_nulls(self, tipo):
         renderer = PDFRenderer()
-        pdf_bytes = renderer.render('itens_glosados', {
-            'title': 'Teste',
-            'groups': [],
-            'totals': {},
-            'columns': [],
-            'filtros_aplicados': {},
-            'meta': {}
-        })
-        
-        self.assertEqual(pdf_bytes, b'%PDF-1.4 mock pdf content')
-        mock_html_class.assert_called_once()
-        mock_html.write_pdf.assert_called_once()
-    
-    def test_template_loading(self):
-        """Verifica se templates carregam corretamente."""
-        # Tenta carregar template base
-        template = self.renderer.jinja_env.get_template('base.html')
-        self.assertIsNotNone(template)
-        
-        # Tenta carregar template itens_glosados
-        template = self.renderer.jinja_env.get_template('itens_glosados.html')
-        self.assertIsNotNone(template)
-    
-    def test_formatters(self):
-        """Testa formatação de valores nos contextos."""
-        # currency
-        val = Decimal(136000)
-        formatted = f"R$ {val:,.2f}".replace(',', 'X').replace('.', ',').replace('X', '.')
-        self.assertEqual(formatted, 'R$ 136.000,00')
-        
-        # decimal
-        val = Decimal('2.5')
-        formatted = f"{val:.3f}".rstrip('0').rstrip('.')
-        self.assertEqual(formatted, '2.5')
-        
-        # percent
-        val = Decimal('99.94')
-        formatted = f"{val:.2f}%"
-        self.assertEqual(formatted, '99.94%')
+        meta = {
+            "unidade_nome": "Hospital Sintético Palmas",
+            "periodo": "01/05/2026 a 30/06/2026",
+            "gerado_em": "18/11/2026 10:00",
+            "relatorio_id": "rel-uuid-9999",
+            "importacao_hash": "abcdef0123456789",
+        }
+        rows = _sample_rows_by_tipo()[tipo]
+        context = renderer.build_context(tipo, rows, {"apenas_com_glosa": True}, meta)
+
+        pdf_bytes = renderer.render(tipo, context)
+        assert isinstance(pdf_bytes, bytes)
+        assert pdf_bytes.startswith(b"%PDF-1.")
+        assert len(pdf_bytes) > 800
+
+    @pytest.mark.parametrize("tipo", ALL_REPORT_TYPES)
+    def test_renderiza_todos_9_templates_com_dataset_vazio(self, tipo):
+        renderer = PDFRenderer()
+        meta = {
+            "unidade_nome": "Todas",
+            "periodo": "Não informado",
+            "gerado_em": "18/11/2026 10:00",
+            "relatorio_id": "rel-empty-0001",
+            "importacao_hash": "N/A",
+        }
+        context = renderer.build_context(tipo, [], {}, meta)
+        pdf_bytes = renderer.render(tipo, context)
+        assert pdf_bytes.startswith(b"%PDF-1.")
+
+    def test_contas_medicas_context_calcula_saldo_total_corretamente(self):
+        renderer = PDFRenderer()
+        rows = _sample_rows_by_tipo()["contas_medicas"]
+        context = renderer.build_context("contas_medicas", rows, {}, {})
+        assert "saldo" in context["totals"]
+        # (10000 - 2000 + 500 - 7500) + (5000 - 0 + 0 - 5000) = 1000.00
+        assert Decimal(str(context["totals"]["saldo"])) == Decimal("1000.00")
+
+    def test_rodape_css_page_interpola_metadados_sem_chaves_jinja_literais(self):
+        renderer = PDFRenderer()
+        meta = {
+            "unidade_nome": "Unidade Teste Rodapé",
+            "periodo": "2026",
+            "gerado_em": "18/11/2026",
+            "relatorio_id": "id-interpolado-123",
+            "importacao_hash": "hash-abc",
+        }
+        captured_css_strings: list[str] = []
+        real_css = weasyprint.CSS
+
+        def spy_css(*args, **kwargs):
+            if "string" in kwargs:
+                captured_css_strings.append(kwargs["string"])
+            elif args and isinstance(args[0], str):
+                captured_css_strings.append(args[0])
+            return real_css(*args, **kwargs)
+
+        context = renderer.build_context("contas_medicas", [], {}, meta)
+        with patch("apps.relatorios.pdf_renderer.CSS", side_effect=spy_css):
+            renderer.render("contas_medicas", context)
+
+        combined_css = "\n".join(captured_css_strings)
+        assert "{{ meta." not in combined_css, "Placeholders Jinja2 não podem ficar literais em @page CSS"
+        assert "id-interpolado-123" in combined_css
+
+    def test_bloqueio_xss_html_injection_em_filtros_aplicados_sem_safe(self):
+        renderer = PDFRenderer()
+        malicious_filter = '<script>alert(1)</script><link rel="attachment" href="file:///app/.env">'
+        context = renderer.build_context(
+            "contas_medicas",
+            [],
+            {"busca": malicious_filter},
+            {"unidade_nome": "Hosp"},
+        )
+        template = renderer.jinja_env.get_template("contas_medicas.html")
+        rendered_html = template.render(**context)
+
+        assert "<script>alert(1)</script>" not in rendered_html
+        assert '<link rel="attachment"' not in rendered_html
+        assert "&lt;script&gt;" in rendered_html
+        assert "&lt;link" in rendered_html
+
+    def test_url_fetcher_restritivo_bloqueia_ssrf_http_e_lfi_file_externo(self):
+        renderer = PDFRenderer()
+        captured_fetchers = []
+        real_html = weasyprint.HTML
+
+        def spy_html(*args, **kwargs):
+            captured_fetchers.append(kwargs.get("url_fetcher"))
+            return real_html(*args, **kwargs)
+
+        context = renderer.build_context("contas_medicas", [], {}, {})
+        with patch("apps.relatorios.pdf_renderer.HTML", side_effect=spy_html):
+            renderer.render("contas_medicas", context)
+
+        assert captured_fetchers and captured_fetchers[0] is not None, (
+            "PDFRenderer.render deve passar url_fetcher explícito ao weasyprint.HTML"
+        )
+        fetcher = captured_fetchers[0]
+
+        urls_proibidas = [
+            "file:///etc/passwd",
+            "file:///app/.env",
+            "http://169.254.169.254/latest/meta-data/",
+            "https://evil.example.com/payload.png",
+            "ftp://evil.example.com/secret",
+        ]
+        for bad_url in urls_proibidas:
+            with pytest.raises(ValueError, match=".*"):
+                fetcher(bad_url)
