@@ -140,7 +140,7 @@ services:
         "-l",
         "INFO",
         "-Q",
-        "default",
+        "celery",
         "--concurrency=2",
         "--max-tasks-per-child=100"
       ]
