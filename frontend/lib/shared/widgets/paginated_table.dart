@@ -1,9 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Tabela paginada com scroll infinito / cursor pagination
-/// Compatível com desktop (tabela completa) e mobile (cards)
+import '../../core/auth/auth_provider.dart';
+import '../../core/theme/app_theme.dart';
+import 'animations.dart';
 
+/// Tabela paginada executiva com suporte a `OpmeCursorPagination`.
+///
+/// Cumpre estritamente `EC-05`:
+/// - Mantém DOIS `ScrollController`s 100% independentes (`_verticalController` e `_horizontalController`),
+///   eliminando qualquer `AssertionError` de controller compartilhado.
+/// - Suporta clique direto na linha (`onRowTap`), seleção em lote (`showCheckboxColumn`),
+///   modo denso (`compactModeProvider`), estado skeleton (`SkeletonTable`) e paginação por cursor
+///   tanto por rolagem quanto por botão explícito `"Carregar mais"` (essencial em monitores 4K).
 class PaginatedTable<T> extends ConsumerStatefulWidget {
   final List<DataColumn> columns;
   final List<T> data;
@@ -12,8 +23,11 @@ class PaginatedTable<T> extends ConsumerStatefulWidget {
   final bool hasMore;
   final VoidCallback? onLoadMore;
   final String? emptyMessage;
+  final String? emptySubtitle;
+  final Widget? emptyAction;
   final Widget? loadingWidget;
   final ScrollController? scrollController;
+  final ScrollController? horizontalScrollController;
   final bool showCheckboxColumn;
   final Set<T> selectedItems;
   final void Function(T item, bool selected)? onSelectionChanged;
@@ -30,8 +44,11 @@ class PaginatedTable<T> extends ConsumerStatefulWidget {
     this.hasMore = false,
     this.onLoadMore,
     this.emptyMessage,
+    this.emptySubtitle,
+    this.emptyAction,
     this.loadingWidget,
     this.scrollController,
+    this.horizontalScrollController,
     this.showCheckboxColumn = false,
     this.selectedItems = const {},
     this.onSelectionChanged,
@@ -45,205 +62,374 @@ class PaginatedTable<T> extends ConsumerStatefulWidget {
 }
 
 class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
-  late ScrollController _scrollController;
-  bool _isLoadingMore = false;
+  late final ScrollController _verticalController;
+  late final ScrollController _horizontalController;
+  late final bool _ownsVerticalController;
+  late final bool _ownsHorizontalController;
+  bool _loadMoreTriggeredForCurrentData = false;
 
   @override
   void initState() {
     super.initState();
-    _scrollController = widget.scrollController ?? ScrollController();
-    if (widget.onLoadMore != null) {
-      _scrollController.addListener(_onScroll);
+    _ownsVerticalController = widget.scrollController == null;
+    _ownsHorizontalController = widget.horizontalScrollController == null;
+    _verticalController = widget.scrollController ?? ScrollController();
+    _horizontalController =
+        widget.horizontalScrollController ?? ScrollController();
+    _verticalController.addListener(_onVerticalScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant PaginatedTable<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.data.length != oldWidget.data.length || !widget.isLoading) {
+      _loadMoreTriggeredForCurrentData = false;
     }
   }
 
   @override
   void dispose() {
-    if (widget.scrollController == null) {
-      _scrollController.dispose();
+    _verticalController.removeListener(_onVerticalScroll);
+    if (_ownsVerticalController) {
+      _verticalController.dispose();
+    }
+    if (_ownsHorizontalController) {
+      _horizontalController.dispose();
     }
     super.dispose();
   }
 
-  void _onScroll() {
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200 &&
-        !_isLoadingMore &&
-        widget.hasMore &&
-        widget.onLoadMore != null) {
-      _isLoadingMore = true;
+  void _onVerticalScroll() {
+    if (!_verticalController.hasClients) return;
+    if (_loadMoreTriggeredForCurrentData || widget.isLoading) return;
+    if (!widget.hasMore || widget.onLoadMore == null) return;
+
+    final pos = _verticalController.position;
+    if (pos.maxScrollExtent > 0 && pos.pixels >= pos.maxScrollExtent - 180) {
+      _loadMoreTriggeredForCurrentData = true;
       widget.onLoadMore!();
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (mounted) _isLoadingMore = false;
-      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+    final cs = theme.colorScheme;
+    final isCompact = ref.watch(compactModeProvider);
+
+    if (widget.data.isEmpty && widget.isLoading) {
+      return widget.loadingWidget ??
+          SkeletonTable(
+            columns: widget.columns.isEmpty ? 5 : widget.columns.length,
+            rows: 6,
+          );
+    }
+
     if (widget.data.isEmpty && !widget.isLoading) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(48),
+          padding: const EdgeInsets.all(AppSpacingXxl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.inbox_outlined,
-                size: 64,
-                color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHigh,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.inbox_outlined,
+                  size: 30,
+                  color: cs.onSurfaceVariant,
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacingMd),
               Text(
                 widget.emptyMessage ?? 'Nenhum registro encontrado',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: cs.onSurface,
+                  fontWeight: FontWeight.w600,
                 ),
                 textAlign: TextAlign.center,
               ),
+              if (widget.emptySubtitle != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  widget.emptySubtitle!,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (widget.emptyAction != null) ...[
+                const SizedBox(height: AppSpacingMd),
+                widget.emptyAction!,
+              ],
             ],
           ),
         ),
       );
     }
 
-    final columns = <DataColumn>[
-      if (widget.showCheckboxColumn)
-        DataColumn(
-          label: Checkbox(
-            value: widget.data.isNotEmpty &&
-                widget.data.every((item) => widget.selectedItems.contains(item)),
-            onChanged: widget.onSelectionChanged != null
-                ? (value) {
-                    for (final item in widget.data) {
-                      widget.onSelectionChanged!(item, value ?? false);
-                    }
-                  }
-                : null,
-          ),
-        ),
-      ...widget.columns,
-    ];
+    if (widget.columns.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isMobile = constraints.maxWidth < 600;
-        
-        if (isMobile) {
+        final availableWidth =
+            constraints.maxWidth.isFinite ? constraints.maxWidth : 1024.0;
+        if (availableWidth < 600) {
           return _buildMobileCards(context);
         }
-        
-        return _buildDesktopTable(context);
+        return _buildDesktopTable(
+          context,
+          availableWidth: availableWidth,
+          isCompact: isCompact,
+        );
       },
     );
   }
 
-  Widget _buildDesktopTable(BuildContext context) {
-    return SingleChildScrollView(
-      controller: _scrollController,
-      scrollDirection: Axis.horizontal,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: widget.minWidth ?? 800,
-        ),
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          child: Column(
-            children: [
-              DataTable(
-                columns: columns,
-                rows: widget.data.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final item = entry.value;
-                  final isSelected = widget.selectedItems.contains(item);
-                  
-                  return widget.rowBuilder(item, index).copyWith(
-                    selected: isSelected,
-                    onSelectChanged: widget.showCheckboxColumn && widget.onSelectionChanged != null
-                        ? (selected) => widget.onSelectionChanged!(item, selected ?? false)
-                        : null,
-                    onLongPress: widget.onRowTap != null
-                        ? () => widget.onRowTap!(item)
-                        : null,
-                  );
-                }).toList(),
-                showCheckboxColumn: widget.showCheckboxColumn,
-                headingRowColor: WidgetStateProperty.resolveWith((states) =>
-                    Theme.of(context).colorScheme.primaryContainer),
-                dataRowMinHeight: 48,
-                dataRowMaxHeight: 56,
-                horizontalMargin: 16,
-                columnSpacing: 16,
-                dividerThickness: 1,
-              ),
-              if (widget.isLoading || _isLoadingMore)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: widget.loadingWidget ??
-                      const Center(child: CircularProgressIndicator()),
+  Widget _buildDesktopTable(
+    BuildContext context, {
+    required double availableWidth,
+    required bool isCompact,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final targetMinWidth = math.max(availableWidth, widget.minWidth ?? 760.0);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color ?? cs.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadiusLg),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        controller: _verticalController,
+        scrollDirection: Axis.vertical,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SingleChildScrollView(
+              controller: _horizontalController,
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: targetMinWidth,
+                  maxWidth: widget.maxWidth ?? double.infinity,
                 ),
-            ],
-          ),
+                child: DataTable(
+                  columns: widget.columns,
+                  showCheckboxColumn: widget.showCheckboxColumn,
+                  headingRowHeight: isCompact ? 40 : 46,
+                  dataRowMinHeight: isCompact ? 38 : 48,
+                  dataRowMaxHeight: isCompact ? 46 : 58,
+                  horizontalMargin: AppSpacingMd,
+                  columnSpacing: AppSpacingLg,
+                  dividerThickness: 1,
+                  headingRowColor: WidgetStatePropertyAll(
+                    cs.surfaceContainerHigh,
+                  ),
+                  rows: widget.data.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final item = entry.value;
+                    final baseRow = widget.rowBuilder(item, index);
+                    final isSelected =
+                        baseRow.selected || widget.selectedItems.contains(item);
+
+                    ValueChanged<bool?>? selectHandler;
+                    if (widget.showCheckboxColumn &&
+                        widget.onSelectionChanged != null) {
+                      selectHandler = (selected) =>
+                          widget.onSelectionChanged!(item, selected ?? false);
+                    } else if (!widget.showCheckboxColumn &&
+                        widget.onRowTap != null) {
+                      selectHandler = (_) => widget.onRowTap!(item);
+                    } else {
+                      selectHandler = baseRow.onSelectChanged;
+                    }
+
+                    final cells = (widget.showCheckboxColumn &&
+                            widget.onRowTap != null)
+                        ? baseRow.cells.map((cell) {
+                            if (cell.onTap != null) return cell;
+                            return DataCell(
+                              cell.child,
+                              placeholder: cell.placeholder,
+                              showEditIcon: cell.showEditIcon,
+                              onTap: () => widget.onRowTap!(item),
+                            );
+                          }).toList()
+                        : baseRow.cells;
+
+                    return DataRow(
+                      key: baseRow.key,
+                      selected: isSelected,
+                      onSelectChanged: selectHandler,
+                      onLongPress: baseRow.onLongPress,
+                      color: WidgetStateProperty.resolveWith((states) {
+                        if (states.contains(WidgetState.selected)) {
+                          return cs.primaryContainer.withValues(alpha: 0.35);
+                        }
+                        if (states.contains(WidgetState.hovered)) {
+                          return cs.primary.withValues(alpha: 0.045);
+                        }
+                        return null;
+                      }),
+                      cells: cells,
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+            if (widget.isLoading || widget.hasMore)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacingMd,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerLow,
+                  border: Border(top: BorderSide(color: cs.outlineVariant)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Exibindo ${widget.data.length} registro(s)',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    if (widget.isLoading)
+                      const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else if (widget.hasMore && widget.onLoadMore != null)
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          _loadMoreTriggeredForCurrentData = true;
+                          widget.onLoadMore!();
+                        },
+                        icon: const Icon(Icons.expand_more_rounded, size: 18),
+                        label: const Text('Carregar mais'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildMobileCards(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
     return ListView.builder(
-      controller: _scrollController,
-      itemCount: widget.data.length + (widget.hasMore ? 1 : 0),
+      controller: _verticalController,
+      shrinkWrap: true,
+      itemCount: widget.data.length + ((widget.hasMore || widget.isLoading) ? 1 : 0),
       itemBuilder: (context, index) {
         if (index >= widget.data.length) {
-          if (widget.isLoading || _isLoadingMore) {
+          if (widget.isLoading) {
             return Padding(
-              padding: const EdgeInsets.all(16),
-              child: widget.loadingWidget ?? const Center(child: CircularProgressIndicator()),
+              padding: const EdgeInsets.all(AppSpacingMd),
+              child: widget.loadingWidget ??
+                  const Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (widget.hasMore && widget.onLoadMore != null) {
+            return Padding(
+              padding: const EdgeInsets.all(AppSpacingMd),
+              child: Center(
+                child: OutlinedButton.icon(
+                  onPressed: widget.onLoadMore,
+                  icon: const Icon(Icons.expand_more_rounded),
+                  label: const Text('Carregar mais'),
+                ),
+              ),
             );
           }
           return const SizedBox.shrink();
         }
-        
+
         final item = widget.data[index];
-        final isSelected = widget.selectedItems.contains(item);
-        
+        final row = widget.rowBuilder(item, index);
+        final isSelected = row.selected || widget.selectedItems.contains(item);
+
         return Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadiusLg),
+            side: BorderSide(
+              color: isSelected ? cs.primary : cs.outlineVariant,
+              width: isSelected ? 1.8 : 1,
+            ),
+          ),
           child: InkWell(
-            onTap: widget.onRowTap != null ? () => widget.onRowTap!(item) : null,
-            onLongPress: widget.showCheckboxColumn && widget.onSelectionChanged != null
-                ? () => widget.onSelectionChanged!(item, !isSelected)
-                : null,
-            child: Container(
-              decoration: BoxDecoration(
-                border: widget.showCheckboxColumn && isSelected
-                    ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2)
+            borderRadius: BorderRadius.circular(AppRadiusLg),
+            onTap: widget.onRowTap != null
+                ? () => widget.onRowTap!(item)
+                : (row.onSelectChanged != null
+                    ? () => row.onSelectChanged!(!isSelected)
+                    : null),
+            onLongPress:
+                widget.showCheckboxColumn && widget.onSelectionChanged != null
+                    ? () => widget.onSelectionChanged!(item, !isSelected)
                     : null,
-                borderRadius: BorderRadius.circular(8),
-              ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: widget.columns.asMap().entries.map((entry) {
                   final colIndex = entry.key;
                   final column = entry.value;
-                  final row = widget.rowBuilder(item, index);
-                  final cell = colIndex < row.cells.length ? row.cells[colIndex] : DataCell(const SizedBox.shrink());
-                  
+                  final cell = colIndex < row.cells.length
+                      ? row.cells[colIndex]
+                      : const DataCell(SizedBox.shrink());
+                  final labelText = column.label is Text
+                      ? ((column.label as Text).data ?? '')
+                      : '';
+
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacingMd,
+                      vertical: 6,
+                    ),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Text(
-                          column.label is Text
-                              ? (column.label as Text).data ?? ''
-                              : '',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        if (labelText.isNotEmpty) ...[
+                          SizedBox(
+                            width: 110,
+                            child: Text(
+                              labelText,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                        ],
                         Expanded(child: cell.child),
                       ],
                     ),
@@ -258,7 +444,9 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
   }
 }
 
-/// Provider para controle de paginação
+const Object _cursorUnset = Object();
+
+/// Estado imutável reutilizável para paginação por cursor (`OpmeCursorPagination`).
 class PaginationState<T> {
   final List<T> items;
   final bool isLoading;
@@ -278,27 +466,33 @@ class PaginationState<T> {
     List<T>? items,
     bool? isLoading,
     bool? hasMore,
-    String? cursor,
+    Object? cursor = _cursorUnset,
     int? totalCount,
   }) {
     return PaginationState<T>(
       items: items ?? this.items,
       isLoading: isLoading ?? this.isLoading,
       hasMore: hasMore ?? this.hasMore,
-      cursor: cursor ?? this.cursor,
+      cursor: identical(cursor, _cursorUnset) ? this.cursor : cursor as String?,
       totalCount: totalCount ?? this.totalCount,
     );
   }
 }
 
 class PaginationNotifier<T> extends StateNotifier<PaginationState<T>> {
-  PaginationNotifier() : super(const PaginationState<T>());
+  PaginationNotifier() : super(const PaginationState());
 
   void setLoading(bool loading) {
     state = state.copyWith(isLoading: loading);
   }
 
-  void setItems(List<T> items, {bool append = false, bool hasMore = false, String? cursor, int? totalCount}) {
+  void setItems(
+    List<T> items, {
+    bool append = false,
+    bool hasMore = false,
+    String? cursor,
+    int? totalCount,
+  }) {
     state = state.copyWith(
       items: append ? [...state.items, ...items] : items,
       isLoading: false,
@@ -311,12 +505,13 @@ class PaginationNotifier<T> extends StateNotifier<PaginationState<T>> {
   void addItems(List<T> items, {bool hasMore = false, String? cursor}) {
     state = state.copyWith(
       items: [...state.items, ...items],
+      isLoading: false,
       hasMore: hasMore,
       cursor: cursor,
     );
   }
 
   void clear() {
-    state = const PaginationState<T>();
+    state = const PaginationState();
   }
 }

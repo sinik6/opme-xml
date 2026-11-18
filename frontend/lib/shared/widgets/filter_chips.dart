@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Chips de filtro reutilizáveis para o Sistema OPME
+import '../../core/theme/app_theme.dart';
 
+/// Grupo de chips de filtro reutilizável com animações sutis e proteção contra sets vazios.
 class FilterChipGroup extends ConsumerWidget {
   final String label;
   final List<FilterChipOption> options;
   final Set<String> selectedValues;
   final ValueChanged<Set<String>> onChanged;
+  final ValueChanged<String?>? onSingleChanged;
   final bool multiSelect;
   final bool showClearButton;
 
@@ -17,6 +19,7 @@ class FilterChipGroup extends ConsumerWidget {
     required this.options,
     required this.selectedValues,
     required this.onChanged,
+    this.onSingleChanged,
     this.multiSelect = true,
     this.showClearButton = true,
   });
@@ -24,48 +27,74 @@ class FilterChipGroup extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final selectedCount = selectedValues.length;
+    final cs = theme.colorScheme;
+    final cleanSelected =
+        selectedValues.where((v) => v.trim().isNotEmpty).toSet();
+    final selectedCount = cleanSelected.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            if (showClearButton && selectedCount > 0)
-              TextButton(
-                onPressed: () => onChanged({}),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  'Limpar',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
+        if (label.trim().isNotEmpty || (showClearButton && selectedCount > 0))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                if (label.trim().isNotEmpty)
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
+                if (showClearButton && selectedCount > 0)
+                  TextButton(
+                    onPressed: () {
+                      onChanged(<String>{});
+                      onSingleChanged?.call(null);
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      'Limpar',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: options.map((option) {
-            final isSelected = selectedValues.contains(option.value);
+            final isSelected = cleanSelected.contains(option.value);
+            final displayLabel = option.count != null
+                ? '${option.label} (${option.count})'
+                : option.label;
+
             return FilterChip(
-              label: Text(option.label),
+              avatar: option.icon != null && !isSelected
+                  ? Icon(option.icon, size: 15, color: cs.onSurfaceVariant)
+                  : null,
+              label: Text(displayLabel),
               selected: isSelected,
               onSelected: (selected) {
-                final newValues = Set<String>.from(selectedValues);
+                final newValues = Set<String>.from(cleanSelected);
                 if (multiSelect) {
                   if (selected) {
                     newValues.add(option.value);
@@ -74,31 +103,31 @@ class FilterChipGroup extends ConsumerWidget {
                   }
                 } else {
                   newValues.clear();
-                  if (selected) {
+                  if (selected && option.value.trim().isNotEmpty) {
                     newValues.add(option.value);
                   }
                 }
                 onChanged(newValues);
+                onSingleChanged?.call(
+                  newValues.isEmpty ? null : newValues.first,
+                );
               },
               showCheckmark: true,
-              selectedColor: theme.colorScheme.primaryContainer,
-              checkmarkColor: theme.colorScheme.onPrimaryContainer,
+              selectedColor: cs.primaryContainer,
+              checkmarkColor: cs.onPrimaryContainer,
+              backgroundColor: cs.surfaceContainerHigh,
               labelStyle: theme.textTheme.labelMedium?.copyWith(
-                color: isSelected
-                    ? theme.colorScheme.onPrimaryContainer
-                    : theme.colorScheme.onSurface,
-                fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+                color: isSelected ? cs.onPrimaryContainer : cs.onSurface,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               ),
               side: BorderSide(
-                color: isSelected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.outline,
-                width: isSelected ? 1.5 : 1,
+                color: isSelected ? cs.primary : cs.outlineVariant,
+                width: isSelected ? 1.4 : 1,
               ),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(AppRadiusFull),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             );
           }).toList(),
@@ -122,7 +151,7 @@ class FilterChipOption {
   });
 }
 
-/// Chip de status com cores semânticas
+/// Chip semântico de status com animação suave e contraste calibrado.
 class StatusChip extends StatelessWidget {
   final String label;
   final Color? backgroundColor;
@@ -146,83 +175,109 @@ class StatusChip extends StatelessWidget {
     final theme = Theme.of(context);
     final bgColor = backgroundColor ?? theme.colorScheme.primaryContainer;
     final fgColor = textColor ?? theme.colorScheme.onPrimaryContainer;
+    final safeLabel = label.trim().isEmpty ? '—' : label.trim();
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? bgColor.withOpacity(0.9) : bgColor,
-          borderRadius: BorderRadius.circular(16),
-          border: isSelected
-              ? Border.all(color: fgColor, width: 2)
-              : null,
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: bgColor.withOpacity(0.4),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 14, color: fgColor),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: fgColor,
-                fontWeight: FontWeight.w500,
-              ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadiusFull),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: isSelected ? bgColor.withValues(alpha: 0.92) : bgColor,
+            borderRadius: BorderRadius.circular(AppRadiusFull),
+            border: Border.all(
+              color: isSelected
+                  ? fgColor
+                  : fgColor.withValues(alpha: 0.24),
+              width: isSelected ? 1.6 : 1,
             ),
-          ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 13.5, color: fgColor),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                safeLabel,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: fgColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Chips pré-definidos para status de glosa
+/// Utilitário seguro para formatação de slugs snake_case (nunca lança `RangeError` em `''`).
+String formatSnakeLabelSafe(String raw, {String emptyFallback = 'Não informado'}) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return emptyFallback;
+  final words = trimmed.split('_').where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return emptyFallback;
+  return words
+      .map((w) => w[0].toUpperCase() + (w.length > 1 ? w.substring(1).toLowerCase() : ''))
+      .join(' ');
+}
+
+/// Chips padronizados para `StatusGlosa`.
 class GlosaStatusChips {
-  static const Map<String, (Color, IconData)> statusConfig = {
-    'aplicada': (Color(0xFFD32F2F), Icons.error_outline),
-    'aceita': (Color(0xFF757575), Icons.check_circle_outline),
-    'nao_aceita': (Color(0xFFE65100), Icons.warning_amber_rounded),
-    'em_recurso': (Color(0xFF1E88E5), Icons.gavel),
-    'recuperada_parcial': (Color(0xFF43A047), Icons.trending_up),
-    'recuperada_total': (Color(0xFF2E7D32), Icons.check_circle),
-    'encerrada': (Color(0xFF546E7A), Icons.lock_outline),
+  static const Map<String, (Color, IconData, String)> statusConfig = {
+    'aplicada': (AppColors.statusGlosaAplicada, Icons.error_outline_rounded, 'Aplicada'),
+    'aceita': (AppColors.statusGlosaAceita, Icons.check_circle_outline_rounded, 'Aceita'),
+    'nao_aceita': (AppColors.statusGlosaNaoAceita, Icons.warning_amber_rounded, 'Não Aceita'),
+    'em_recurso': (AppColors.statusEmRecurso, Icons.gavel_rounded, 'Em Recurso'),
+    'recuperada_parcial': (
+      AppColors.statusRecuperadaParcial,
+      Icons.trending_up_rounded,
+      'Recuperada Parcial',
+    ),
+    'recuperada_total': (
+      AppColors.statusRecuperadaTotal,
+      Icons.verified_rounded,
+      'Recuperada Total',
+    ),
+    'encerrada': (AppColors.statusEncerrada, Icons.lock_outline_rounded, 'Encerrada'),
   };
 
-  static StatusChip build(String status, {bool isSelected = false, VoidCallback? onTap}) {
-    final config = statusConfig[status] ?? (Colors.grey, Icons.help_outline);
+  static StatusChip build(
+    String? status, {
+    bool isSelected = false,
+    VoidCallback? onTap,
+  }) {
+    final normalized = (status ?? '').trim().toLowerCase();
+    final config = statusConfig[normalized];
+    final color = config?.$1 ?? AppColors.statusGlosaAceita;
+    final icon = config?.$2 ?? Icons.help_outline_rounded;
+    final label = config?.$3 ?? formatSnakeLabelSafe(normalized, emptyFallback: 'Indefinido');
+
     return StatusChip(
-      label: _formatStatus(status),
-      backgroundColor: config.$1.withOpacity(0.15),
-      textColor: config.$1,
-      icon: config.$2,
+      label: label,
+      backgroundColor: color.withValues(alpha: 0.14),
+      textColor: color,
+      icon: icon,
       isSelected: isSelected,
       onTap: onTap,
     );
   }
 
-  static String _formatStatus(String status) {
-    return status
-        .split('_')
-        .map((word) => word[0].toUpperCase() + word.substring(1))
-        .join(' ');
+  static String formatStatus(String? status) {
+    final normalized = (status ?? '').trim().toLowerCase();
+    return statusConfig[normalized]?.$3 ??
+        formatSnakeLabelSafe(normalized, emptyFallback: 'Indefinido');
   }
 }
 
-/// Chip para tipo de item
+/// Chip padronizado para `TipoItem` (`lowercase` conforme `INV-03`).
 class TipoItemChip extends StatelessWidget {
   final String tipo;
   final bool isSelected;
@@ -235,42 +290,84 @@ class TipoItemChip extends StatelessWidget {
     this.onTap,
   });
 
-  static const Map<String, (Color, IconData)> tipoConfig = {
-    'opme': (Color(0xFF0D47A1), Icons.medical_services),
-    'medicamento': (Color(0xFF00796B), Icons.medication),
-    'material_comum': (Color(0xFFE65100), Icons.inventory_2),
-    'taxa_diaria': (Color(0xFF6A1B9A), Icons.local_hospital),
-    'agregado_mat_med_opme': (Color(0xFFBF360C), Icons.category),
-    'outro': (Color(0xFF546E7A), Icons.help_outline),
+  static const Map<String, (Color, IconData, String)> tipoConfig = {
+    'opme': (AppColors.primary, Icons.medical_services_outlined, 'OPME'),
+    'medicamento': (AppColors.secondary, Icons.medication_outlined, 'Medicamento'),
+    'material_comum': (Color(0xFF0284C7), Icons.inventory_2_outlined, 'Material Comum'),
+    'material': (Color(0xFF0284C7), Icons.inventory_2_outlined, 'Material Comum'),
+    'taxa_diaria': (Color(0xFF7C3AED), Icons.local_hospital_outlined, 'Taxa / Diária'),
+    'agregado_mat_med_opme': (
+      Color(0xFFB45309),
+      Icons.layers_outlined,
+      'Agregado MAT/MED/OPME',
+    ),
+    'outro': (Color(0xFF64748B), Icons.category_outlined, 'Outro'),
   };
 
   @override
   Widget build(BuildContext context) {
-    final config = tipoConfig[tipo] ?? (Colors.grey, Icons.help_outline);
+    final normalized = tipo.trim().toLowerCase();
+    final config = tipoConfig[normalized];
+    final color = config?.$1 ?? const Color(0xFF64748B);
+    final icon = config?.$2 ?? Icons.help_outline_rounded;
+    final label = config?.$3 ?? formatTipo(normalized);
+
     return StatusChip(
-      label: _formatTipo(tipo),
-      backgroundColor: config.$1.withOpacity(0.15),
-      textColor: config.$1,
-      icon: config.$2,
+      label: label,
+      backgroundColor: color.withValues(alpha: 0.13),
+      textColor: color,
+      icon: icon,
       isSelected: isSelected,
       onTap: onTap,
     );
   }
 
-  static String _formatTipo(String tipo) {
-    return tipo
-        .split('_')
-        .map((word) => word[0].toUpperCase() + word.substring(1))
-        .join(' ');
+  static String formatTipo(String? tipo) {
+    final normalized = (tipo ?? '').trim().toLowerCase();
+    return tipoConfig[normalized]?.$3 ??
+        formatSnakeLabelSafe(normalized, emptyFallback: 'Outro');
   }
 }
 
-/// Barra de filtros expansível
+/// Chips padronizados para status de importação (`ArquivoImportacao`).
+class ImportacaoStatusChips {
+  static const Map<String, (Color, IconData, String)> config = {
+    'recebido': (AppColors.info, Icons.cloud_done_outlined, 'Recebido'),
+    'validando': (AppColors.info, Icons.fact_check_outlined, 'Validando'),
+    'processando': (AppColors.warning, Icons.sync_rounded, 'Processando'),
+    'concluido': (AppColors.success, Icons.check_circle_outline_rounded, 'Concluído'),
+    'concluido_com_erros': (
+      AppColors.warning,
+      Icons.warning_amber_rounded,
+      'Concluído c/ Alertas',
+    ),
+    'erro': (AppColors.error, Icons.error_outline_rounded, 'Erro'),
+  };
+
+  static StatusChip build(String? status, {VoidCallback? onTap}) {
+    final normalized = (status ?? '').trim().toLowerCase();
+    final entry = config[normalized];
+    final color = entry?.$1 ?? AppColors.statusGlosaAceita;
+    final icon = entry?.$2 ?? Icons.info_outline_rounded;
+    final label = entry?.$3 ?? formatSnakeLabelSafe(normalized);
+
+    return StatusChip(
+      label: label,
+      backgroundColor: color.withValues(alpha: 0.14),
+      textColor: color,
+      icon: icon,
+      onTap: onTap,
+    );
+  }
+}
+
+/// Barra de filtros expansível com contador ativo e transição animada.
 class ExpandableFilterBar extends ConsumerStatefulWidget {
   final List<Widget> filters;
   final int activeFiltersCount;
   final VoidCallback? onClearAll;
   final Widget? trailing;
+  final bool initiallyExpanded;
 
   const ExpandableFilterBar({
     super.key,
@@ -278,26 +375,33 @@ class ExpandableFilterBar extends ConsumerStatefulWidget {
     required this.activeFiltersCount,
     this.onClearAll,
     this.trailing,
+    this.initiallyExpanded = false,
   });
 
   @override
-  ConsumerState<ExpandableFilterBar> createState() => _ExpandableFilterBarState();
+  ConsumerState<ExpandableFilterBar> createState() =>
+      _ExpandableFilterBarState();
 }
 
 class _ExpandableFilterBarState extends ConsumerState<ExpandableFilterBar>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _heightAnimation;
-  bool _expanded = false;
+  late final AnimationController _controller;
+  late final Animation<double> _heightAnimation;
+  late bool _expanded;
 
   @override
   void initState() {
     super.initState();
+    _expanded = widget.initiallyExpanded;
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 240),
       vsync: this,
+      value: _expanded ? 1.0 : 0.0,
     );
-    _heightAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+    _heightAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
@@ -320,86 +424,115 @@ class _ExpandableFilterBarState extends ConsumerState<ExpandableFilterBar>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
-    return Column(
-      children: [
-        Material(
-          color: theme.colorScheme.surfaceContainer,
-          child: InkWell(
-            onTap: _toggle,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.filter_list,
-                    color: widget.activeFiltersCount > 0
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Filtros',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color ?? cs.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadiusLg),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: _toggle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacingMd,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.tune_rounded,
+                      size: 19,
+                      color: widget.activeFiltersCount > 0
+                          ? cs.primary
+                          : cs.onSurfaceVariant,
                     ),
-                  ),
-                  if (widget.activeFiltersCount > 0) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary,
-                        borderRadius: BorderRadius.circular(10),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Filtros Avançados',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
-                      child: Text(
-                        '${widget.activeFiltersCount}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onPrimary,
-                          fontWeight: FontWeight.w600,
+                    ),
+                    if (widget.activeFiltersCount > 0) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
                         ),
+                        decoration: BoxDecoration(
+                          color: cs.primary,
+                          borderRadius: BorderRadius.circular(AppRadiusFull),
+                        ),
+                        child: Text(
+                          '${widget.activeFiltersCount}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: cs.onPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    if (widget.activeFiltersCount > 0 &&
+                        widget.onClearAll != null)
+                      TextButton.icon(
+                        onPressed: widget.onClearAll,
+                        icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
+                        label: const Text('Limpar filtros'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: cs.error,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    if (widget.trailing != null) ...[
+                      const SizedBox(width: 8),
+                      widget.trailing!,
+                    ],
+                    const SizedBox(width: 6),
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
                   ],
-                  const Spacer(),
-                  if (widget.activeFiltersCount > 0 && widget.onClearAll != null)
-                    TextButton.icon(
-                      onPressed: widget.onClearAll,
-                      icon: const Icon(Icons.clear_all, size: 16),
-                      label: const Text('Limpar'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.colorScheme.error,
-                        padding: EdgeInsets.zero,
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ),
-                  const SizedBox(width: 8),
-                  AnimatedRotation(
-                    turns: _expanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      Icons.keyboard_arrow_down,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (widget.trailing != null) widget.trailing!,
-                ],
+                ),
               ),
             ),
           ),
-        ),
-        SizeTransition(
-          sizeFactor: _heightAnimation,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: widget.filters,
+          SizeTransition(
+            sizeFactor: _heightAnimation,
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: cs.outlineVariant)),
+              ),
+              padding: const EdgeInsets.all(AppSpacingMd),
+              child: Wrap(
+                spacing: AppSpacingMd,
+                runSpacing: AppSpacingMd,
+                children: widget.filters,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

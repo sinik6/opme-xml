@@ -1,348 +1,622 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
-import '../../../core/theme/app_theme.dart';
-import '../../../core/network/api_client.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/paginated_table.dart';
-import '../../../shared/widgets/filter_chips.dart';
+import 'package:opme_frontend/core/auth/auth_provider.dart';
+import 'package:opme_frontend/core/network/api_client.dart';
+import 'package:opme_frontend/core/theme/app_theme.dart';
+import 'package:opme_frontend/core/utils/formatters.dart';
+import 'package:opme_frontend/shared/widgets/filter_chips.dart';
+import 'package:opme_frontend/shared/widgets/paginated_table.dart';
 
+/// Listagem cursor-paginada de lotes de importação XLSX e XML TISS (`SPEC.md` 3.2, 3.3).
 class ImportacoesListaScreen extends ConsumerStatefulWidget {
   const ImportacoesListaScreen({super.key});
 
   @override
-  ConsumerState<ImportacoesListaScreen> createState() => _ImportacoesListaScreenState();
+  ConsumerState<ImportacoesListaScreen> createState() =>
+      _ImportacoesListaScreenState();
 }
 
-class _ImportacoesListaScreenState extends ConsumerState<ImportacoesListaScreen> {
-  List<Map<String, dynamic>> _importacoes = [];
-  bool _isLoading = false;
-  bool _hasMore = true;
-  int _page = 1;
-  final int _pageSize = 50;
-  String? _selectedUnidadeId;
+class _ImportacoesListaScreenState
+    extends ConsumerState<ImportacoesListaScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounceTimer;
+
+  List<Map<String, dynamic>> _importacoes = const [];
+  List<Map<String, dynamic>> _convenios = const [];
+
+  bool _isLoading = true;
+  bool _hasMore = false;
+  String? _nextCursor;
+  String? _errorMessage;
+
   String? _selectedStatus;
-  String? _searchQuery;
-  final ScrollController _scrollController = ScrollController();
+  String? _selectedTipoArquivo;
+  int? _selectedConvenioId;
 
   @override
   void initState() {
     super.initState();
-    _loadImportacoes();
-    _scrollController.addListener(_onScroll);
+    Future.microtask(() {
+      _loadConvenios();
+      _loadImportacoes();
+    });
   }
 
   @override
   void dispose() {
-    _scrollController.dispose();
+    _debounceTimer?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
-  void _onScroll() {
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200 &&
-        !_isLoading &&
-        _hasMore) {
-      _loadImportacoes(append: true);
+  Future<void> _loadConvenios() async {
+    try {
+      final api = ref.read(apiClientProvider);
+      final res = await api.getConvenios(ativo: true);
+      final raw = res['results'] as List? ?? const [];
+      if (!mounted) return;
+      setState(() {
+        _convenios = raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      });
+    } catch (_) {
+      // Mantém filtro de convênio vazio caso falhe silenciosamente.
     }
   }
 
-  Future<void> _loadImportacoes({bool append = false}) async {
-    if (_isLoading) return;
-    
-    setState(() => _isLoading = true);
-    
+  Future<void> _loadImportacoes({
+    bool append = false,
+    int? unidadeOverride,
+    bool useUnidadeOverride = false,
+  }) async {
+    if (!mounted) return;
+    if (append && (_isLoading || !_hasMore || _nextCursor == null)) return;
+
+    setState(() {
+      _isLoading = true;
+      if (!append) _errorMessage = null;
+    });
+
     try {
       final api = ref.read(apiClientProvider);
+      final pageSize = ref.read(pageSizeProvider);
+      final unidadeId = useUnidadeOverride
+          ? unidadeOverride
+          : ref.read(selectedUnidadeIdProvider);
+
       final response = await api.getImportacoes(
-        page: _page,
-        pageSize: _pageSize,
-        unidadeId: _selectedUnidadeId,
+        cursor: append ? _nextCursor : null,
+        pageSize: pageSize,
+        unidadeId: unidadeId,
+        convenioId: _selectedConvenioId,
         status: _selectedStatus,
-        search: _searchQuery,
+        tipoArquivo: _selectedTipoArquivo,
+        search: _searchController.text.trim(),
       );
 
-      final results = (response['results'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [];
-      
+      if (!mounted) return;
+      final rawList = response['results'] as List? ?? const [];
+      final rows = rawList
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+      final nextCursor = response['next_cursor'] as String?;
+
       setState(() {
-        if (append) {
-          _importacoes.addAll(results);
-        } else {
-          _importacoes = results;
-        }
-        _hasMore = response['next'] != null;
-        _page++;
+        _importacoes = append ? [..._importacoes, ...rows] : rows;
+        _nextCursor = nextCursor;
+        _hasMore = nextCursor != null && nextCursor.isNotEmpty;
         _isLoading = false;
       });
     } catch (e) {
-      setState(() => _isLoading = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao carregar: $e')),
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = ApiClient.extractErrorMessage(
+          e,
+          fallback: 'Não foi possível carregar o histórico de importações.',
         );
-      }
+      });
     }
   }
 
-  void _onFilterChanged() {
+  void _resetAndLoad() {
     setState(() {
-      _page = 1;
-      _importacoes = [];
-      _hasMore = true;
+      _nextCursor = null;
+      _hasMore = false;
     });
-    _loadImportacoes();
+    _loadImportacoes(append: false);
+  }
+
+  void _onSearchChanged(String _) {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 350), _resetAndLoad);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final statusOptions = [
-      {'value': 'recebido', 'label': 'Recebido'},
-      {'value': 'processando', 'label': 'Processando'},
-      {'value': 'concluido', 'label': 'Concluído'},
-      {'value': 'concluido_com_erros', 'label': 'Concluído c/ Erros'},
-      {'value': 'falhou', 'label': 'Falhou'},
-    ];
+    ref.listen<int?>(selectedUnidadeIdProvider, (prev, next) {
+      if (prev != next) {
+        setState(() {
+          _nextCursor = null;
+          _hasMore = false;
+        });
+        _loadImportacoes(
+          append: false,
+          unidadeOverride: next,
+          useUnidadeOverride: true,
+        );
+      }
+    });
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Importações'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _isLoading ? null : () => _onFilterChanged(),
-            tooltip: 'Atualizar',
-          ),
-          IconButton(
-            icon: const Icon(Icons.cloud_upload_outlined),
-            onPressed: () => context.go('/importar'),
-            tooltip: 'Nova Importação',
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Filtros
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: ExpandableFilterBar(
-              activeFiltersCount: [
-                if (_selectedUnidadeId != null) 1,
-                if (_selectedStatus != null) 1,
-                if (_searchQuery?.isNotEmpty == true) 1,
-              ].length,
-              onClearAll: () {
-                setState(() {
-                  _selectedUnidadeId = null;
-                  _selectedStatus = null;
-                  _searchQuery = null;
-                });
-                _onFilterChanged();
-              },
-              filters: [
-                FilterChipGroup(
-                  label: 'Unidade',
-                  multiSelect: false,
-                  options: const [
-                    FilterChipOption(value: '1', label: 'Santa Thereza'),
-                    FilterChipOption(value: '2', label: 'Palmas Medical'),
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final appColors = context.appColors;
+    final authState = ref.watch(authProvider);
+
+    final activeFilterCount = [
+      if (_selectedStatus != null) 1,
+      if (_selectedTipoArquivo != null) 1,
+      if (_selectedConvenioId != null) 1,
+      if (_searchController.text.trim().isNotEmpty) 1,
+    ].length;
+
+    return Material(
+      color: theme.scaffoldBackgroundColor,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacingLg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Cabeçalho interno
+            Wrap(
+              spacing: AppSpacingMd,
+              runSpacing: AppSpacingSm,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Lotes de Importação & Conferência Matemática',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Clique em qualquer lote para inspecionar conferência, erros de linha e itens importados.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
                   ],
-                  selectedValues: _selectedUnidadeId != null ? {_selectedUnidadeId!} : {},
-                  onChanged: (v) => setState(() {
-                    _selectedUnidadeId = v.isEmpty ? null : v.first;
-                    _onFilterChanged();
-                  }),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                FilterChipGroup(
-                  label: 'Status',
-                  multiSelect: false,
-                  options: statusOptions.map((s) => FilterChipOption(
-                    value: s['value']!,
-                    label: s['label']!,
-                  )).toList(),
-                  selectedValues: _selectedStatus != null ? {_selectedStatus!} : {},
-                  onChanged: (v) => setState(() {
-                    _selectedStatus = v.isEmpty ? null : v.first;
-                    _onFilterChanged();
-                  }),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  decoration: InputDecoration(
-                    labelText: 'Buscar',
-                    hintText: 'Nome do arquivo, hash...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-                    isDense: true,
-                  ),
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                  onSubmitted: (_) => _onFilterChanged(),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    IconButton.outlined(
+                      tooltip: 'Atualizar lista',
+                      onPressed: _isLoading ? null : _resetAndLoad,
+                      icon: const Icon(Icons.refresh_rounded, size: 19),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => context.go('/mapeamentos'),
+                      icon: const Icon(Icons.account_tree_outlined, size: 18),
+                      label: const Text('Perfis de Mapeamento'),
+                    ),
+                    if (authState.podeImportar)
+                      FilledButton.icon(
+                        onPressed: () => context.go('/importar'),
+                        icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                        label: const Text('Nova Importação'),
+                      ),
+                  ],
                 ),
               ],
             ),
-          ),
 
-          // Tabela
-          Expanded(
-            child: _importacoes.isEmpty && !_isLoading
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.inbox_outlined, size: 64, color: theme.colorScheme.onSurfaceVariant.withOpacity(0.3)),
-                        const SizedBox(height: AppSpacing.md),
-                        Text('Nenhuma importação encontrada', style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text('Faça sua primeira importação', style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7))),
-                        const SizedBox(height: AppSpacing.lg),
-                        FilledButton.icon(
-                          onPressed: () => context.go('/importar'),
-                          icon: const Icon(Icons.cloud_upload_outlined),
-                          label: const Text('Importar Arquivo'),
-                        ),
-                      ],
+            const SizedBox(height: AppSpacingMd),
+
+            // Barra de busca rápida + filtros expansíveis
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: _onSearchChanged,
+                    onSubmitted: (_) => _resetAndLoad(),
+                    decoration: InputDecoration(
+                      hintText:
+                          'Pesquisar por nome original do arquivo ou hash SHA-256...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      isDense: true,
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Limpar busca',
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              onPressed: () {
+                                _searchController.clear();
+                                _resetAndLoad();
+                              },
+                            )
+                          : null,
                     ),
-                  )
-                : PaginatedTable<Map<String, dynamic>>(
-                    scrollController: _scrollController,
-                    columns: const [
-                      DataColumn(label: Text('Arquivo')),
-                      DataColumn(label: Text('Unidade'), numeric: false),
-                      DataColumn(label: Text('Status')),
-                      DataColumn(label: Text('Linhas'), numeric: true),
-                      DataColumn(label: Text('Processado'), numeric: true),
-                      DataColumn(label: Text('Glosa'), numeric: true),
-                      DataColumn(label: Text('Data'), numeric: false),
-                      DataColumn(label: Text('Ações'), numeric: false),
-                    ],
-                    data: _importacoes,
-                    rowBuilder: (item, index) {
-                      final status = item['status'] as String? ?? '';
-                      final statusColor = _getStatusColor(status, theme);
-                      
-                      return DataRow(
-                        cells: [
-                          DataCell(
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  item['nome_original'] ?? '',
-                                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-                                  maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: AppSpacingSm + 4),
+
+            ExpandableFilterBar(
+              activeFiltersCount: activeFilterCount,
+              onClearAll: () {
+                setState(() {
+                  _selectedStatus = null;
+                  _selectedTipoArquivo = null;
+                  _selectedConvenioId = null;
+                  _searchController.clear();
+                });
+                _resetAndLoad();
+              },
+              filters: [
+                FilterChipGroup(
+                  label: 'Status do Processamento',
+                  multiSelect: false,
+                  options: const [
+                    FilterChipOption(value: 'recebido', label: 'Recebido'),
+                    FilterChipOption(
+                      value: 'processando',
+                      label: 'Processando',
+                    ),
+                    FilterChipOption(value: 'concluido', label: 'Concluído'),
+                    FilterChipOption(
+                      value: 'concluido_com_erros',
+                      label: 'Concluído c/ Alertas',
+                    ),
+                    FilterChipOption(value: 'falhou', label: 'Falhou'),
+                  ],
+                  selectedValues:
+                      _selectedStatus != null ? {_selectedStatus!} : const {},
+                  onChanged: (values) {
+                    setState(
+                      () =>
+                          _selectedStatus = values.isEmpty ? null : values.first,
+                    );
+                    _resetAndLoad();
+                  },
+                ),
+                FilterChipGroup(
+                  label: 'Formato',
+                  multiSelect: false,
+                  options: const [
+                    FilterChipOption(value: 'xlsx', label: 'Planilha XLSX'),
+                    FilterChipOption(value: 'xml', label: 'Demonstrativo XML'),
+                  ],
+                  selectedValues: _selectedTipoArquivo != null
+                      ? {_selectedTipoArquivo!}
+                      : const {},
+                  onChanged: (values) {
+                    setState(
+                      () => _selectedTipoArquivo =
+                          values.isEmpty ? null : values.first,
+                    );
+                    _resetAndLoad();
+                  },
+                ),
+                if (_convenios.isNotEmpty)
+                  SizedBox(
+                    width: 260,
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Convênio',
+                        isDense: true,
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int?>(
+                          value: _convenios.any(
+                                  (c) => c['id'] == _selectedConvenioId)
+                              ? _selectedConvenioId
+                              : null,
+                          isExpanded: true,
+                          isDense: true,
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('Todos os convênios'),
+                            ),
+                            ..._convenios.map((c) {
+                              final rawId = c['id'];
+                              final id = rawId is int
+                                  ? rawId
+                                  : int.tryParse(rawId?.toString() ?? '');
+                              return DropdownMenuItem<int?>(
+                                value: id,
+                                child: Text(
+                                  c['nome']?.toString() ?? 'Convênio',
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                if (item['hash_sha256'] != null)
-                                  Text(
-                                    '${(item['hash_sha256'] as String).substring(0, 12)}...',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      fontFamily: 'JetBrains Mono',
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          DataCell(Text(item['unidade_nome'] ?? '')),
-                          DataCell(
-                            StatusChip(
-                              label: _formatStatus(status),
-                              backgroundColor: statusColor.withOpacity(0.15),
-                              textColor: statusColor,
-                            ),
-                          ),
-                          DataCell(Text(
-                            '${item['linhas_ok'] ?? 0} / ${item['total_linhas'] ?? 0}',
-                            style: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'JetBrains Mono'),
-                          )),
-                          DataCell(Text(
-                            CurrencyFormatter.format(item['soma_valor_processado']),
-                            style: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'JetBrains Mono'),
-                          )),
-                          DataCell(Text(
-                            CurrencyFormatter.format(item['soma_valor_glosa']),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontFamily: 'JetBrains Mono',
-                              color: AppColors.statusGlosaAplicada,
-                            ),
-                          )),
-                          DataCell(Text(
-                            item['criado_em'] != null
-                                ? DateFormat('dd/MM/yyyy HH:mm').format(DateTime.parse(item['criado_em']))
-                                : '',
-                            style: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'JetBrains Mono'),
-                          )),
-                          DataCell(
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.visibility, size: 18),
-                                  onPressed: () => context.go('/importacoes/${item['id']}'),
-                                  tooltip: 'Ver detalhes',
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.assessment, size: 18),
-                                  onPressed: () => _showConferencia(context, item['id']),
-                                  tooltip: 'Ver conferência',
-                                ),
-                                if (item['linhas_erro'] != null && (item['linhas_erro'] as int) > 0)
-                                  IconButton(
-                                    icon: const Icon(Icons.error_outline, size: 18, color: Colors.red),
-                                    onPressed: () => _showErros(context, item['id']),
-                                    tooltip: 'Ver erros (${item['linhas_erro']})',
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        onSelectChanged: null,
-                      );
-                    },
-                    isLoading: _isLoading,
-                    hasMore: _hasMore,
-                    onLoadMore: _isLoading ? null : () => _loadImportacoes(append: true),
-                    emptyMessage: 'Nenhuma importação encontrada',
-                    loadingWidget: const Center(child: CircularProgressIndicator()),
+                              );
+                            }),
+                          ],
+                          onChanged: (val) {
+                            setState(() => _selectedConvenioId = val);
+                            _resetAndLoad();
+                          },
+                        ),
+                      ),
+                    ),
                   ),
-          ),
-        ],
+              ],
+            ),
+
+            if (_errorMessage != null) ...[
+              const SizedBox(height: AppSpacingMd),
+              Container(
+                padding: const EdgeInsets.all(AppSpacingMd),
+                decoration: BoxDecoration(
+                  color: cs.errorContainer,
+                  borderRadius: BorderRadius.circular(AppRadiusMd),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline_rounded, color: cs.error),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onErrorContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _resetAndLoad,
+                      child: const Text('Tentar novamente'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: AppSpacingMd),
+
+            // Tabela cursor-paginada clicável
+            Expanded(
+              child: PaginatedTable<Map<String, dynamic>>(
+                minWidth: 980,
+                isLoading: _isLoading,
+                hasMore: _hasMore,
+                onLoadMore: () => _loadImportacoes(append: true),
+                onRowTap: (item) {
+                  final id = item['id']?.toString();
+                  if (id != null && id.isNotEmpty) {
+                    context.go('/importacoes/$id');
+                  }
+                },
+                emptyMessage: 'Nenhuma importação encontrada',
+                emptySubtitle:
+                    'Ajuste os filtros aplicados ou envie um novo arquivo XLSX / XML TISS.',
+                emptyAction: authState.podeImportar
+                    ? FilledButton.icon(
+                        onPressed: () => context.go('/importar'),
+                        icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                        label: const Text('Importar Primeiro Arquivo'),
+                      )
+                    : null,
+                columns: const [
+                  DataColumn(label: Text('Arquivo')),
+                  DataColumn(label: Text('Unidade / Convênio')),
+                  DataColumn(label: Text('Status')),
+                  DataColumn(label: Text('Linhas (OK / Total)'), numeric: true),
+                  DataColumn(label: Text('Valor Processado'), numeric: true),
+                  DataColumn(label: Text('Valor Glosa'), numeric: true),
+                  DataColumn(label: Text('Enviado em')),
+                  DataColumn(label: Text('Ação')),
+                ],
+                data: _importacoes,
+                rowBuilder: (item, _) {
+                  final id = item['id']?.toString() ?? '';
+                  final nome = item['nome_original']?.toString() ?? '—';
+                  final tipo =
+                      (item['tipo_arquivo']?.toString() ?? 'xlsx').toUpperCase();
+                  final status = item['status']?.toString() ?? '';
+                  final linhasOk = item['linhas_ok'] ?? 0;
+                  final totalLinhas = item['total_linhas'] ?? 0;
+                  final linhasErro =
+                      int.tryParse(item['linhas_erro']?.toString() ?? '0') ?? 0;
+                  final isReimport = item['reimportacao_de'] != null;
+
+                  return DataRow(
+                    cells: [
+                      DataCell(
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 270),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cs.primaryContainer,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadiusSm),
+                                ),
+                                child: Text(
+                                  tipo,
+                                  style: AppTypography.labelSmall.copyWith(
+                                    color: cs.onPrimaryContainer,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      nome,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    if (isReimport)
+                                      Text(
+                                        'Reimportação autorizada',
+                                        style:
+                                            theme.textTheme.labelSmall?.copyWith(
+                                          color: appColors.info,
+                                          fontSize: 10.5,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item['unidade_nome']?.toString() ?? '—',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: cs.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (item['convenio_nome'] != null &&
+                                item['convenio_nome'].toString().isNotEmpty)
+                              Text(
+                                item['convenio_nome'].toString(),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
+                      ),
+                      DataCell(_buildImportacaoBadge(status)),
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$linhasOk / $totalLinhas',
+                              style: AppTypography.monetarySmall.copyWith(
+                                color: cs.onSurface,
+                              ),
+                            ),
+                            if (linhasErro > 0) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cs.errorContainer,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadiusFull),
+                                ),
+                                child: Text(
+                                  '$linhasErro erro(s)',
+                                  style: AppTypography.labelSmall.copyWith(
+                                    color: cs.error,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          CurrencyFormatter.format(
+                            item['soma_valor_processado'],
+                          ),
+                          style: AppTypography.monetarySmall.copyWith(
+                            color: cs.onSurface,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          CurrencyFormatter.format(item['soma_valor_glosa']),
+                          style: AppTypography.monetarySmall.copyWith(
+                            color: AppColors.statusGlosaAplicada,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          DateFormatter.formatDateTime(item['criado_em']),
+                          style: AppTypography.monetarySmall.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      DataCell(
+                        IconButton(
+                          tooltip: 'Abrir conferência detalhada',
+                          icon: Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
+                            color: cs.primary,
+                          ),
+                          onPressed: id.isEmpty
+                              ? null
+                              : () => context.go('/importacoes/$id'),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Color _getStatusColor(String status, ThemeData theme) {
-    switch (status) {
-      case 'recebido': return theme.colorScheme.info;
-      case 'processando': return theme.colorScheme.primary;
-      case 'concluido': return AppColors.success;
-      case 'concluido_com_erros': return theme.colorScheme.warning;
-      case 'falhou': return AppColors.error;
-      default: return theme.colorScheme.onSurfaceVariant;
+  Widget _buildImportacaoBadge(String rawStatus) {
+    final normalized = rawStatus.trim().toLowerCase();
+    if (normalized == 'falhou') {
+      return StatusChip(
+        label: 'Falhou',
+        backgroundColor: AppColors.error.withValues(alpha: 0.14),
+        textColor: AppColors.error,
+        icon: Icons.error_outline_rounded,
+      );
     }
-  }
-
-  String _formatStatus(String status) {
-    return status
-        .split('_')
-        .map((word) => word[0].toUpperCase() + word.substring(1))
-        .join(' ');
-  }
-
-  void _showConferencia(BuildContext context, String importacaoId) {
-    // TODO: Implementar dialog de conferência
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Conferência - a implementar')),
-    );
-  }
-
-  void _showErros(BuildContext context, String importacaoId) {
-    // TODO: Implementar dialog de erros
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Erros - a implementar')),
-    );
+    return ImportacaoStatusChips.build(normalized);
   }
 }

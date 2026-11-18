@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Sistema OPME · Plataforma Executiva de Auditoria de Contas Médicas, OPME e Gestão de Glosas">
+  <meta name="theme-color" content="#0B3B69">
+
+  <!-- iOS / PWA meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sistema OPME">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png">
+
+  <!-- Google Fonts: Inter (UI) + JetBrains Mono (Tabular Monetary & TUSS Codes) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <title>Sistema OPME · Gestão de Contas e Glosas</title>
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    :root {
+      --bg-primary: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --brand-primary: #0B4A8C;
+      --brand-teal: #0F766E;
+      --border-subtle: #E2E8F0;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #0B1120;
+        --bg-card: #111827;
+        --text-primary: #F8FAFC;
+        --text-secondary: #94A3B8;
+        --brand-primary: #38BDF8;
+        --brand-teal: #2DD4BF;
+        --border-subtle: #1E293B;
+      }
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    #opme-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 18% 20%, rgba(11, 74, 140, 0.08), transparent 42%),
+        radial-gradient(circle at 82% 80%, rgba(15, 118, 110, 0.08), transparent 42%),
+        var(--bg-primary);
+      transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), visibility 320ms ease;
+    }
+
+    #opme-splash.opme-splash-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .opme-splash-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 36px 44px;
+      border-radius: 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.12);
+      max-width: 340px;
+      text-align: center;
+    }
+
+    .opme-logo-badge {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #0B4A8C 0%, #0F766E 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 24px -6px rgba(11, 74, 140, 0.4);
+    }
+
+    .opme-logo-badge::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 20px;
+      border: 2px solid rgba(15, 118, 110, 0.35);
+      animation: opme-pulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+    }
+
+    .opme-logo-badge svg {
+      width: 32px;
+      height: 32px;
+      fill: none;
+      stroke: #FFFFFF;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .opme-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0 0 6px 0;
+    }
+
+    .opme-subtitle {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin: 0 0 24px 0;
+      line-height: 1.45;
+    }
+
+    .opme-progress-track {
+      width: 200px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-subtle);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .opme-progress-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 45%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--brand-primary), var(--brand-teal));
+      animation: opme-indeterminate 1.35s infinite cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @keyframes opme-indeterminate {
+      0% { left: -45%; width: 45%; }
+      50% { left: 30%; width: 55%; }
+      100% { left: 100%; width: 45%; }
+    }
+
+    @keyframes opme-pulse {
+      0%, 100% { transform: scale(1); opacity: 0.75; }
+      50% { transform: scale(1.08); opacity: 0.15; }
+    }
+  </style>
+</head>
+<body>
+  <div id="opme-splash" role="status" aria-live="polite" aria-label="Carregando Sistema OPME">
+    <div class="opme-splash-card">
+      <div class="opme-logo-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 5v14M5 12h14"/>
+          <rect x="3" y="3" width="18" height="18" rx="4"/>
+        </svg>
+      </div>
+      <h1 class="opme-title">Sistema OPME</h1>
+      <p class="opme-subtitle">Auditoria de Contas Médicas &amp; Gestão de Glosas</p>
+      <div class="opme-progress-track">
+        <div class="opme-progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function hideSplash() {
+        var splash = document.getElementById('opme-splash');
+        if (!splash || splash.classList.contains('opme-splash-hidden')) return;
+        splash.classList.add('opme-splash-hidden');
+        setTimeout(function () {
+          if (splash && splash.parentNode) {
+            splash.parentNode.removeChild(splash);
+          }
+        }, 360);
+      }
+
+      window.addEventListener('flutter-first-frame', hideSplash, { once: true });
+
+      var observer = new MutationObserver(function () {
+        if (document.querySelector('flutter-view, flt-glass-pane')) {
+          setTimeout(hideSplash, 120);
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+
+      setTimeout(hideSplash, 10000);
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

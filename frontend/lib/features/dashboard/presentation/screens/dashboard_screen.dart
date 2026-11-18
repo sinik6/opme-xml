@@ -1,13 +1,32 @@
+import 'dart:math' as math;
+
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:fl_chart/fl_chart.dart';
 
-import '../../../core/theme/app_theme.dart';
-import '../../../core/network/api_client.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/filter_chips.dart';
+import 'package:opme_frontend/core/auth/auth_provider.dart';
+import 'package:opme_frontend/core/network/api_client.dart';
+import 'package:opme_frontend/core/theme/app_theme.dart';
+import 'package:opme_frontend/core/utils/formatters.dart';
+import 'package:opme_frontend/shared/widgets/animations.dart';
 
+enum _DashboardPeriod {
+  dias30('30d', '30 dias', 30),
+  dias90('90d', '90 dias', 90),
+  ano('ano', 'Ano atual', null),
+  todos('todos', 'Todo período', null);
+
+  final String key;
+  final String label;
+  final int? days;
+  const _DashboardPeriod(this.key, this.label, this.days);
+}
+
+/// Painel Executivo do Sistema OPME (`SPEC.md` 3.2, 3.3 e `AC-07`).
+///
+/// Conectado a `GET /api/v1/dashboard/resumo/` e reativo ao seletor global
+/// de unidade (`selectedUnidadeIdProvider` — `CONST-012`).
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -18,552 +37,1162 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Map<String, dynamic>? _dashboardData;
   bool _isLoading = true;
-  String? _selectedUnidadeId;
+  String? _errorMessage;
+  _DashboardPeriod _selectedPeriod = _DashboardPeriod.todos;
+  int _touchedPieIndex = -1;
+
+  static const List<Color> _chartPalette = [
+    AppColors.primary,
+    AppColors.secondary,
+    AppColors.tertiary,
+    Color(0xFF0284C7),
+    Color(0xFF7C3AED),
+    Color(0xFFDC2626),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _loadDashboard();
+    Future.microtask(() => _loadDashboard());
   }
 
-  Future<void> _loadDashboard() async {
-    setState(() => _isLoading = true);
+  (String? inicio, String? fim) _resolveDateRange(_DashboardPeriod period) {
+    final now = DateTime.now();
+    switch (period) {
+      case _DashboardPeriod.dias30:
+      case _DashboardPeriod.dias90:
+        final start = now.subtract(Duration(days: period.days!));
+        return (
+          DateFormatter.formatForApi(start),
+          DateFormatter.formatForApi(now),
+        );
+      case _DashboardPeriod.ano:
+        final start = DateTime(now.year, 1, 1);
+        return (
+          DateFormatter.formatForApi(start),
+          DateFormatter.formatForApi(now),
+        );
+      case _DashboardPeriod.todos:
+        return (null, null);
+    }
+  }
+
+  Future<void> _loadDashboard({
+    int? unidadeOverride,
+    bool useOverride = false,
+  }) async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
     try {
       final api = ref.read(apiClientProvider);
-      final data = await api.getDashboardResumo();
-      if (mounted) {
-        setState(() {
-          _dashboardData = data;
-          _isLoading = false;
-        });
-      }
+      final unidadeId =
+          useOverride ? unidadeOverride : ref.read(selectedUnidadeIdProvider);
+      final range = _resolveDateRange(_selectedPeriod);
+
+      final data = await api.getDashboardResumo(
+        unidadeId: unidadeId,
+        dataInicio: range.$1,
+        dataFim: range.$2,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _dashboardData = data;
+        _isLoading = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = ApiClient.extractErrorMessage(
+          e,
+          fallback: 'Não foi possível carregar os indicadores do dashboard.',
+        );
+      });
     }
+  }
+
+  double _toChartDouble(dynamic raw) {
+    return CurrencyFormatter.toDecimal(raw).toDouble();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int?>(selectedUnidadeIdProvider, (prev, next) {
+      if (prev != next) {
+        _loadDashboard(unidadeOverride: next, useOverride: true);
+      }
+    });
+
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final authState = ref.watch(authProvider);
+    final selectedUnidadeId = ref.watch(selectedUnidadeIdProvider);
+    final unidadesAsync = ref.watch(unidadesDisponiveisProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Dashboard'),
-        actions: [
-          // Seletor de Unidade
-          Consumer(
-            builder: (context, ref, _) {
-              return _UnidadeSelector(
-                selectedId: _selectedUnidadeId,
-                onChanged: (id) {
-                  setState(() => _selectedUnidadeId = id);
-                  _loadDashboard();
-                },
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _isLoading ? null : _loadDashboard,
-            tooltip: 'Atualizar',
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadDashboard,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Cards de Resumo
-                    _buildSummaryCards(theme),
-                    const SizedBox(height: AppSpacing.xl),
+    String unidadeLabel = 'Todas as unidades autorizadas';
+    unidadesAsync.whenData((list) {
+      if (selectedUnidadeId != null) {
+        final found = list.where((u) => u.id == selectedUnidadeId);
+        if (found.isNotEmpty) {
+          unidadeLabel = found.first.nome;
+        } else {
+          unidadeLabel = 'Unidade #$selectedUnidadeId';
+        }
+      }
+    });
 
-                    // Gráficos
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: _buildGlosaPorMesChart(theme),
-                        ),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: _buildGlosaPorMotivoChart(theme),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _buildGlosaPorConvenioChart(theme),
-                        ),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: _buildGlosaPorUnidadeChart(theme),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-
-                    // Ações rápidas
-                    _buildQuickActions(theme),
-                  ],
-                ),
+    return Material(
+      color: theme.scaffoldBackgroundColor,
+      child: RefreshIndicator(
+        onRefresh: _loadDashboard,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacingLg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildToolbarHeader(
+                context,
+                unidadeLabel: unidadeLabel,
+                canImport: authState.podeImportar,
               ),
-            ),
+              const SizedBox(height: AppSpacingLg),
+              if (_errorMessage != null) ...[
+                _buildErrorBanner(context, cs),
+                const SizedBox(height: AppSpacingLg),
+              ],
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                child: _isLoading && _dashboardData == null
+                    ? _buildLoadingSkeleton(context)
+                    : _buildDashboardContent(context, authState),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildSummaryCards(ThemeData theme) {
-    final data = _dashboardData ?? {};
-    final cards = [
-      _SummaryCardData(
-        title: 'Apresentado',
-        value: CurrencyFormatter.format(data['valor_apresentado'] ?? 0),
-        icon: Icons.upload_outlined,
-        color: theme.colorScheme.primary,
-        trend: '+12%',
-        trendPositive: true,
-      ),
-      _SummaryCardData(
-        title: 'Glosado',
-        value: CurrencyFormatter.format(data['valor_glosado'] ?? 0),
-        icon: Icons.remove_circle_outline,
-        color: AppColors.statusGlosaAplicada,
-        trend: '-5%',
-        trendPositive: true,
-      ),
-      _SummaryCardData(
-        title: 'Recuperado',
-        value: CurrencyFormatter.format(data['valor_recuperado'] ?? 0),
-        icon: Icons.add_circle_outline,
-        color: AppColors.success,
-        trend: '+23%',
-        trendPositive: true,
-      ),
-      _SummaryCardData(
-        title: 'Pago',
-        value: CurrencyFormatter.format(data['valor_pago'] ?? 0),
-        icon: Icons.check_circle_outline,
-        color: theme.colorScheme.secondary,
-        trend: '+8%',
-        trendPositive: true,
-      ),
-      _SummaryCardData(
-        title: '% Glosa',
-        value: '${(data['percentual_glosa'] ?? 0).toStringAsFixed(1)}%',
-        icon: Icons.percent,
-        color: theme.colorScheme.tertiary,
-        trend: '1.2pp',
-        trendPositive: false,
-      ),
-      _SummaryCardData(
-        title: '% Recuperação',
-        value: '${(data['percentual_recuperacao'] ?? 0).toStringAsFixed(1)}%',
-        icon: Icons.trending_up,
-        color: AppColors.info,
-        trend: '+3pp',
-        trendPositive: true,
-      ),
-    ];
+  Widget _buildToolbarHeader(
+    BuildContext context, {
+    required String unidadeLabel,
+    required bool canImport,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
+    return Wrap(
+      spacing: AppSpacingMd,
+      runSpacing: AppSpacingMd,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.domain_rounded,
+                  size: 16,
+                  color: cs.primary,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    unidadeLabel,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: cs.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Indicadores consolidados de faturamento, glosas aplicadas e recuperação financeira.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadiusFull),
+                border: Border.all(color: cs.outlineVariant),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: _DashboardPeriod.values.map((period) {
+                  final active = _selectedPeriod == period;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(AppRadiusFull),
+                      onTap: () {
+                        if (_selectedPeriod != period) {
+                          setState(() => _selectedPeriod = period);
+                          _loadDashboard();
+                        }
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: active ? cs.primary : Colors.transparent,
+                          borderRadius: BorderRadius.circular(AppRadiusFull),
+                        ),
+                        child: Text(
+                          period.label,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: active ? cs.onPrimary : cs.onSurfaceVariant,
+                            fontWeight:
+                                active ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            IconButton.outlined(
+              tooltip: 'Atualizar indicadores',
+              onPressed: _isLoading ? null : () => _loadDashboard(),
+              icon: _isLoading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh_rounded, size: 19),
+            ),
+            if (canImport)
+              FilledButton.icon(
+                onPressed: () => context.go('/importar'),
+                icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                label: const Text('Importar Arquivo'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildErrorBanner(BuildContext context, ColorScheme cs) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacingMd),
+      decoration: BoxDecoration(
+        color: cs.errorContainer,
+        borderRadius: BorderRadius.circular(AppRadiusLg),
+        border: Border.all(color: cs.error.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline_rounded, color: cs.error),
+          const SizedBox(width: AppSpacingMd),
+          Expanded(
+            child: Text(
+              _errorMessage!,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onErrorContainer,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _loadDashboard,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Tentar novamente'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoadingSkeleton(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final crossAxisCount = constraints.maxWidth > 1200 ? 6 : constraints.maxWidth > 800 ? 3 : 2;
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: AppSpacing.md,
-            mainAxisSpacing: AppSpacing.md,
-            childAspectRatio: 1.6,
-          ),
-          itemCount: cards.length,
-          itemBuilder: (context, index) => _SummaryCard(data: cards[index]),
+        final cols = constraints.maxWidth >= 1200
+            ? 3
+            : constraints.maxWidth >= 700
+                ? 2
+                : 1;
+        return Column(
+          key: const ValueKey('dashboard_skeleton'),
+          children: [
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 6,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                crossAxisSpacing: AppSpacingMd,
+                mainAxisSpacing: AppSpacingMd,
+                mainAxisExtent: 146,
+              ),
+              itemBuilder: (_, __) => const SkeletonCard(height: 146),
+            ),
+            const SizedBox(height: AppSpacingLg),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 2,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: constraints.maxWidth >= 960 ? 2 : 1,
+                crossAxisSpacing: AppSpacingMd,
+                mainAxisSpacing: AppSpacingMd,
+                mainAxisExtent: 340,
+              ),
+              itemBuilder: (_, __) => const SkeletonCard(height: 340),
+            ),
+          ],
         );
       },
     );
   }
 
-  Widget _buildGlosaPorMesChart(ThemeData theme) {
-    final data = _dashboardData?['glosa_por_mes'] as List<dynamic>? ?? [];
-    
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Glosa por Mês', style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              height: 300,
-              child: data.isEmpty
-                  ? _emptyChart(theme, 'Sem dados de glosa por mês')
-                  : LineChart(
-                      LineChartData(
-                        gridData: FlGridData(
-                          show: true,
-                          drawVerticalLine: false,
-                          horizontalInterval: 100000,
-                          getDrawingHorizontalLine: (value) => FlLine(
-                            color: theme.colorScheme.outlineVariant,
-                            strokeWidth: 1,
-                          ),
-                        ),
-                        titlesData: FlTitlesData(
-                          show: true,
-                          rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                          topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 30,
-                              interval: 1,
-                              getTitlesWidget: (value, meta) {
-                                if (value.toInt() >= 0 && value.toInt() < data.length) {
-                                  final item = data[value.toInt()] as Map<String, dynamic>;
-                                  return SideTitleWidget(
-                                    axisSide: meta.axisSide,
-                                    child: Text(
-                                      item['mes'] ?? '',
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                  );
-                                }
-                                return const SizedBox();
-                              },
-                            ),
-                          ),
-                          leftTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 80,
-                              getTitlesWidget: (value, meta) {
-                                return Text(
-                                  CurrencyFormatter.formatCompact(value),
-                                  style: theme.textTheme.bodySmall,
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        borderData: FlBorderData(show: false),
-                        lineBarsData: [
-                          LineChartBarData(
-                            spots: data.asMap().entries.map((e) {
-                              final item = e.value as Map<String, dynamic>;
-                              return FlSpot(e.key.toDouble(), (item['valor'] as num?)?.toDouble() ?? 0);
-                            }).toList(),
-                            isCurved: true,
-                            color: theme.colorScheme.primary,
-                            barWidth: 3,
-                            dotData: FlDotData(show: false),
-                            belowBarData: BarAreaData(
-                              show: true,
-                              color: theme.colorScheme.primary.withOpacity(0.1),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGlosaPorMotivoChart(ThemeData theme) {
-    final data = _dashboardData?['glosa_por_motivo'] as List<dynamic>? ?? [];
-    
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Top Motivos', style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              height: 300,
-              child: data.isEmpty
-                  ? _emptyChart(theme, 'Sem dados de motivos')
-                  : PieChart(
-                      PieChartData(
-                        sections: data.take(5).map((item) {
-                          final m = item as Map<String, dynamic>;
-                          return PieChartSectionData(
-                            color: _getColorForIndex(data.indexOf(item)),
-                            value: (m['valor'] as num?)?.toDouble() ?? 0,
-                            title: '${(m['percentual'] as num?)?.toStringAsFixed(1) ?? '0'}%',
-                            radius: 80,
-                            titleStyle: theme.textTheme.labelSmall?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          );
-                        }).toList(),
-                        sectionsSpace: 2,
-                        centerSpaceRadius: 40,
-                      ),
-                    ),
-              ),
-            ),
-            if (data.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.md,
-                runSpacing: AppSpacing.xs,
-                children: data.take(5).map((item) {
-                  final m = item as Map<String, dynamic>;
-                  final idx = data.indexOf(item);
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
+  Widget _buildDashboardContent(BuildContext context, AuthState authState) {
+    return Column(
+      key: const ValueKey('dashboard_content'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildKpiSection(context),
+        const SizedBox(height: AppSpacingXl),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 980;
+            if (isWide) {
+              return Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: _getColorForIndex(idx),
-                          shape: BoxShape.circle,
-                        ),
+                      Expanded(
+                        flex: 7,
+                        child: _buildGlosaPorMesChart(context),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${m['codigo']} - ${m['descricao']}',
-                        style: theme.textTheme.bodySmall,
-                        overflow: TextOverflow.ellipsis,
+                      const SizedBox(width: AppSpacingLg),
+                      Expanded(
+                        flex: 5,
+                        child: _buildGlosaPorMotivoChart(context),
                       ),
                     ],
-                  );
-                }).toList(),
-              ),
-            ],
-          ],
+                  ),
+                  const SizedBox(height: AppSpacingLg),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _buildGlosaPorConvenioChart(context),
+                      ),
+                      const SizedBox(width: AppSpacingLg),
+                      Expanded(
+                        child: _buildGlosaPorUnidadeChart(context),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            }
+
+            return Column(
+              children: [
+                _buildGlosaPorMesChart(context),
+                const SizedBox(height: AppSpacingLg),
+                _buildGlosaPorMotivoChart(context),
+                const SizedBox(height: AppSpacingLg),
+                _buildGlosaPorConvenioChart(context),
+                const SizedBox(height: AppSpacingLg),
+                _buildGlosaPorUnidadeChart(context),
+              ],
+            );
+          },
         ),
+        const SizedBox(height: AppSpacingXl),
+        _buildQuickAccessSection(context, authState),
+      ],
+    );
+  }
+
+  Widget _buildKpiSection(BuildContext context) {
+    final cs = context.colorScheme;
+    final appColors = context.appColors;
+    final data = _dashboardData ?? const <String, dynamic>{};
+
+    final totalContas = NumberFormatter.formatInteger(data['total_contas'] ?? 0);
+    final totalGlosas = NumberFormatter.formatInteger(data['total_glosas'] ?? 0);
+
+    final cards = <Widget>[
+      AnimatedKpiCard(
+        title: 'Apresentado',
+        numericValue: _toChartDouble(data['valor_apresentado']),
+        isCurrency: true,
+        subtitle: '$totalContas conta(s) médica(s)',
+        icon: Icons.account_balance_wallet_outlined,
+        accentColor: cs.primary,
+        onTap: () => context.go('/contas'),
+      ),
+      AnimatedKpiCard(
+        title: 'Glosado',
+        numericValue: _toChartDouble(data['valor_glosado']),
+        isCurrency: true,
+        subtitle: '$totalGlosas glosa(s) identificada(s)',
+        icon: Icons.gavel_rounded,
+        accentColor: AppColors.statusGlosaAplicada,
+        onTap: () => context.go('/glosas'),
+      ),
+      AnimatedKpiCard(
+        title: 'Recuperado',
+        numericValue: _toChartDouble(data['valor_recuperado']),
+        isCurrency: true,
+        subtitle: 'Recursos deferidos pelas operadoras',
+        icon: Icons.published_with_changes_rounded,
+        accentColor: appColors.success,
+        onTap: () => context.go('/glosas'),
+      ),
+      AnimatedKpiCard(
+        title: 'Pago',
+        numericValue: _toChartDouble(data['valor_pago']),
+        isCurrency: true,
+        subtitle: 'Recebimentos liquidados',
+        icon: Icons.payments_outlined,
+        accentColor: cs.secondary,
+        onTap: () => context.go('/pagamentos'),
+      ),
+      AnimatedKpiCard(
+        title: '% Glosa',
+        numericValue: _toChartDouble(data['percentual_glosa']),
+        isPercent: true,
+        subtitle: 'Índice sobre faturamento apresentado',
+        icon: Icons.pie_chart_outline_rounded,
+        accentColor: appColors.warning,
+      ),
+      AnimatedKpiCard(
+        title: '% Recuperação',
+        numericValue: _toChartDouble(data['percentual_recuperacao']),
+        isPercent: true,
+        subtitle: 'Eficiência sobre total glosado',
+        icon: Icons.trending_up_rounded,
+        accentColor: appColors.info,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 1320
+            ? 3
+            : constraints.maxWidth >= 720
+                ? 2
+                : 1;
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: cards.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: AppSpacingMd,
+            mainAxisSpacing: AppSpacingMd,
+            mainAxisExtent: 152,
+          ),
+          itemBuilder: (context, idx) => FadeSlideIn(
+            delay: Duration(milliseconds: 35 * idx),
+            child: cards[idx],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildGlosaPorMesChart(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final rawList = _dashboardData?['glosa_por_mes'] as List? ?? const [];
+    final items = rawList
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .toList();
+
+    double maxVal = 0;
+    for (final item in items) {
+      final val = _toChartDouble(item['valor']);
+      if (val > maxVal) maxVal = val;
+    }
+    final safeMaxY = maxVal <= 0 ? 100.0 : maxVal * 1.22;
+    final horizontalInterval = safeMaxY / 4;
+
+    return _ChartCardContainer(
+      title: 'Evolução de Glosas por Competência',
+      subtitle: 'Série mensal de valores glosados nas contas auditadas',
+      icon: Icons.timeline_rounded,
+      child: SizedBox(
+        height: 290,
+        child: items.isEmpty
+            ? _buildEmptyChartState(
+                context,
+                'Sem dados mensais de glosa no período selecionado',
+              )
+            : Padding(
+                padding: const EdgeInsets.only(right: 14, top: 10),
+                child: LineChart(
+                  LineChartData(
+                    minX: 0,
+                    maxX: items.length == 1
+                        ? 1.0
+                        : (items.length - 1).toDouble(),
+                    minY: 0,
+                    maxY: safeMaxY,
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      horizontalInterval: horizontalInterval,
+                      getDrawingHorizontalLine: (_) => FlLine(
+                        color: cs.outlineVariant,
+                        strokeWidth: 1,
+                        dashArray: const [4, 4],
+                      ),
+                    ),
+                    borderData: FlBorderData(show: false),
+                    lineTouchData: LineTouchData(
+                      handleBuiltInTouches: true,
+                      touchTooltipData: LineTouchTooltipData(
+                        getTooltipColor: (_) => const Color(0xFF0F172A),
+                        getTooltipItems: (touchedSpots) {
+                          return touchedSpots.map((spot) {
+                            final idx = spot.x.round().clamp(0, items.length - 1);
+                            final rawMes = items[idx]['mes']?.toString() ?? '';
+                            final mesLabel =
+                                DateFormatter.formatMonthYear(rawMes);
+                            final valorFmt =
+                                CurrencyFormatter.format(items[idx]['valor']);
+                            return LineTooltipItem(
+                              '${mesLabel.isNotEmpty ? mesLabel : rawMes}\n',
+                              AppTypography.labelSmall.copyWith(
+                                color: Colors.white70,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: valorFmt,
+                                  style: AppTypography.monetarySmall.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            );
+                          }).toList();
+                        },
+                      ),
+                    ),
+                    titlesData: FlTitlesData(
+                      topTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      rightTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      leftTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 78,
+                          interval: horizontalInterval,
+                          getTitlesWidget: (value, meta) {
+                            if (value < 0) return const SizedBox.shrink();
+                            return SideTitleWidget(
+                              axisSide: meta.axisSide,
+                              child: Text(
+                                CurrencyFormatter.formatCompact(value),
+                                style: AppTypography.monetarySmall.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 32,
+                          interval: 1,
+                          getTitlesWidget: (value, meta) {
+                            final idx = value.toInt();
+                            if ((value - idx).abs() > 0.01 ||
+                                idx < 0 ||
+                                idx >= items.length) {
+                              return const SizedBox.shrink();
+                            }
+                            final rawMes = items[idx]['mes']?.toString() ?? '';
+                            final label = DateFormatter.formatMonthYear(rawMes);
+                            return SideTitleWidget(
+                              axisSide: meta.axisSide,
+                              space: 8,
+                              child: Text(
+                                label.isNotEmpty ? label : rawMes,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: items.length == 1
+                            ? [
+                                FlSpot(0, _toChartDouble(items[0]['valor'])),
+                                FlSpot(1, _toChartDouble(items[0]['valor'])),
+                              ]
+                            : items.asMap().entries.map((entry) {
+                                return FlSpot(
+                                  entry.key.toDouble(),
+                                  _toChartDouble(entry.value['valor']),
+                                );
+                              }).toList(),
+                        isCurved: items.length > 2,
+                        preventCurveOverShooting: true,
+                        color: cs.primary,
+                        barWidth: 3,
+                        dotData: FlDotData(
+                          show: true,
+                          getDotPainter: (spot, _, __, index) {
+                            if (items.length == 1 && index == 1) {
+                              return FlDotCirclePainter(
+                                radius: 0,
+                                color: Colors.transparent,
+                                strokeWidth: 0,
+                              );
+                            }
+                            return FlDotCirclePainter(
+                              radius: 4,
+                              color: cs.primary,
+                              strokeWidth: 2,
+                              strokeColor: cs.surface,
+                            );
+                          },
+                        ),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              cs.primary.withValues(alpha: 0.24),
+                              cs.primary.withValues(alpha: 0.01),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  duration: const Duration(milliseconds: 300),
+                ),
+              ),
       ),
     );
   }
 
-  Widget _buildGlosaPorConvenioChart(ThemeData theme) {
-    final data = _dashboardData?['glosa_por_convenio'] as List<dynamic>? ?? [];
-    
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Por Convênio', style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              height: 300,
-              child: data.isEmpty
-                  ? _emptyChart(theme, 'Sem dados por convênio')
-                  : BarChart(
-                      BarChartData(
-                        alignment: BarChartAlignment.spaceAround,
-                        maxY: data.map((e) => (e as Map)['valor'] as num).reduce((a, b) => a > b ? a : b).toDouble() * 1.2,
-                        barTouchData: BarTouchData(enabled: true),
-                        titlesData: FlTitlesData(
-                          show: true,
-                          rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                          topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              getTitlesWidget: (value, meta) {
-                                if (value.toInt() >= 0 && value.toInt() < data.length) {
-                                  return SideTitleWidget(
-                                    axisSide: meta.axisSide,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(top: 8),
-                                      child: Text(
-                                        (data[value.toInt()] as Map)['nome'] ?? '',
-                                        style: theme.textTheme.bodySmall,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
+  Widget _buildGlosaPorMotivoChart(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final rawList = _dashboardData?['glosa_por_motivo'] as List? ?? const [];
+    final items = rawList
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .take(5)
+        .toList();
+
+    return _ChartCardContainer(
+      title: 'Principais Motivos de Glosa',
+      subtitle: 'Participação financeira dos códigos ANS/TISS mais recorrentes',
+      icon: Icons.donut_large_rounded,
+      child: SizedBox(
+        height: 290,
+        child: items.isEmpty
+            ? _buildEmptyChartState(
+                context,
+                'Nenhum motivo de glosa apurado para o filtro atual',
+              )
+            : Column(
+                children: [
+                  SizedBox(
+                    height: 165,
+                    child: PieChart(
+                      PieChartData(
+                        pieTouchData: PieTouchData(
+                          touchCallback: (event, pieTouchResponse) {
+                            setState(() {
+                              if (!event.isInterestedForInteractions ||
+                                  pieTouchResponse == null ||
+                                  pieTouchResponse.touchedSection == null) {
+                                _touchedPieIndex = -1;
+                                return;
+                              }
+                              _touchedPieIndex = pieTouchResponse
+                                  .touchedSection!.touchedSectionIndex;
+                            });
+                          },
+                        ),
+                        sectionsSpace: 2,
+                        centerSpaceRadius: 34,
+                        sections: items.asMap().entries.map((entry) {
+                          final idx = entry.key;
+                          final m = entry.value;
+                          final isTouched = idx == _touchedPieIndex;
+                          final val = _toChartDouble(m['valor']);
+                          final pct = _toChartDouble(m['percentual']);
+                          final color =
+                              _chartPalette[idx % _chartPalette.length];
+
+                          return PieChartSectionData(
+                            color: color,
+                            value: val <= 0 ? 0.01 : val,
+                            radius: isTouched ? 54 : 46,
+                            title: pct >= 7
+                                ? NumberFormatter.formatPercent(
+                                    pct,
+                                    decimalDigits: 1,
+                                  )
+                                : '',
+                            titleStyle: AppTypography.monetarySmall.copyWith(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            badgeWidget: isTouched
+                                ? Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0F172A),
+                                      borderRadius:
+                                          BorderRadius.circular(AppRadiusSm),
+                                    ),
+                                    child: Text(
+                                      CurrencyFormatter.format(m['valor']),
+                                      style:
+                                          AppTypography.monetarySmall.copyWith(
+                                        color: Colors.white,
+                                        fontSize: 11,
                                       ),
                                     ),
-                                  );
-                                }
-                                return const SizedBox();
-                              },
-                              reservedSize: 60,
-                            ),
-                          ),
-                          leftTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 60,
-                              getTitlesWidget: (value, meta) {
-                                return Text(
-                                  CurrencyFormatter.formatCompact(value),
-                                  style: theme.textTheme.bodySmall,
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        borderData: FlBorderData(show: false),
-                        barGroups: data.asMap().entries.map((e) {
-                          final item = e.value as Map<String, dynamic>;
-                          return BarChartGroupData(
-                            x: e.key,
-                            barRods: [
-                              BarChartRodData(
-                                toY: (item['valor'] as num?)?.toDouble() ?? 0,
-                                color: theme.colorScheme.secondary,
-                                width: 40,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ],
+                                  )
+                                : null,
+                            badgePositionPercentageOffset: 1.25,
                           );
                         }).toList(),
                       ),
                     ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGlosaPorUnidadeChart(ThemeData theme) {
-    final data = _dashboardData?['glosa_por_unidade'] as List<dynamic>? ?? [];
-    
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Por Unidade', style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              height: 300,
-              child: data.isEmpty
-                  ? _emptyChart(theme, 'Sem dados por unidade')
-                  : ListView.builder(
-                      itemCount: data.length,
-                      itemBuilder: (context, index) {
-                        final item = data[index] as Map<String, dynamic>;
-                        final valor = (item['valor'] as num?)?.toDouble() ?? 0;
-                        final total = data.fold<double>(0, (sum, e) => sum + ((e as Map)['valor'] as num?)?.toDouble() ?? 0);
-                        final perc = total > 0 ? (valor / total * 100) : 0;
-                        
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(item['nome'] ?? '', style: theme.textTheme.bodyMedium),
-                                  Text('${perc.toStringAsFixed(1)}%', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
-                                ],
+                  ),
+                  const SizedBox(height: AppSpacingSm),
+                  Expanded(
+                    child: ListView.separated(
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 5),
+                      itemBuilder: (context, idx) {
+                        final m = items[idx];
+                        final color = _chartPalette[idx % _chartPalette.length];
+                        final codigo = m['codigo']?.toString() ?? '—';
+                        final desc = m['descricao']?.toString() ?? '';
+                        return Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
                               ),
-                              const SizedBox(height: 4),
-                              LinearProgressIndicator(
-                                value: perc / 100,
-                                backgroundColor: theme.colorScheme.surfaceVariant,
-                                valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
-                                minHeight: 8,
-                                borderRadius: BorderRadius.circular(4),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '$codigo · $desc',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurface,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              CurrencyFormatter.format(m['valor']),
+                              style: AppTypography.monetarySmall.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         );
                       },
                     ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
 
-  Widget _buildQuickActions(ThemeData theme) {
-    final actions = [
-      _QuickAction(
-        icon: Icons.cloud_upload_outlined,
-        label: 'Importar Arquivo',
-        subtitle: 'XLSX ou XML',
-        onTap: () => context.go('/importar'),
-        color: theme.colorScheme.primary,
+  Widget _buildGlosaPorConvenioChart(BuildContext context) {
+    final rawList = _dashboardData?['glosa_por_convenio'] as List? ?? const [];
+    final items = rawList
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .take(6)
+        .toList();
+
+    return _ChartCardContainer(
+      title: 'Glosas por Convênio / Operadora',
+      subtitle: 'Volume glosado acumulado por fonte pagadora',
+      icon: Icons.handshake_outlined,
+      child: SizedBox(
+        height: 270,
+        child: items.isEmpty
+            ? _buildEmptyChartState(
+                context,
+                'Sem glosas agrupadas por convênio no período',
+              )
+            : _buildInteractiveBarChart(
+                context,
+                items: items,
+                barColor: context.colorScheme.secondary,
+              ),
       ),
-      _QuickAction(
-        icon: Icons.search_outlined,
-        label: 'Buscar Itens',
-        subtitle: 'Código, descrição, lote',
-        onTap: () => context.go('/busca'),
-        color: theme.colorScheme.secondary,
+    );
+  }
+
+  Widget _buildGlosaPorUnidadeChart(BuildContext context) {
+    final rawList = _dashboardData?['glosa_por_unidade'] as List? ?? const [];
+    final items = rawList
+        .whereType<Map>()
+        .map((m) => Map<String, dynamic>.from(m))
+        .take(6)
+        .toList();
+
+    return _ChartCardContainer(
+      title: 'Glosas por Unidade Hospitalar',
+      subtitle: 'Comparativo financeiro entre hospitais acessíveis',
+      icon: Icons.local_hospital_outlined,
+      child: SizedBox(
+        height: 270,
+        child: items.isEmpty
+            ? _buildEmptyChartState(
+                context,
+                'Sem glosas agrupadas por unidade no período',
+              )
+            : _buildInteractiveBarChart(
+                context,
+                items: items,
+                barColor: context.colorScheme.primary,
+              ),
       ),
-      _QuickAction(
+    );
+  }
+
+  Widget _buildInteractiveBarChart(
+    BuildContext context, {
+    required List<Map<String, dynamic>> items,
+    required Color barColor,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    double maxVal = 0;
+    for (final item in items) {
+      final val = _toChartDouble(item['valor']);
+      if (val > maxVal) maxVal = val;
+    }
+    final safeMaxY = maxVal <= 0 ? 100.0 : maxVal * 1.24;
+    final interval = safeMaxY / 4;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, right: 12),
+      child: BarChart(
+        BarChartData(
+          maxY: safeMaxY,
+          minY: 0,
+          alignment: BarChartAlignment.spaceAround,
+          gridData: FlGridData(
+            show: true,
+            drawVerticalLine: false,
+            horizontalInterval: interval,
+            getDrawingHorizontalLine: (_) => FlLine(
+              color: cs.outlineVariant,
+              strokeWidth: 1,
+              dashArray: const [4, 4],
+            ),
+          ),
+          borderData: FlBorderData(show: false),
+          barTouchData: BarTouchData(
+            enabled: true,
+            touchTooltipData: BarTouchTooltipData(
+              getTooltipColor: (_) => const Color(0xFF0F172A),
+              getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                final idx = group.x.clamp(0, items.length - 1);
+                final nome = items[idx]['nome']?.toString() ?? '—';
+                final valorFmt = CurrencyFormatter.format(items[idx]['valor']);
+                return BarTooltipItem(
+                  '$nome\n',
+                  AppTypography.labelSmall.copyWith(color: Colors.white70),
+                  children: [
+                    TextSpan(
+                      text: valorFmt,
+                      style: AppTypography.monetarySmall.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          titlesData: FlTitlesData(
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 78,
+                interval: interval,
+                getTitlesWidget: (value, meta) {
+                  return SideTitleWidget(
+                    axisSide: meta.axisSide,
+                    child: Text(
+                      CurrencyFormatter.formatCompact(value),
+                      style: AppTypography.monetarySmall.copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 42,
+                getTitlesWidget: (value, meta) {
+                  final idx = value.toInt();
+                  if (idx < 0 || idx >= items.length) {
+                    return const SizedBox.shrink();
+                  }
+                  final nome = items[idx]['nome']?.toString() ?? '';
+                  return SideTitleWidget(
+                    axisSide: meta.axisSide,
+                    space: 6,
+                    child: SizedBox(
+                      width: math.max(54, 240 / items.length),
+                      child: Text(
+                        StringFormatter.truncate(nome, 16),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          barGroups: items.asMap().entries.map((entry) {
+            final y = _toChartDouble(entry.value['valor']);
+            return BarChartGroupData(
+              x: entry.key,
+              barRods: [
+                BarChartRodData(
+                  toY: y,
+                  width: items.length > 4 ? 24 : 34,
+                  color: barColor,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(6),
+                  ),
+                  backDrawRodData: BackgroundBarChartRodData(
+                    show: true,
+                    toY: safeMaxY,
+                    color: cs.surfaceContainerHigh.withValues(alpha: 0.45),
+                  ),
+                ),
+              ],
+            );
+          }).toList(),
+        ),
+        swapAnimationDuration: const Duration(milliseconds: 280),
+      ),
+    );
+  }
+
+  Widget _buildQuickAccessSection(BuildContext context, AuthState authState) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final appColors = context.appColors;
+
+    final shortcuts = <_ShortcutSpec>[
+      if (authState.podeImportar)
+        _ShortcutSpec(
+          icon: Icons.cloud_upload_outlined,
+          title: 'Importar Demonstrativo',
+          subtitle: 'Enviar XLSX ou XML TISS com validação SHA-256',
+          route: '/importar',
+          color: cs.primary,
+        )
+      else
+        _ShortcutSpec(
+          icon: Icons.folder_zip_outlined,
+          title: 'Histórico de Importações',
+          subtitle: 'Conferência matemática e auditoria de lotes',
+          route: '/importacoes',
+          color: cs.primary,
+        ),
+      _ShortcutSpec(
+        icon: Icons.manage_search_rounded,
+        title: 'Busca Rápida de Itens',
+        subtitle: 'Código TUSS, descrição OPME, ANVISA ou lote',
+        route: '/busca',
+        color: cs.secondary,
+      ),
+      const _ShortcutSpec(
         icon: Icons.gavel_outlined,
-        label: 'Gerir Glosas',
-        subtitle: 'Status, justificativa, lote',
-        onTap: () => context.go('/glosas'),
+        title: 'Gestão de Glosas',
+        subtitle: 'Recursos em lote, justificativas e histórico',
+        route: '/glosas',
         color: AppColors.statusGlosaAplicada,
       ),
-      _QuickAction(
-        icon: Icons.assignment_outlined,
-        label: 'Relatórios',
-        subtitle: 'Exportar XLSX, CSV, PDF',
-        onTap: () => context.go('/relatorios'),
-        color: theme.colorScheme.tertiary,
+      _ShortcutSpec(
+        icon: Icons.auto_awesome_mosaic_outlined,
+        title: 'Classificação OPME',
+        subtitle: 'Fila de revisão assistida e catálogo mestre',
+        route: '/classificacao',
+        color: appColors.info,
       ),
-      _QuickAction(
-        icon: Icons.category_outlined,
-        label: 'Classificar Itens',
-        subtitle: 'Fila de revisão',
-        onTap: () => context.go('/classificacao'),
-        color: AppColors.info,
+      _ShortcutSpec(
+        icon: Icons.account_tree_outlined,
+        title: 'Mapeamento de Colunas',
+        subtitle: 'Perfis por operadora e auto-detecção XLSX/XML',
+        route: '/mapeamentos',
+        color: cs.tertiary,
       ),
-      _QuickAction(
-        icon: Icons.payments_outlined,
-        label: 'Pagamentos',
-        subtitle: 'Controle de recebidos',
-        onTap: () => context.go('/pagamentos'),
-        color: AppColors.success,
+      _ShortcutSpec(
+        icon: Icons.assessment_outlined,
+        title: 'Relatórios Executivos',
+        subtitle: 'Exportação assíncrona em PDF, XLSX e CSV',
+        route: '/relatorios',
+        color: appColors.success,
       ),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Ações Rápidas', style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Acesso Rápido Operacional',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppSpacingMd),
         LayoutBuilder(
           builder: (context, constraints) {
-            final crossAxisCount = constraints.maxWidth > 900 ? 3 : 2;
+            final cols = constraints.maxWidth >= 1040
+                ? 3
+                : constraints.maxWidth >= 640
+                    ? 2
+                    : 1;
             return GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
+              itemCount: shortcuts.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                crossAxisSpacing: AppSpacing.md,
-                mainAxisSpacing: AppSpacing.md,
-                childAspectRatio: 2.2,
+                crossAxisCount: cols,
+                crossAxisSpacing: AppSpacingMd,
+                mainAxisSpacing: AppSpacingMd,
+                mainAxisExtent: 92,
               ),
-              itemCount: actions.length,
-              itemBuilder: (context, index) => _QuickActionCard(action: actions[index]),
+              itemBuilder: (context, idx) {
+                final item = shortcuts[idx];
+                return HoverScaleCard(
+                  highlightColor: item.color,
+                  onTap: () => context.go(item.route),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: item.color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(AppRadiusMd),
+                        ),
+                        child: Icon(item.icon, color: item.color, size: 22),
+                      ),
+                      const SizedBox(width: AppSpacingMd),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              item.subtitle,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                );
+              },
             );
           },
         ),
@@ -571,110 +1200,98 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Color _getColorForIndex(int index) {
-    const colors = [
-      Color(0xFF0D47A1),
-      Color(0xFF00796B),
-      Color(0xFFE65100),
-      Color(0xFF6A1B9A),
-      Color(0xFFBF360C),
-    ];
-    return colors[index % colors.length];
-  }
-
-  Widget _emptyChart(ThemeData theme, String message) {
+  Widget _buildEmptyChartState(BuildContext context, String message) {
+    final cs = context.colorScheme;
     return Center(
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.bar_chart_outlined, size: 64, color: theme.colorScheme.onSurfaceVariant.withOpacity(0.3)),
-          const SizedBox(height: AppSpacing.md),
-          Text(message, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHigh,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.insert_chart_outlined_rounded,
+              color: cs.onSurfaceVariant,
+              size: 26,
+            ),
+          ),
+          const SizedBox(height: AppSpacingSm + 2),
+          Text(
+            message,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );
   }
 }
 
-class _SummaryCardData {
+class _ChartCardContainer extends StatelessWidget {
   final String title;
-  final String value;
+  final String subtitle;
   final IconData icon;
-  final Color color;
-  final String trend;
-  final bool trendPositive;
+  final Widget child;
 
-  const _SummaryCardData({
+  const _ChartCardContainer({
     required this.title,
-    required this.value,
+    required this.subtitle,
     required this.icon,
-    required this.color,
-    required this.trend,
-    required this.trendPositive,
+    required this.child,
   });
-}
-
-class _SummaryCard extends StatelessWidget {
-  final _SummaryCardData data;
-
-  const _SummaryCard({required this.data});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+    final cs = theme.colorScheme;
+
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.all(AppSpacingLg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: data.color.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    color: cs.primaryContainer.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(AppRadiusMd),
                   ),
-                  child: Icon(data.icon, color: data.color, size: 24),
+                  child: Icon(icon, size: 19, color: cs.primary),
                 ),
-                const Spacer(),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      data.trendPositive ? Icons.trending_up : Icons.trending_down,
-                      size: 14,
-                      color: data.trendPositive ? AppColors.success : AppColors.error,
-                    ),
-                    const SizedBox(width: 2),
-                    Text(
-                      data.trend,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: data.trendPositive ? AppColors.success : AppColors.error,
-                        fontWeight: FontWeight.w600,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              data.value,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontFamily: 'JetBrains Mono',
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              data.title,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+            const SizedBox(height: AppSpacingMd),
+            child,
           ],
         ),
       ),
@@ -682,131 +1299,18 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _QuickAction {
+class _ShortcutSpec {
   final IconData icon;
-  final String label;
+  final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final String route;
   final Color color;
 
-  const _QuickAction({
+  const _ShortcutSpec({
     required this.icon,
-    required this.label,
+    required this.title,
     required this.subtitle,
-    required this.onTap,
+    required this.route,
     required this.color,
   });
-}
-
-class _QuickActionCard extends StatelessWidget {
-  final _QuickAction action;
-
-  const _QuickActionCard({required this.action});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    
-    return Card(
-      child: InkWell(
-        onTap: action.onTap,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: action.color.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
-                child: Icon(action.icon, color: action.color, size: 28),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      action.label,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      action.subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.arrow_forward_ios,
-                size: 16,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _UnidadeSelector extends ConsumerWidget {
-  final String? selectedId;
-  final ValueChanged<String?> onChanged;
-
-  const _UnidadeSelector({
-    required this.selectedId,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // TODO: Buscar unidades da API
-    final unidades = [
-      {'id': '1', 'nome': 'Santa Thereza'},
-      {'id': '2', 'nome': 'Palmas Medical'},
-    ];
-
-    return PopupMenuButton<String?>(
-      initialValue: selectedId,
-      onSelected: onChanged,
-      itemBuilder: (context) => [
-        const PopupMenuItem<String?>(
-          value: null,
-          child: Text('Todas as Unidades'),
-        ),
-        ...unidades.map((u) => PopupMenuItem<String?>(
-          value: u['id'],
-          child: Text(u['nome']!),
-        )),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.business_outlined, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              selectedId != null
-                  ? unidades.firstWhere((u) => u['id'] == selectedId)['nome']!
-                  : 'Todas as Unidades',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Icon(Icons.keyboard_arrow_down, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
-          ],
-        ),
-      ),
-    );
-  }
 }

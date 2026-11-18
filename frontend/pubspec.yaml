@@ -1,5 +1,6 @@
 name: opme_frontend
-description: Sistema de Gestão de Contas Médicas, OPME e Glosas - Frontend Flutter
+description: Sistema de Gestão de Contas Médicas, OPME e Glosas - Frontend Flutter Web
+publish_to: 'none'
 version: 1.0.0+1
 
 environment:
@@ -10,41 +11,58 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  
+
   # State Management
   flutter_riverpod: ^2.5.1
   riverpod_annotation: ^2.3.5
-  
+
   # Routing
   go_router: ^14.1.4
-  
+
   # HTTP Client
   dio: ^5.5.0+1
-  
-  # File Picker
+
+  # File Picker (Web-safe bytes)
   file_picker: ^8.0.5
-  
+
+  # Browser Interop (Web-safe Blob downloads, zero dart:io)
+  web: ^1.1.0
+
   # Date/Time
-  intl: ^0.19.0
-  
-  # Decimal for money
+  intl: ^0.20.3
+
+  # Decimal for exact monetary arithmetic (CONST-001)
   decimal: ^2.3.0
-  
+
   # Charts
   fl_chart: ^0.68.0
-  
+
   # UI Components
   flutter_staggered_grid_view: ^0.7.0
-  
+
   # Permissions
   permission_handler: ^11.3.1
-  
+
   # Storage
   shared_preferences: ^2.2.3
-  
+  path_provider: ^2.1.4
+
   # PDF
   pdf: ^3.11.0
   printing: ^5.12.0
+
+  # Serialization
+  freezed_annotation: ^2.4.1
+  json_annotation: ^4.9.0
+
+  # Functional programming
+  dartz: ^0.10.1
+
+  # Launch URLs
+  url_launcher: ^6.2.5
+
+  # Open file
+  open_filex: ^5.0.0
 
 dev_dependencies:
   flutter_test:
@@ -52,12 +70,10 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   riverpod_generator: ^2.4.0
   build_runner: ^2.4.9
-  custom_lint: ^0.6.5
+  custom_lint: ^0.7.3
   riverpod_lint: ^2.3.10
+  freezed: ^2.5.2
+  json_serializable: ^6.8.0
 
 flutter:
   uses-material-design: true
-  
-  assets:
-    - assets/images/
-    - assets/icons/
