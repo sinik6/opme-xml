@@ -1,345 +1,501 @@
 from typing import ClassVar
 
+from django.conf import settings
+from django.db import transaction
 from django.db.models import Count, Q, Sum
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import permissions, viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 
+from apps.accounts.models import Perfil
 from apps.contas.models import ContaMedica, ItemConta
 from apps.glosas.models import Glosa
 from apps.importacao.models import LinhaImportacaoErro
 from apps.pagamentos.models import Pagamento
+from config.permissions import IsFaturamentoOuAdminOrReadOnly, validar_acesso_unidade
 
-from .filters import FILTER_SCHEMAS, FilterEngine
+from .exporters import CONTENT_TYPES, FILE_EXTENSIONS
+from .filters import (
+    FILTER_SCHEMAS,
+    FilterEngine,
+    FilterValidationError,
+    apply_safe_ordering,
+    apply_unidade_scope,
+)
 from .models import FiltroSalvo, RelatorioExportacao, TipoRelatorio
 from .serializers import (
     FiltroSalvoSerializer,
     RelatorioExportacaoCreateSerializer,
     RelatorioExportacaoSerializer,
 )
-from .tasks import gerar_pdf_relatorio
+from .tasks import _get_base_queryset, gerar_relatorio_exportacao
 
 
 class RelatorioExportacaoViewSet(viewsets.ModelViewSet):
-    queryset: ClassVar = RelatorioExportacao.objects.select_related('unidade', 'solicitado_por').all()
-    permission_classes: ClassVar = [permissions.IsAuthenticated]
+    queryset: ClassVar = RelatorioExportacao.objects.select_related(
+        "unidade", "solicitado_por"
+    ).all()
+    permission_classes: ClassVar = [IsFaturamentoOuAdminOrReadOnly]
     filter_backends: ClassVar = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields: ClassVar = ['tipo', 'formato', 'status', 'unidade']
-    search_fields: ClassVar = ['filtros']
-    ordering: ClassVar = ['-criado_em']
+    filterset_fields: ClassVar = ["tipo", "formato", "status", "unidade"]
+    search_fields: ClassVar = ["tipo", "formato", "status", "unidade__nome"]
+    ordering_fields: ClassVar = ["criado_em", "concluido_em", "total_registros", "id"]
+    ordering: ClassVar = ["-criado_em", "-id"]
 
     def get_serializer_class(self):
-        if self.action == 'create':
+        if self.action == "create":
             return RelatorioExportacaoCreateSerializer
         return RelatorioExportacaoSerializer
 
     def get_queryset(self):
         user = self.request.user
         qs = self.queryset
-        if user.perfil != 'administrador':
-            qs = qs.filter(unidade__in=user.unidades.all())
+        if user.perfil != Perfil.ADMINISTRADOR:
+            qs = qs.filter(
+                Q(unidade__in=user.unidades.all())
+                | Q(unidade__isnull=True, solicitado_por=user)
+            )
         return qs
 
-    def perform_create(self, serializer):
-        relatorio = serializer.save(solicitado_por=self.request.user)
-        relatorio.status = 'processando'
-        relatorio.save(update_fields=['status'])
-        gerar_pdf_relatorio.delay(str(relatorio.id))
+    def _validar_unidade_e_filtros(self, user, unidade, filtros: dict) -> None:
+        if unidade is not None:
+            validar_acesso_unidade(user, unidade.id)
+        elif user.perfil != Perfil.ADMINISTRADOR and not user.unidades.exists():
+            raise PermissionDenied("Sem permissão para gerar relatórios sem unidade vinculada.")
 
-    @action(detail=True, methods=['post'])
+        if isinstance(filtros, dict):
+            for key in (
+                "unidade_id",
+                "conta__unidade_id",
+                "arquivo__unidade_id",
+                "item__conta__unidade_id",
+            ):
+                val = filtros.get(key)
+                if val not in (None, ""):
+                    try:
+                        uid = int(val)
+                    except (TypeError, ValueError) as exc:
+                        raise ValidationError({"filtros": [f"Identificador de unidade inválido em '{key}'."]}) from exc
+                    validar_acesso_unidade(user, uid)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = request.user
+        unidade = serializer.validated_data.get("unidade")
+        filtros = serializer.validated_data.get("filtros") or {}
+        self._validar_unidade_e_filtros(user, unidade, filtros)
+
+        schema = FILTER_SCHEMAS.get(serializer.validated_data["tipo"])
+        if schema:
+            engine = FilterEngine(schema)
+            valido, erros = engine.validate(filtros)
+            if not valido:
+                raise ValidationError({"filtros": erros})
+
+        relatorio = serializer.save(solicitado_por=user, status="processando")
+
+        if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
+            gerar_relatorio_exportacao.delay(str(relatorio.id))
+            relatorio.refresh_from_db()
+        else:
+            rel_id = str(relatorio.id)
+            transaction.on_commit(lambda: gerar_relatorio_exportacao.delay(rel_id))
+
+        output = RelatorioExportacaoSerializer(
+            relatorio, context=self.get_serializer_context()
+        )
+        headers = self.get_success_headers(output.data)
+        return Response(output.data, status=status.HTTP_201_CREATED, headers=headers)
+
+    def _validar_acesso_relatorio_existente(self, user, instance: RelatorioExportacao) -> None:
+        if instance.unidade_id is not None:
+            validar_acesso_unidade(user, instance.unidade_id)
+        elif user.perfil != Perfil.ADMINISTRADOR and instance.solicitado_por_id != user.id:
+            raise PermissionDenied("Sem permissão para alterar este relatório.")
+
+    def perform_update(self, serializer):
+        instance: RelatorioExportacao = serializer.instance
+        user = self.request.user
+        self._validar_acesso_relatorio_existente(user, instance)
+
+        nova_unidade = serializer.validated_data.get("unidade", instance.unidade)
+        novos_filtros = serializer.validated_data.get("filtros", instance.filtros or {})
+        self._validar_unidade_e_filtros(user, nova_unidade, novos_filtros)
+        serializer.save()
+
+    def perform_destroy(self, instance: RelatorioExportacao):
+        self._validar_acesso_relatorio_existente(self.request.user, instance)
+        instance.delete()
+
+    @action(detail=True, methods=["post"])
     def exportar(self, request, pk=None):
         relatorio = self.get_object()
-        # Aqui geraria o relatório de fato
-        # Por enquanto, retorna os dados JSON
         dados = self._gerar_dados_relatorio(relatorio)
-        return Response({
-            'relatorio_id': str(relatorio.id),
-            'dados': dados[:100],  # Preview
-            'total': len(dados),
-        })
+        return Response(
+            {
+                "relatorio_id": str(relatorio.id),
+                "dados": dados[:100],
+                "total": len(dados),
+            }
+        )
 
-    @action(detail=True, methods=['get'])
+    @action(detail=True, methods=["get"])
     def download(self, request, pk=None):
         relatorio = self.get_object()
-        
-        if relatorio.status != 'concluido' or not relatorio.arquivo:
-            return Response({
-                'error': {'code': 404, 'message': 'Relatório não disponível para download'}
-            }, status=404)
-        
-        # Streaming response para arquivos grandes
+
+        if relatorio.status != "concluido" or not relatorio.arquivo:
+            return Response(
+                {
+                    "error": {
+                        "code": 404,
+                        "message": "Relatório não disponível para download.",
+                        "details": {},
+                    }
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        formato = (relatorio.formato or "pdf").lower()
+        content_type = CONTENT_TYPES.get(formato, "application/octet-stream")
+        ext = FILE_EXTENSIONS.get(formato, ".pdf")
+        filename = f"relatorio_{relatorio.tipo}_{relatorio.id}{ext}"
+
+        if getattr(settings, "USE_X_ACCEL_REDIRECT", False):
+            response = HttpResponse(status=status.HTTP_200_OK, content_type=content_type)
+            response["X-Accel-Redirect"] = f"/_protected_media/{relatorio.arquivo.name}"
+            response["Content-Disposition"] = f'attachment; filename="{filename}"'
+            response["X-Content-Type-Options"] = "nosniff"
+            response["Cache-Control"] = "private, no-store"
+            return response
+
         response = FileResponse(
-            relatorio.arquivo.open('rb'),
-            content_type='application/pdf',
+            relatorio.arquivo.open("rb"),
+            content_type=content_type,
             as_attachment=True,
-            filename=f'relatorio_{relatorio.tipo}_{relatorio.id}.pdf'
+            filename=filename,
         )
-        response['Content-Length'] = relatorio.arquivo.size
-        response['X-Content-Type-Options'] = 'nosniff'
+        response["Content-Length"] = relatorio.arquivo.size
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
         return response
-    
-    @action(detail=True, methods=['get'])
+
+    @action(detail=True, methods=["get"])
     def preview(self, request, pk=None):
         relatorio = self.get_object()
-        
-        # Usa FilterEngine para buscar preview (primeiros 100)
         schema = FILTER_SCHEMAS.get(relatorio.tipo)
         if not schema:
-            return Response({'error': 'Tipo não suportado'}, status=400)
-        
+            raise ValidationError({"tipo": ["Tipo de relatório não suportado."]})
+
+        filtros = relatorio.filtros or {}
         engine = FilterEngine(schema)
-        qs = self._get_base_queryset(relatorio.tipo)
-        
-        if relatorio.unidade_id:
-            if relatorio.tipo in ['glosa_motivo', 'glosa_convenio_unidade', 'recuperacao_glosa']:
-                qs = qs.filter(item__conta__unidade_id=relatorio.unidade_id)
-            elif relatorio.tipo == 'erros_importacao':
-                qs = qs.filter(arquivo__unidade_id=relatorio.unidade_id)
-            else:
-                qs = qs.filter(conta__unidade_id=relatorio.unidade_id)
-        
-        engine = FilterEngine(schema)
-        qs = engine.build_queryset(qs, relatorio.filtros)
-        
-        order_by = relatorio.filtros.get('order_by', '-valor_glosado')
-        allowed_order_fields = {
-            'itens_glosados': ['valor_total', 'valor_glosado', 'valor_liberado', 'codigo_item', 'conta__numero_conta'],
-            'opme_procedimento': ['valor_total', 'valor_glosado', 'procedimento__codigo_tuss'],
-            'glosa_motivo': ['valor_glosado', 'motivo__codigo'],
-            'contas_medicas': ['valor_apresentado', 'valor_glosado', 'data_atendimento'],
-            'pagamentos': ['valor_pago', 'data_pagamento'],
-            'itens_classificar': ['classificacao_score', 'conta__numero_conta'],
-            'erros_importacao': ['linha_numero', 'arquivo__nome_original'],
-            'glosa_convenio_unidade': ['valor_glosado'],
-            'recuperacao_glosa': ['valor_glosado', 'status'],
-        }
-        
-        allowed = allowed_order_fields.get(relatorio.tipo, [])
-        order_field = order_by.lstrip('-')
-        if order_field in allowed:
-            qs = qs.order_by(order_by)
-        else:
-            qs = qs.order_by('-valor_glosado')
-        
-        qs = qs[:100]
-        
-        data = list(qs.values(*self._get_preview_fields(relatorio.tipo)))
-        
-        return Response({
-            'preview': data,
-            'total_estimado': relatorio.total_registros,
-        })
-    
-    def _get_base_queryset(self, tipo_relatorio: str):
-        if tipo_relatorio == 'itens_glosados':
-            from apps.contas.models import ItemConta
-            return ItemConta.objects.filter(valor_glosado__gt=0).select_related(
-                'conta__unidade', 'conta__convenio', 'procedimento'
-            )
-        elif tipo_relatorio == 'opme_procedimento':
-            from apps.contas.models import ItemConta
-            return ItemConta.objects.filter(tipo_item__in=['opme', 'agregado_mat_med_opme']).select_related(
-                'procedimento', 'conta__unidade', 'conta__convenio'
-            )
-        elif tipo_relatorio == 'glosa_motivo':
-            from apps.glosas.models import Glosa
-            return Glosa.objects.select_related(
-                'motivo', 'item__conta__unidade', 'item__conta__convenio'
-            )
-        elif tipo_relatorio == 'contas_medicas':
-            from apps.contas.models import ContaMedica
-            return ContaMedica.objects.select_related('unidade', 'convenio')
-        elif tipo_relatorio == 'pagamentos':
-            from apps.pagamentos.models import Pagamento
-            return Pagamento.objects.select_related('conta__unidade', 'conta__convenio')
-        elif tipo_relatorio == 'itens_classificar':
-            from apps.contas.models import ItemConta
-            return ItemConta.objects.filter(tipo_item='outro').select_related('conta__unidade', 'conta__convenio')
-        elif tipo_relatorio == 'erros_importacao':
-            from apps.importacao.models import LinhaImportacaoErro
-            return LinhaImportacaoErro.objects.select_related('arquivo__unidade', 'arquivo__convenio')
-        elif tipo_relatorio == 'glosa_convenio_unidade':
-            from apps.glosas.models import Glosa
-            return Glosa.objects.select_related('item__conta__unidade', 'item__conta__convenio')
-        elif tipo_relatorio == 'recuperacao_glosa':
-            from apps.glosas.models import Glosa
-            return Glosa.objects.select_related('item__conta__unidade')
-        raise ValueError(f'Tipo de relatório não suportado: {tipo_relatorio}')
-    
-    def _get_preview_fields(self, tipo_relatorio: str):
+        qs = _get_base_queryset(relatorio.tipo)
+
+        unidades_user = (
+            request.user.unidades.all()
+            if (relatorio.unidade_id is None and request.user.perfil != Perfil.ADMINISTRADOR)
+            else None
+        )
+        qs = apply_unidade_scope(
+            qs,
+            relatorio.tipo,
+            unidade_id=relatorio.unidade_id,
+            unidades_permitidas=unidades_user,
+        )
+
+        try:
+            qs = engine.build_queryset(qs, filtros)
+        except FilterValidationError as exc:
+            raise ValidationError({"filtros": exc.errors}) from exc
+
+        qs = apply_safe_ordering(qs, relatorio.tipo, filtros)
+        total_estimado = relatorio.total_registros or qs.count()
+        data = list(qs[:100].values(*self._get_preview_fields(relatorio.tipo)))
+
+        return Response(
+            {
+                "preview": data,
+                "total_estimado": total_estimado,
+            }
+        )
+
+    def _get_preview_fields(self, tipo_relatorio: str) -> list[str]:
         fields_map = {
-            'itens_glosados': [
-                'id', 'conta__numero_conta', 'codigo_item', 'descricao', 'tipo_item',
-                'valor_total', 'valor_glosado', 'valor_liberado', 'valor_recuperado',
-                'motivo_glosa', 'justificativa'
+            "itens_glosados": [
+                "id",
+                "conta__numero_conta",
+                "codigo_item",
+                "descricao",
+                "tipo_item",
+                "valor_total",
+                "valor_glosado",
+                "valor_liberado",
+                "valor_recuperado",
+                "motivo_glosa",
+                "justificativa",
             ],
-            'opme_procedimento': [
-                'procedimento__codigo_tuss', 'procedimento__descricao',
-                'codigo_item', 'descricao', 'valor_total', 'valor_glosado'
+            "opme_procedimento": [
+                "procedimento__codigo_tuss",
+                "procedimento__descricao",
+                "codigo_item",
+                "descricao",
+                "valor_total",
+                "valor_glosado",
             ],
-            'glosa_motivo': [
-                'motivo__codigo', 'motivo__descricao', 'status',
-                'valor_glosado', 'valor_recuperado'
+            "glosa_motivo": [
+                "motivo__codigo",
+                "motivo__descricao",
+                "status",
+                "valor_glosado",
+                "valor_recuperado",
             ],
-            'contas_medicas': [
-                'id', 'numero_conta', 'numero_guia', 'paciente_ref',
-                'data_atendimento', 'status_conta',
-                'valor_apresentado', 'valor_glosado', 'valor_recuperado', 'valor_pago'
+            "contas_medicas": [
+                "id",
+                "numero_conta",
+                "numero_guia",
+                "paciente_ref",
+                "data_atendimento",
+                "status_conta",
+                "valor_apresentado",
+                "valor_glosado",
+                "valor_recuperado",
+                "valor_pago",
             ],
-            'pagamentos': [
-                'conta__numero_conta', 'conta__unidade__nome', 'conta__convenio__nome',
-                'data_pagamento', 'valor_pago', 'referencia_lote'
+            "pagamentos": [
+                "conta__numero_conta",
+                "conta__unidade__nome",
+                "conta__convenio__nome",
+                "data_pagamento",
+                "valor_pago",
+                "referencia_lote",
             ],
-            'itens_classificar': [
-                'id', 'conta__numero_conta', 'codigo_item', 'descricao',
-                'classificacao_origem', 'classificacao_score', 'classificacao_motivo'
+            "itens_classificar": [
+                "id",
+                "conta__numero_conta",
+                "codigo_item",
+                "descricao",
+                "classificacao_origem",
+                "classificacao_score",
+                "classificacao_motivo",
             ],
-            'erros_importacao': [
-                'arquivo__nome_original', 'linha_numero', 'coluna', 'campo_sistema',
-                'motivo', 'valor_encontrado'
+            "erros_importacao": [
+                "arquivo__nome_original",
+                "linha_numero",
+                "coluna",
+                "campo_sistema",
+                "motivo",
+                "valor_encontrado",
             ],
-            'glosa_convenio_unidade': [
-                'item__conta__unidade__nome', 'item__conta__convenio__nome',
-                'valor_glosado', 'valor_recuperado'
+            "glosa_convenio_unidade": [
+                "item__conta__unidade__nome",
+                "item__conta__convenio__nome",
+                "valor_glosado",
+                "valor_recuperado",
             ],
-            'recuperacao_glosa': [
-                'status', 'valor_glosado', 'valor_recuperado'
+            "recuperacao_glosa": [
+                "status",
+                "valor_glosado",
+                "valor_recuperado",
             ],
         }
         return fields_map.get(tipo_relatorio, [])
 
     def _gerar_dados_relatorio(self, relatorio):
         tipo = relatorio.tipo
-        filtros = relatorio.filtros
         unidade_id = relatorio.unidade_id
-        
+        unidades_user = (
+            self.request.user.unidades.all()
+            if (unidade_id is None and self.request.user.perfil != Perfil.ADMINISTRADOR)
+            else None
+        )
+
         if tipo == TipoRelatorio.CONTAS_MEDICAS:
-            return self._relatorio_contas_medicas(filtros, unidade_id)
-        elif tipo == TipoRelatorio.ITENS_GLOSADOS:
-            return self._relatorio_itens_glosados(filtros, unidade_id)
-        elif tipo == TipoRelatorio.OPME_PROCEDIMENTO:
-            return self._relatorio_opme_procedimento(filtros, unidade_id)
-        elif tipo == TipoRelatorio.GLOSA_MOTIVO:
-            return self._relatorio_glosa_motivo(filtros, unidade_id)
-        elif tipo == TipoRelatorio.GLOSA_CONVENIO_UNIDADE:
-            return self._relatorio_glosa_convenio_unidade(filtros, unidade_id)
-        elif tipo == TipoRelatorio.RECUPERACAO_GLOSA:
-            return self._relatorio_recuperacao_glosa(filtros, unidade_id)
-        elif tipo == TipoRelatorio.PAGAMENTOS:
-            return self._relatorio_pagamentos(filtros, unidade_id)
-        elif tipo == TipoRelatorio.ITENS_CLASSIFICAR:
-            return self._relatorio_itens_classificar(filtros, unidade_id)
-        elif tipo == TipoRelatorio.ERROS_IMPORTACAO:
-            return self._relatorio_erros_importacao(filtros, unidade_id)
+            qs = apply_unidade_scope(
+                ContaMedica.objects.select_related("unidade", "convenio"),
+                tipo,
+                unidade_id,
+                unidades_user,
+            )
+            return list(
+                qs.values(
+                    "id",
+                    "unidade__nome",
+                    "convenio__nome",
+                    "numero_conta",
+                    "numero_guia",
+                    "data_atendimento",
+                    "status_conta",
+                    "valor_apresentado",
+                    "valor_glosado",
+                    "valor_recuperado",
+                    "valor_pago",
+                )[:5000]
+            )
+        if tipo == TipoRelatorio.ITENS_GLOSADOS:
+            qs = apply_unidade_scope(
+                ItemConta.objects.filter(valor_glosado__gt=0).select_related(
+                    "conta__unidade", "conta__convenio"
+                ),
+                tipo,
+                unidade_id,
+                unidades_user,
+            )
+            return list(
+                qs.values(
+                    "id",
+                    "conta__numero_conta",
+                    "codigo_item",
+                    "descricao",
+                    "tipo_item",
+                    "valor_total",
+                    "valor_glosado",
+                    "valor_liberado",
+                    "valor_recuperado",
+                    "motivo_glosa",
+                    "justificativa",
+                )[:5000]
+            )
+        if tipo == TipoRelatorio.OPME_PROCEDIMENTO:
+            qs = apply_unidade_scope(
+                ItemConta.objects.filter(
+                    tipo_item__in=["opme", "agregado_mat_med_opme"]
+                ).select_related("conta__unidade", "conta__convenio", "procedimento"),
+                tipo,
+                unidade_id,
+                unidades_user,
+            )
+            return list(
+                qs.values(
+                    "procedimento__codigo_tuss",
+                    "procedimento__descricao",
+                    "codigo_item",
+                    "descricao",
+                    "valor_total",
+                    "valor_glosado",
+                )[:5000]
+            )
+        if tipo == TipoRelatorio.GLOSA_MOTIVO:
+            qs = apply_unidade_scope(
+                Glosa.objects.select_related("motivo"), tipo, unidade_id, unidades_user
+            )
+            return list(
+                qs.values("motivo__codigo", "motivo__descricao", "status")
+                .annotate(
+                    total=Sum("valor_glosado"),
+                    recuperado=Sum("valor_recuperado"),
+                    count=Count("id"),
+                )
+                .order_by("-total")[:500]
+            )
+        if tipo == TipoRelatorio.GLOSA_CONVENIO_UNIDADE:
+            qs = apply_unidade_scope(Glosa.objects.all(), tipo, unidade_id, unidades_user)
+            return list(
+                qs.values("item__conta__unidade__nome", "item__conta__convenio__nome")
+                .annotate(
+                    total=Sum("valor_glosado"),
+                    recuperado=Sum("valor_recuperado"),
+                    count=Count("id"),
+                )
+                .order_by("-total")[:500]
+            )
+        if tipo == TipoRelatorio.RECUPERACAO_GLOSA:
+            qs = apply_unidade_scope(Glosa.objects.all(), tipo, unidade_id, unidades_user)
+            return list(
+                qs.values("status")
+                .annotate(
+                    total=Sum("valor_glosado"),
+                    recuperado=Sum("valor_recuperado"),
+                    count=Count("id"),
+                )
+                .order_by("-total")
+            )
+        if tipo == TipoRelatorio.PAGAMENTOS:
+            qs = apply_unidade_scope(
+                Pagamento.objects.select_related("conta__unidade", "conta__convenio"),
+                tipo,
+                unidade_id,
+                unidades_user,
+            )
+            return list(
+                qs.values(
+                    "conta__numero_conta",
+                    "conta__unidade__nome",
+                    "conta__convenio__nome",
+                    "data_pagamento",
+                    "valor_pago",
+                    "referencia_lote",
+                )[:5000]
+            )
+        if tipo == TipoRelatorio.ITENS_CLASSIFICAR:
+            qs = apply_unidade_scope(
+                ItemConta.objects.filter(tipo_item="outro").select_related("conta__unidade"),
+                tipo,
+                unidade_id,
+                unidades_user,
+            )
+            return list(
+                qs.values(
+                    "id",
+                    "conta__numero_conta",
+                    "codigo_item",
+                    "descricao",
+                    "classificacao_origem",
+                    "classificacao_score",
+                    "classificacao_motivo",
+                )[:5000]
+            )
+        if tipo == TipoRelatorio.ERROS_IMPORTACAO:
+            qs = apply_unidade_scope(
+                LinhaImportacaoErro.objects.select_related("arquivo__unidade"),
+                tipo,
+                unidade_id,
+                unidades_user,
+            )
+            return list(
+                qs.values(
+                    "arquivo__nome_original",
+                    "linha_numero",
+                    "coluna",
+                    "campo_sistema",
+                    "motivo",
+                    "valor_encontrado",
+                )[:5000]
+            )
         return []
-
-    def _relatorio_contas_medicas(self, filtros, unidade_id):
-        qs = ContaMedica.objects.select_related('unidade', 'convenio').all()
-        if unidade_id:
-            qs = qs.filter(unidade_id=unidade_id)
-        # Aplicar filtros...
-        return list(qs.values(
-            'id', 'unidade__nome', 'convenio__nome', 'numero_conta', 'numero_guia',
-            'data_atendimento', 'status_conta',
-            'valor_apresentado', 'valor_glosado', 'valor_recuperado', 'valor_pago'
-        )[:5000])
-
-    def _relatorio_itens_glosados(self, filtros, unidade_id):
-        qs = ItemConta.objects.filter(valor_glosado__gt=0).select_related('conta__unidade', 'conta__convenio')
-        if unidade_id:
-            qs = qs.filter(conta__unidade_id=unidade_id)
-        return list(qs.values(
-            'id', 'conta__numero_conta', 'codigo_item', 'descricao', 'tipo_item',
-            'valor_total', 'valor_glosado', 'valor_liberado', 'valor_recuperado',
-            'motivo_glosa', 'justificativa'
-        )[:5000])
-
-    def _relatorio_opme_procedimento(self, filtros, unidade_id):
-        qs = ItemConta.objects.filter(tipo_item='opme').select_related('conta__unidade', 'conta__convenio', 'procedimento')
-        if unidade_id:
-            qs = qs.filter(conta__unidade_id=unidade_id)
-        return list(qs.values(
-            'procedimento__codigo_tuss', 'procedimento__descricao',
-            'codigo_item', 'descricao', 'valor_total', 'valor_glosado'
-        )[:5000])
-
-    def _relatorio_glosa_motivo(self, filtros, unidade_id):
-        qs = Glosa.objects.select_related('motivo', 'item__conta__unidade')
-        if unidade_id:
-            qs = qs.filter(item__conta__unidade_id=unidade_id)
-        return list(qs.values(
-            'motivo__codigo', 'motivo__descricao', 'status'
-        ).annotate(
-            total=Sum('valor_glosado'),
-            recuperado=Sum('valor_recuperado'),
-            count=Count('id')
-        ).order_by('-total')[:500])
-
-    def _relatorio_glosa_convenio_unidade(self, filtros, unidade_id):
-        qs = Glosa.objects.select_related('item__conta__unidade', 'item__conta__convenio')
-        return list(qs.values(
-            'item__conta__unidade__nome', 'item__conta__convenio__nome'
-        ).annotate(
-            total=Sum('valor_glosado'),
-            recuperado=Sum('valor_recuperado'),
-            count=Count('id')
-        ).order_by('-total')[:500])
-
-    def _relatorio_recuperacao_glosa(self, filtros, unidade_id):
-        qs = Glosa.objects.select_related('item__conta__unidade')
-        if unidade_id:
-            qs = qs.filter(item__conta__unidade_id=unidade_id)
-        return list(qs.values('status').annotate(
-            total=Sum('valor_glosado'),
-            recuperado=Sum('valor_recuperado'),
-            count=Count('id')
-        ).order_by('-total'))
-
-    def _relatorio_pagamentos(self, filtros, unidade_id):
-        qs = Pagamento.objects.select_related('conta__unidade', 'conta__convenio')
-        if unidade_id:
-            qs = qs.filter(conta__unidade_id=unidade_id)
-        return list(qs.values(
-            'conta__numero_conta', 'conta__unidade__nome', 'conta__convenio__nome',
-            'data_pagamento', 'valor_pago', 'referencia_lote'
-        )[:5000])
-
-    def _relatorio_itens_classificar(self, filtros, unidade_id):
-        qs = ItemConta.objects.filter(tipo_item='outro').select_related('conta__unidade')
-        if unidade_id:
-            qs = qs.filter(conta__unidade_id=unidade_id)
-        return list(qs.values(
-            'id', 'conta__numero_conta', 'codigo_item', 'descricao',
-            'classificacao_origem', 'classificacao_score', 'classificacao_motivo'
-        )[:5000])
-
-    def _relatorio_erros_importacao(self, filtros, unidade_id):
-        qs = LinhaImportacaoErro.objects.select_related('arquivo__unidade')
-        if unidade_id:
-            qs = qs.filter(arquivo__unidade_id=unidade_id)
-        return list(qs.values(
-            'arquivo__nome_original', 'linha_numero', 'coluna', 'campo_sistema',
-            'motivo', 'valor_encontrado'
-        )[:5000])
 
 
 class FiltroSalvoViewSet(viewsets.ModelViewSet):
-    queryset: ClassVar = FiltroSalvo.objects.select_related('usuario').all()
+    queryset: ClassVar = FiltroSalvo.objects.select_related("usuario").all()
     serializer_class: ClassVar = FiltroSalvoSerializer
-    permission_classes: ClassVar = [permissions.IsAuthenticated]
+    permission_classes: ClassVar = [IsFaturamentoOuAdminOrReadOnly]
     filter_backends: ClassVar = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields: ClassVar = ['endpoint', 'compartilhado']
-    search_fields: ClassVar = ['nome', 'descricao']
-    ordering: ClassVar = ['-criado_em']
+    filterset_fields: ClassVar = ["endpoint", "compartilhado"]
+    search_fields: ClassVar = ["nome", "descricao"]
+    ordering_fields: ClassVar = ["criado_em", "atualizado_em", "nome", "id"]
+    ordering: ClassVar = ["-criado_em", "-id"]
 
     def get_queryset(self):
         user = self.request.user
-        if user.perfil == 'administrador':
+        if user.perfil == Perfil.ADMINISTRADOR:
             return self.queryset
         return self.queryset.filter(Q(usuario=user) | Q(compartilhado=True))
 
     def perform_create(self, serializer):
         serializer.save(usuario=self.request.user)
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        if user.perfil != Perfil.ADMINISTRADOR and serializer.instance.usuario_id != user.id:
+            raise PermissionDenied("Apenas o autor ou um administrador pode alterar este filtro.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        if user.perfil != Perfil.ADMINISTRADOR and instance.usuario_id != user.id:
+            raise PermissionDenied("Apenas o autor ou um administrador pode excluir este filtro.")
+        instance.delete()

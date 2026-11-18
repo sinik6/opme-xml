@@ -18,27 +18,27 @@
         <tr>
             {% for col in columns %}
             <td class="{{ col.class|default('') }}">
-                {% set val = group.subtotal.get(col.field) %}
+                {% set val = group['subtotal'].get(col.field) %}
                 {% if col.format == 'currency' %}
-                    {% if val is not none %}
+                    {% if val is not none and val != '' %}
                         R$ {{ val|floatformat(2) }}
                     {% else %}
                         —
                     {% endif %}
                 {% elif col.format == 'integer' %}
-                    {% if val is not none %}
+                    {% if val is not none and val != '' %}
                         {{ val }}
                     {% else %}
                         —
                     {% endif %}
                 {% elif col.format == 'percent' %}
-                    {% if val is not none %}
+                    {% if val is not none and val != '' %}
                         {{ val|floatformat(2) }}%
                     {% else %}
                         —
                     {% endif %}
                 {% else %}
-                    {{ val|default("—") }}
+                    {{ val if val is not none and val != '' else "—" }}
                 {% endif %}
             </td>
             {% endfor %}
@@ -47,7 +47,6 @@
     </tbody>
 </table>
 
-<!-- Total Geral -->
 <table>
     <tfoot>
         <tr class="totals">

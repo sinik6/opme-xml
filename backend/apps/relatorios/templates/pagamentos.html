@@ -15,19 +15,19 @@
         </tr>
     </thead>
     <tbody>
-        {% for item in group.items %}
+        {% for item in group['items'] %}
         <tr>
             {% for col in columns %}
             <td class="{{ col.class|default('') }}">
                 {% set val = item.get(col.field) %}
                 {% if col.format == 'currency' %}
-                    {% if val is not none %}
+                    {% if val is not none and val != '' %}
                         R$ {{ val|floatformat(2) }}
                     {% else %}
                         —
                     {% endif %}
                 {% elif col.format == 'decimal' %}
-                    {% if val is not none %}
+                    {% if val is not none and val != '' %}
                         {{ val|floatformat(3) }}
                     {% else %}
                         —
@@ -39,30 +39,28 @@
                         —
                     {% endif %}
                 {% else %}
-                    {{ val|default("—") }}
+                    {{ val if val is not none and val != '' else "—" }}
                 {% endif %}
             </td>
             {% endfor %}
         </tr>
         {% endfor %}
-        
-        <!-- Subtotal do lote -->
+
         <tr class="subtotal">
-            <td colspan="3">Subtotal Lote {{ group.lote }} ({{ group.subtotal.qtd }} pagamentos)</td>
-            <td class="currency">R$ {{ group.subtotal.valor_total|floatformat(2) }}</td>
-            <td colspan="2"></td>
+            <td colspan="4">Subtotal Lote {{ group['lote'] }} ({{ group['subtotal']['qtd'] }} pagamentos)</td>
+            <td class="currency">R$ {{ group['subtotal']['valor_total']|floatformat(2) }}</td>
+            <td></td>
         </tr>
     </tbody>
 </table>
 {% endfor %}
 
-<!-- Total Geral -->
 <table>
     <tfoot>
         <tr class="totals">
-            <td colspan="3">TOTAL GERAL ({{ totals.total_lotes }} lotes, {{ totals.total_pagamentos }} pagamentos)</td>
+            <td colspan="4">TOTAL GERAL ({{ totals.total_lotes }} lotes, {{ totals.total_pagamentos }} pagamentos)</td>
             <td class="currency">R$ {{ totals.valor_total|floatformat(2) }}</td>
-            <td colspan="2"></td>
+            <td></td>
         </tr>
     </tfoot>
 </table>

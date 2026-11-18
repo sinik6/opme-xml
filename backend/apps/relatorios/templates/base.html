@@ -3,9 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <title>{{ title }}</title>
-    <style>
-        /* CSS é injetado via WeasyPrint base_css */
-    </style>
 </head>
 <body>
     {% block header %}
@@ -20,31 +17,31 @@
         </div>
     </div>
     {% endblock %}
-    
+
     {% block filters_info %}
     {% if filtros_aplicados %}
-    <details class="filters-info">
-        <summary>Filtros Aplicados ({{ filtros_aplicados|length }})</summary>
+    <div class="filters-info">
+        <div class="filter-key">Filtros Aplicados ({{ filtros_aplicados|length }})</div>
         <div class="filters-grid">
             {% for key, value in filtros_aplicados.items() %}
-            {% if value and key not in ['order_by', 'page_size', 'max_pages'] %}
+            {% if value is not none and value != '' and key not in ['order_by', 'page_size', 'max_pages'] %}
                 <div class="filter-item">
                     <span class="filter-key">{{ key }}:</span>
-                    <span>{{ value|safe }}</span>
+                    <span>{{ value }}</span>
                 </div>
             {% endif %}
             {% endfor %}
         </div>
-    </details>
+    </div>
     {% endif %}
     {% endblock %}
-    
+
     {% block content %}
     {{ content }}
     {% endblock %}
-    
+
     {% block footer %}
-    <!-- Rodapé é gerado via @page CSS -->
+    <!-- Rodapé renderizado dinamicamente via @page CSS -->
     {% endblock %}
 </body>
 </html>

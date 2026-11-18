@@ -15,25 +15,25 @@
         </tr>
     </thead>
     <tbody>
-        {% for item in group.items %}
+        {% for item in group['items'] %}
         <tr>
             {% for col in columns %}
             <td class="{{ col.class|default('') }}">
                 {% set val = item.get(col.field) %}
                 {% if col.format == 'currency' %}
-                    {% if val is not none %}
+                    {% if val is not none and val != '' %}
                         R$ {{ val|floatformat(2) }}
                     {% else %}
                         —
                     {% endif %}
                 {% elif col.format == 'decimal' %}
-                    {% if val is not none %}
+                    {% if val is not none and val != '' %}
                         {{ val|floatformat(3) }}
                     {% else %}
                         —
                     {% endif %}
                 {% elif col.format == 'integer' %}
-                    {% if val is not none %}
+                    {% if val is not none and val != '' %}
                         {{ val }}
                     {% else %}
                         —
@@ -45,28 +45,26 @@
                         —
                     {% endif %}
                 {% else %}
-                    {{ val|default("—") }}
+                    {{ val if val is not none and val != '' else "—" }}
                 {% endif %}
             </td>
             {% endfor %}
         </tr>
         {% endfor %}
-        
-        <!-- Subtotal do arquivo -->
+
         <tr class="subtotal">
-            <td colspan="2">Subtotal Arquivo: {{ group.arquivo }} ({{ group.subtotal.qtd_erros }} erros)</td>
-            <td colspan="4"></td>
+            <td colspan="2">Subtotal Arquivo: {{ group['arquivo'] }} ({{ group['subtotal']['qtd_erros'] }} erros)</td>
+            <td colspan="3"></td>
         </tr>
     </tbody>
 </table>
 {% endfor %}
 
-<!-- Total Geral -->
 <table>
     <tfoot>
         <tr class="totals">
             <td colspan="2">TOTAL GERAL ({{ totals.total_arquivos }} arquivos, {{ totals.total_erros }} erros)</td>
-            <td colspan="4"></td>
+            <td colspan="3"></td>
         </tr>
     </tfoot>
 </table>
