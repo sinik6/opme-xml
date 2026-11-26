@@ -47,6 +47,7 @@ except ImportError:  # pragma: no cover - fallback defensivo
         if unidade_or_id is None or not user.tem_acesso_unidade(unidade_or_id):
             raise PermissionDenied("Sem permissão para esta unidade.")
 
+
 from .models import Glosa, MotivoGlosa
 from .serializers import (
     AcaoEmLoteSerializer,
@@ -62,19 +63,16 @@ def _parse_decimal_param(raw_value: str, param_name: str) -> Decimal:
     try:
         return Decimal(raw_value)
     except (InvalidOperation, TypeError, ValueError) as exc:
-        raise serializers.ValidationError(
-            {param_name: "Valor decimal inválido."}
-        ) from exc
+        raise serializers.ValidationError({param_name: "Valor decimal inválido."}) from exc
 
 
 def _sincronizar_recuperacao_glosa(glosa: Glosa) -> None:
     """Sincroniza `ItemConta.valor_recuperado` e `ContaMedica.recalcular_totais()`."""
     conta_obj = glosa.conta or (glosa.item.conta if glosa.item is not None else None)
     if glosa.item is not None:
-        total_item_recuperado = (
-            glosa.item.glosas.aggregate(s=Sum("valor_recuperado"))["s"]
-            or Decimal("0.00")
-        )
+        total_item_recuperado = glosa.item.glosas.aggregate(s=Sum("valor_recuperado"))[
+            "s"
+        ] or Decimal("0.00")
         if glosa.item.valor_recuperado != total_item_recuperado:
             glosa.item.valor_recuperado = total_item_recuperado
             glosa.item.save(update_fields=["valor_recuperado", "atualizado_em"])
@@ -150,21 +148,16 @@ class GlosaViewSet(viewsets.ModelViewSet):
         if getattr(user, "perfil", "") != "administrador":
             unidades_user = user.unidades.all()
             qs = qs.filter(
-                Q(conta__unidade__in=unidades_user)
-                | Q(item__conta__unidade__in=unidades_user)
+                Q(conta__unidade__in=unidades_user) | Q(item__conta__unidade__in=unidades_user)
             )
 
         unidade = self.request.query_params.get("unidade")
         if unidade:
-            qs = qs.filter(
-                Q(conta__unidade_id=unidade) | Q(item__conta__unidade_id=unidade)
-            )
+            qs = qs.filter(Q(conta__unidade_id=unidade) | Q(item__conta__unidade_id=unidade))
 
         convenio = self.request.query_params.get("convenio")
         if convenio:
-            qs = qs.filter(
-                Q(conta__convenio_id=convenio) | Q(item__conta__convenio_id=convenio)
-            )
+            qs = qs.filter(Q(conta__convenio_id=convenio) | Q(item__conta__convenio_id=convenio))
 
         tipo_item = self.request.query_params.get("tipo_item")
         if tipo_item:
@@ -184,13 +177,9 @@ class GlosaViewSet(viewsets.ModelViewSet):
         valor_min = self.request.query_params.get("valor_min")
         valor_max = self.request.query_params.get("valor_max")
         if valor_min:
-            qs = qs.filter(
-                valor_glosado__gte=_parse_decimal_param(valor_min, "valor_min")
-            )
+            qs = qs.filter(valor_glosado__gte=_parse_decimal_param(valor_min, "valor_min"))
         if valor_max:
-            qs = qs.filter(
-                valor_glosado__lte=_parse_decimal_param(valor_max, "valor_max")
-            )
+            qs = qs.filter(valor_glosado__lte=_parse_decimal_param(valor_max, "valor_max"))
 
         return qs
 
@@ -203,9 +192,7 @@ class GlosaViewSet(viewsets.ModelViewSet):
             validar_acesso_unidade(self.request.user, item.conta.unidade_id)
         if conta is None and item is None:
             validar_acesso_unidade(self.request.user, None)
-            raise serializers.ValidationError(
-                {"conta": "Informe a conta ou o item da glosa."}
-            )
+            raise serializers.ValidationError({"conta": "Informe a conta ou o item da glosa."})
         if conta is not None and item is not None and item.conta_id != conta.id:
             raise serializers.ValidationError(
                 {"item": "O item informado não pertence à conta informada."}
@@ -374,11 +361,74 @@ class GlosaViewSet(viewsets.ModelViewSet):
             {
                 "total_glosas": qs.count(),
                 "valor_total_glosado": str(totais["total_glosado"] or Decimal("0.00")),
-                "valor_total_recuperado": str(
-                    totais["total_recuperado"] or Decimal("0.00")
-                ),
+                "valor_total_recuperado": str(totais["total_recuperado"] or Decimal("0.00")),
                 "por_status": list(por_status),
                 "por_motivo": list(por_motivo),
                 "por_unidade": list(por_unidade),
+            }
+        )
+
+    @action(detail=False, methods=["get"])
+    def analytics(self, request):
+        qs = self.get_queryset()
+
+        totais = qs.aggregate(
+            total_glosado=Sum("valor_glosado"),
+            total_recuperado=Sum("valor_recuperado"),
+        )
+        total_glosado = totais["total_glosado"] or Decimal("0.00")
+        total_recuperado = totais["total_recuperado"] or Decimal("0.00")
+        perda_liquida = total_glosado - total_recuperado
+        taxa_recuperacao = (
+            round(float(total_recuperado / total_glosado * 100), 2)
+            if total_glosado > Decimal("0.00")
+            else 0.0
+        )
+
+        motivos_pareto = list(
+            qs.values("codigo_motivo", "descricao_motivo")
+            .annotate(
+                total_glosado=Sum("valor_glosado"),
+                total_recuperado=Sum("valor_recuperado"),
+                ocorrencias=Count("id"),
+            )
+            .order_by("-total_glosado")[:15]
+        )
+
+        opme_ranking = list(
+            qs.filter(item__tipo_item="opme")
+            .values("item__codigo_item", "item__descricao")
+            .annotate(
+                total_glosado=Sum("valor_glosado"),
+                ocorrencias=Count("id"),
+            )
+            .order_by("-total_glosado")[:15]
+        )
+        for r in opme_ranking:
+            r["codigo_item"] = r.pop("item__codigo_item")
+            r["descricao"] = r.pop("item__descricao")
+
+        por_operadora = list(
+            qs.values("conta__convenio__nome", "conta__convenio__registro_ans")
+            .annotate(
+                total_glosado=Sum("valor_glosado"),
+                total_recuperado=Sum("valor_recuperado"),
+                ocorrencias=Count("id"),
+            )
+            .order_by("-total_glosado")[:15]
+        )
+
+        return Response(
+            {
+                "kpis": {
+                    "total_glosado": str(total_glosado),
+                    "total_recuperado": str(total_recuperado),
+                    "perda_liquida": str(perda_liquida),
+                    "taxa_recuperacao_percentual": taxa_recuperacao,
+                    "total_glosas": qs.count(),
+                },
+                "motivos_pareto": motivos_pareto,
+                "opme_ranking": opme_ranking,
+                "por_operadora": por_operadora,
             }
         )

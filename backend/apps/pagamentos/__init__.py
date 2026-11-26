@@ -1,1 +1,1 @@
-default_app_config = 'apps.pagamentos.apps.PagamentosConfig'
+default_app_config = "apps.pagamentos.apps.PagamentosConfig"

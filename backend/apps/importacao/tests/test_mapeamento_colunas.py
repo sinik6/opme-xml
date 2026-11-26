@@ -109,9 +109,7 @@ class TestMapeamentoColunaCRUDAndSecurity:
         resp_del = client.delete(f"/api/v1/importacoes/mapeamentos/{map_id}/")
         assert resp_del.status_code == status.HTTP_204_NO_CONTENT
 
-    def test_mapeamento_campos_obrigatorios_faltando_retorna_400(
-        self, unidades_map, usuarios_map
-    ):
+    def test_mapeamento_campos_obrigatorios_faltando_retorna_400(self, unidades_map, usuarios_map):
         u1, _ = unidades_map
         client = _client_for(usuarios_map["fat_u1"])
         resp = client.post(
@@ -255,9 +253,7 @@ class TestMapeamentoColunaCRUDAndSecurity:
         assert r_xml.data["score"] == 1.0
         assert "numeroGuiaPrestador" in r_xml.data["mapeamento_sugerido"]
 
-    def test_rbac_consulta_403_e_escopo_multi_unidade_anti_bola(
-        self, unidades_map, usuarios_map
-    ):
+    def test_rbac_consulta_403_e_escopo_multi_unidade_anti_bola(self, unidades_map, usuarios_map):
         u1, u2 = unidades_map
         m_u1 = MapeamentoColuna.objects.create(
             unidade=u1,

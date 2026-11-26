@@ -10,9 +10,7 @@ class PagamentoSerializer(serializers.ModelSerializer):
     convenio_nome = serializers.CharField(
         source="conta.convenio.nome", read_only=True, allow_null=True, default=None
     )
-    usuario_nome = serializers.CharField(
-        source="usuario.get_full_name", read_only=True, default=""
-    )
+    usuario_nome = serializers.CharField(source="usuario.get_full_name", read_only=True, default="")
 
     class Meta:
         model = Pagamento
@@ -41,9 +39,7 @@ class PagamentoCreateSerializer(serializers.ModelSerializer):
     convenio_nome = serializers.CharField(
         source="conta.convenio.nome", read_only=True, allow_null=True, default=None
     )
-    usuario_nome = serializers.CharField(
-        source="usuario.get_full_name", read_only=True, default=""
-    )
+    usuario_nome = serializers.CharField(source="usuario.get_full_name", read_only=True, default="")
 
     class Meta:
         model = Pagamento

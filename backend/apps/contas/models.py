@@ -253,6 +253,11 @@ class ItemConta(models.Model):
         recuperado = self.valor_recuperado if self.valor_recuperado is not None else Decimal('0.00')
         return glosado - recuperado
 
+    def save(self, *args, **kwargs):
+        if not self.descricao_normalizada and self.descricao:
+            self.descricao_normalizada = self.normalizar_descricao(self.descricao)
+        super().save(*args, **kwargs)
+
     @staticmethod
     def normalizar_descricao(desc: str) -> str:
         if not desc:

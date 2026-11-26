@@ -10,12 +10,12 @@ from .views import (
 )
 
 router = DefaultRouter()
-router.register(r'itens', CatalogoItemViewSet, basename='catalogo-item')
-router.register(r'opme', CatalogoOPMEViewSet, basename='catalogo-opme')
-router.register(r'regras', RegraClassificacaoViewSet, basename='regra-classificacao')
-router.register(r'aprendidas', ClassificacaoAprendidaViewSet, basename='classificacao-aprendida')
-router.register(r'revisao', ClassificacaoRevisaoViewSet, basename='classificacao-revisao')
+router.register(r"itens", CatalogoItemViewSet, basename="catalogo-item")
+router.register(r"opme", CatalogoOPMEViewSet, basename="catalogo-opme")
+router.register(r"regras", RegraClassificacaoViewSet, basename="regra-classificacao")
+router.register(r"aprendidas", ClassificacaoAprendidaViewSet, basename="classificacao-aprendida")
+router.register(r"revisao", ClassificacaoRevisaoViewSet, basename="classificacao-revisao")
 
 urlpatterns = [
-    path('', include(router.urls)),
+    path("", include(router.urls)),
 ]

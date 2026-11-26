@@ -1,0 +1,130 @@
+{
+  "slug": "reestruturacao-financeira-glosas-ia",
+  "title": "Reestruturação do Módulo de Liquidação, BI de Glosas, Ingestão Resiliente e Classificação OPME com Aprendizado Contínuo",
+  "stack": ["backend", "frontend", "infra"],
+  "spec_path": ".specs/reestruturacao-financeira-glosas-ia/SPEC.md",
+  "test_commands": [
+    "docker compose exec -T backend pytest --cov=apps --cov-report=term-missing",
+    "docker compose exec -T backend ruff check .",
+    "docker compose exec -T backend python manage.py makemigrations --check --dry-run",
+    "docker run --rm -v $(pwd)/frontend:/app -w /app entrelinhas-flutter-sdk:local flutter analyze",
+    "docker run --rm -v $(pwd)/frontend:/app -w /app entrelinhas-flutter-sdk:local flutter test"
+  ],
+  "tasks": [
+    {
+      "id": "TDD-RED-SPEC-010",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Implementar suíte de testes TDD (RED) cobrindo: bloqueio de POST manual em /pagamentos/, geração automática de Pagamento na ingestão de XML TISS demonstrativo com data de referência, cálculo do motor de velocity histórico de operadora, analytics de glosas passivas, detecção automática de operadora por registro ANS, e aprendizado de classificação OPME via ClassificacaoAprendida.",
+      "depends_on": [],
+      "owned_files": [
+        "backend/apps/pagamentos/tests/test_automated_settlement.py",
+        "backend/apps/pagamentos/tests/test_velocity_forecasting.py",
+        "backend/apps/glosas/tests/test_glosa_analytics.py",
+        "backend/apps/importacao/tests/test_resilient_xml_operator_detection.py",
+        "backend/apps/catalogo/tests/test_learning_rule_engine.py",
+        "frontend/test/command_palette_test.dart"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08"]
+    },
+    {
+      "id": "BUILD-BE-PAGAMENTOS-AUTOMATION",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Deprecar criação manual de pagamentos (HTTP 405 em POST /pagamentos/), ajustar models Pagamento (adicionando FK arquivo_importacao e origem), implementar model e serviço VelocidadePagamentoOperadora (PMR/Trimmed Interquartile Mean) para projeção automática de PrevisaoPagamento, e conectar criação atômica de Pagamento durante a task de ingestão Celery.",
+      "depends_on": ["TDD-RED-SPEC-010"],
+      "owned_files": [
+        "backend/apps/pagamentos/models.py",
+        "backend/apps/pagamentos/views.py",
+        "backend/apps/pagamentos/serializers.py",
+        "backend/apps/pagamentos/services/velocity_engine.py",
+        "backend/apps/pagamentos/migrations/0002_automated_settlement_and_velocity.py",
+        "backend/apps/importacao/tasks.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04"]
+    },
+    {
+      "id": "BUILD-BE-INGESTION-RESILIENCE",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Aprimorar XMLParser e XLSXParser com detecção automática de operadora (Registro ANS, CNPJ e trigram similarity), suporte a data de referência de liquidação do lote contábil, e captura defensiva de anomalias estruturais de XML com fallback para assistente dinâmico de mapeamento.",
+      "depends_on": ["BUILD-BE-PAGAMENTOS-AUTOMATION"],
+      "owned_files": [
+        "backend/apps/importacao/models.py",
+        "backend/apps/importacao/parsers/xml_parser.py",
+        "backend/apps/importacao/parsers/xlsx_parser.py",
+        "backend/apps/importacao/views.py",
+        "backend/apps/importacao/serializers.py",
+        "backend/apps/importacao/services/operator_detector.py",
+        "backend/apps/importacao/migrations/0003_resilient_ingestion_and_metadata.py"
+      ],
+      "acceptance_refs": ["AC-03", "AC-06"]
+    },
+    {
+      "id": "BUILD-BE-GLOSAS-ANALYTICS",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Converter o módulo de glosas em camada analítica passiva (BI forense). Deprecar rotinas transacionais de submissão de recurso e anexos externos, criar endpoint otimizado /api/v1/glosas/analytics/ com agregações por operadora, guia, mês e pareto de códigos TISS, com índices especializados para alta performance.",
+      "depends_on": ["BUILD-BE-PAGAMENTOS-AUTOMATION"],
+      "owned_files": [
+        "backend/apps/glosas/models.py",
+        "backend/apps/glosas/views.py",
+        "backend/apps/glosas/serializers.py",
+        "backend/apps/glosas/urls.py",
+        "backend/apps/glosas/analytics.py"
+      ],
+      "acceptance_refs": ["AC-05"]
+    },
+    {
+      "id": "BUILD-BE-CATALOGO-LEARNING",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Integrar ClassificacaoAprendida como Camada 0 no ClassificadorAvancado, permitindo que revisões humanas aprovadas sejam imediatamente reconhecidas com score 100 nas próximas importações. Adicionar suporte a regras determinísticas administrativas de bloqueio de falso-positivo e especificidade ANVISA.",
+      "depends_on": ["TDD-RED-SPEC-010"],
+      "owned_files": [
+        "backend/apps/catalogo/models.py",
+        "backend/apps/catalogo/services/classificador.py",
+        "backend/apps/catalogo/views.py",
+        "backend/apps/catalogo/serializers.py",
+        "backend/apps/catalogo/migrations/0005_deterministic_rules_and_learning.py"
+      ],
+      "acceptance_refs": ["AC-07"]
+    },
+    {
+      "id": "BUILD-FE-UX-COMMAND-PALETTE",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Remover diálogos de criação manual de pagamentos (_NovoPagamentoDialog e _NovaPrevisaoDialog), reestruturar tela de conciliação de pagamentos com visualização de liquidações automáticas e projeção de caixa, transformar módulo de glosas em dashboard analítico de inteligência, e implementar Global Command Palette (Ctrl+K / Cmd+K) com atalhos de navegação e busca multientidade unificada.",
+      "depends_on": [
+        "BUILD-BE-PAGAMENTOS-AUTOMATION",
+        "BUILD-BE-GLOSAS-ANALYTICS",
+        "BUILD-BE-CATALOGO-LEARNING"
+      ],
+      "owned_files": [
+        "frontend/lib/core/router/app_router.dart",
+        "frontend/lib/shared/widgets/app_shell.dart",
+        "frontend/lib/shared/widgets/command_palette.dart",
+        "frontend/lib/features/pagamentos/presentation/screens/pagamentos_screen.dart",
+        "frontend/lib/features/glosas/presentation/screens/glosas_lista_screen.dart",
+        "frontend/lib/features/glosas/presentation/screens/glosa_analytics_screen.dart",
+        "frontend/lib/features/classificacao/presentation/screens/classificacao_fila_screen.dart"
+      ],
+      "acceptance_refs": ["AC-01", "AC-05", "AC-07", "AC-08"]
+    },
+    {
+      "id": "AUDIT-SEC-LGPD-RELEASE",
+      "agent": "04-sec-lgpd-auditor",
+      "phase": "audit",
+      "summary": "Auditar novas migrações, permissões RBAC de endpoints de analytics, garantir sanitização estrita de PII em payloads de anomalias estruturais de XML, e certificar ausência de regressões de segurança ou vazamento de dados sensíveis de pacientes.",
+      "depends_on": [
+        "BUILD-BE-INGESTION-RESILIENCE",
+        "BUILD-BE-GLOSAS-ANALYTICS",
+        "BUILD-FE-UX-COMMAND-PALETTE"
+      ],
+      "owned_files": [
+        "backend/config/permissions.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08"]
+    }
+  ]
+}

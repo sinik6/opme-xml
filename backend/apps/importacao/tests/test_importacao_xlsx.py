@@ -47,7 +47,9 @@ GOLDEN_JSON_PATH = _find_optional_file(
 )
 
 
-def _build_synthetic_xlsx_bytes(extra_pii_columns: bool = False, include_invalid_row: bool = False) -> bytes:
+def _build_synthetic_xlsx_bytes(
+    extra_pii_columns: bool = False, include_invalid_row: bool = False
+) -> bytes:
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Confirmados"
@@ -81,41 +83,165 @@ def _build_synthetic_xlsx_bytes(extra_pii_columns: bool = False, include_invalid
 
     base_rows = [
         [
-            "HOSPITAL SINTETICO NORTE", "2026-07-01", "GP900001", "900001", "S900001",
-            "PACIENTE SINTETICO ALFA", "40901122", "USG - ABDOME TOTAL", 1,
-            None, "250.50", "250.50", "0.00", None, None, None, None, None, "PROT-01", None, None,
+            "HOSPITAL SINTETICO NORTE",
+            "2026-07-01",
+            "GP900001",
+            "900001",
+            "S900001",
+            "PACIENTE SINTETICO ALFA",
+            "40901122",
+            "USG - ABDOME TOTAL",
+            1,
+            None,
+            "250.50",
+            "250.50",
+            "0.00",
+            None,
+            None,
+            None,
+            None,
+            None,
+            "PROT-01",
+            None,
+            None,
         ],
         [
-            "HOSPITAL SINTETICO NORTE", "02/07/2026", "GP900001", "900001", "S900001",
-            "PACIENTE SINTETICO SOMA TESTE", "30724058", "ARTROPLASTIA TOTAL DE JOELHO (SOMA DE COMPONENTES)", 1,
-            "1705 - Valor acima do teto", "1.500,75", "1.000,00", "500,75", "1705|2003",
-            "Conforme tabela contratual vigente", "300,00", "150,00", "Em análise", "PROT-01", "AL-100", None,
+            "HOSPITAL SINTETICO NORTE",
+            "02/07/2026",
+            "GP900001",
+            "900001",
+            "S900001",
+            "PACIENTE SINTETICO SOMA TESTE",
+            "30724058",
+            "ARTROPLASTIA TOTAL DE JOELHO (SOMA DE COMPONENTES)",
+            1,
+            "1705 - Valor acima do teto",
+            "1.500,75",
+            "1.000,00",
+            "500,75",
+            "1705|2003",
+            "Conforme tabela contratual vigente",
+            "300,00",
+            "150,00",
+            "Em análise",
+            "PROT-01",
+            "AL-100",
+            None,
         ],
         [
-            "HOSPITAL SINTETICO NORTE", "2026-07-02", "GP900001", "900001", "S900001",
-            "PACIENTE SINTETICO ALFA", "88888883", "OPME", 2,
-            "2003 - Material não coberto", 13600.00, 0.00, 13600.00, "2003",
-            "Autorização prévia anexada ao prontuário", 0.00, 13600.00, "Mantida", "PROT-01", "AL-101", None,
+            "HOSPITAL SINTETICO NORTE",
+            "2026-07-02",
+            "GP900001",
+            "900001",
+            "S900001",
+            "PACIENTE SINTETICO ALFA",
+            "88888883",
+            "OPME",
+            2,
+            "2003 - Material não coberto",
+            13600.00,
+            0.00,
+            13600.00,
+            "2003",
+            "Autorização prévia anexada ao prontuário",
+            0.00,
+            13600.00,
+            "Mantida",
+            "PROT-01",
+            "AL-101",
+            None,
         ],
         [
-            "HOSPITAL SINTETICO NORTE", "2026-07-05", "GP900002", "900002", "S900002",
-            "PACIENTE SINTETICO BETA", "0000171520", "FIO CIRURGICO SINTETICO", 1,
-            None, 0, 0, 0, None, None, None, None, None, "PROT-02", None, None,
+            "HOSPITAL SINTETICO NORTE",
+            "2026-07-05",
+            "GP900002",
+            "900002",
+            "S900002",
+            "PACIENTE SINTETICO BETA",
+            "0000171520",
+            "FIO CIRURGICO SINTETICO",
+            1,
+            None,
+            0,
+            0,
+            0,
+            None,
+            None,
+            None,
+            None,
+            None,
+            "PROT-02",
+            None,
+            None,
         ],
         [
-            "HOSPITAL SINTETICO NORTE", "2026-07-05", "GP900002", "900002", "S900002",
-            "PACIENTE SINTETICO BETA", "0000171521", "GAZE ESTERIL COMPRESSA", 2,
-            None, "81.48", "81.48", "0.00", None, None, None, None, None, "PROT-02", None, None,
+            "HOSPITAL SINTETICO NORTE",
+            "2026-07-05",
+            "GP900002",
+            "900002",
+            "S900002",
+            "PACIENTE SINTETICO BETA",
+            "0000171521",
+            "GAZE ESTERIL COMPRESSA",
+            2,
+            None,
+            "81.48",
+            "81.48",
+            "0.00",
+            None,
+            None,
+            None,
+            None,
+            None,
+            "PROT-02",
+            None,
+            None,
         ],
         [
-            "HOSPITAL SINTETICO NORTE", "2026-07-05", "GP900002", "900002", "S900002",
-            "PACIENTE SINTETICO BETA", "0000171521", "GAZE ESTERIL COMPRESSA", 2,
-            None, "81.48", "81.48", "0.00", None, None, None, None, None, "PROT-02", None, None,
+            "HOSPITAL SINTETICO NORTE",
+            "2026-07-05",
+            "GP900002",
+            "900002",
+            "S900002",
+            "PACIENTE SINTETICO BETA",
+            "0000171521",
+            "GAZE ESTERIL COMPRESSA",
+            2,
+            None,
+            "81.48",
+            "81.48",
+            "0.00",
+            None,
+            None,
+            None,
+            None,
+            None,
+            "PROT-02",
+            None,
+            None,
         ],
         [
-            "TOTAL GERAL", None, None, None, None,
-            None, None, None, 8,
-            None, 15514.21, 1413.46, 14100.75, None, None, None, None, None, None, None, None,
+            "TOTAL GERAL",
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            8,
+            None,
+            15514.21,
+            1413.46,
+            14100.75,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
         ],
     ]
 
@@ -124,16 +250,36 @@ def _build_synthetic_xlsx_bytes(extra_pii_columns: bool = False, include_invalid
         base_rows.insert(
             2,
             [
-                "HOSPITAL SINTETICO NORTE", "2026-07-02", "GP-ERR", None, "S-ERR",
-                "PACIENTE SINTETICO ERRO", "40901122", "ITEM COM ERRO", 1,
-                None, "VALOR_INVALIDO", "0.00", "0.00", None, None, None, None, None, "PROT-ERR", None, None,
+                "HOSPITAL SINTETICO NORTE",
+                "2026-07-02",
+                "GP-ERR",
+                None,
+                "S-ERR",
+                "PACIENTE SINTETICO ERRO",
+                "40901122",
+                "ITEM COM ERRO",
+                1,
+                None,
+                "VALOR_INVALIDO",
+                "0.00",
+                "0.00",
+                None,
+                None,
+                None,
+                None,
+                None,
+                "PROT-ERR",
+                None,
+                None,
             ],
         )
 
     for row in base_rows:
         r = list(row)
         if extra_pii_columns:
-            r.extend(["123.456.789-00", "999988887777", "(63) 99999-0000", "paciente@sintetico.test"])
+            r.extend(
+                ["123.456.789-00", "999988887777", "(63) 99999-0000", "paciente@sintetico.test"]
+            )
         ws.append(r)
 
     buf = io.BytesIO()
@@ -186,7 +332,9 @@ def usuario_faturamento(unidades):
     return user
 
 
-def _criar_importacao_xlsx(unidade, usuario, content: bytes, nome: str = "synthetic.xlsx", convenio=None):
+def _criar_importacao_xlsx(
+    unidade, usuario, content: bytes, nome: str = "synthetic.xlsx", convenio=None
+):
     file_hash = hashlib.sha256(content).hexdigest()
     importacao = ArquivoImportacao.objects.create(
         unidade=unidade,
@@ -240,14 +388,20 @@ class TestImportacaoXLSXSyntheticAndPipeline:
         assert itens.count() == 6
 
         # Procedimentos com TOTAL e SOMA preservados + zeros à esquerda + valor_total == 0
-        assert itens.filter(descricao__icontains="ABDOME TOTAL", valor_total=Decimal("250.50")).exists()
-        assert itens.filter(descricao__icontains="ARTROPLASTIA TOTAL", valor_total=Decimal("1500.75")).exists()
+        assert itens.filter(
+            descricao__icontains="ABDOME TOTAL", valor_total=Decimal("250.50")
+        ).exists()
+        assert itens.filter(
+            descricao__icontains="ARTROPLASTIA TOTAL", valor_total=Decimal("1500.75")
+        ).exists()
         item_zero = itens.get(codigo_item="0000171520")
         assert item_zero.valor_total == Decimal("0.00")
 
         # TipoItem gravado estritamente em lowercase
         tipos_gravados = set(itens.values_list("tipo_item", flat=True))
-        assert tipos_gravados.issubset(set(TipoItem.values)), f"Tipos inválidos/uppercase: {tipos_gravados}"
+        assert tipos_gravados.issubset(set(TipoItem.values)), (
+            f"Tipos inválidos/uppercase: {tipos_gravados}"
+        )
         assert itens.filter(tipo_item=TipoItem.AGREGADO_MAT_MED_OPME).count() == 1
 
         # Pipeline pós-importação: ContaMedica recalculada e Glosa criada automaticamente
@@ -372,7 +526,9 @@ class TestImportacaoXLSXSyntheticAndPipeline:
 
         # Sem duplicação de itens nas contas da Unidade 1
         assert ItemConta.objects.filter(conta__unidade=u1).count() == 6
-        assert ContaMedica.objects.filter(unidade=u1).aggregate(s=Sum("valor_apresentado"))["s"] == Decimal("15514.21")
+        assert ContaMedica.objects.filter(unidade=u1).aggregate(s=Sum("valor_apresentado"))[
+            "s"
+        ] == Decimal("15514.21")
 
     def test_conferencia_calcula_divergencias_via_sql_sem_n_plus_1(
         self, unidades, usuario_faturamento, synthetic_xlsx_bytes, django_assert_max_num_queries
@@ -409,7 +565,11 @@ class TestImportacaoXLSXGoldenFileLocal:
         content = REAL_XLSX_PATH.read_bytes()
 
         importacao = _criar_importacao_xlsx(
-            u1, usuario_faturamento, content, nome="confirmados_golden.xlsx", convenio=convenio_servir
+            u1,
+            usuario_faturamento,
+            content,
+            nome="confirmados_golden.xlsx",
+            convenio=convenio_servir,
         )
         processar_xlsx(str(importacao.id))
         importacao.refresh_from_db()
@@ -425,7 +585,9 @@ class TestImportacaoXLSXGoldenFileLocal:
         assert importacao.linhas_agregado_opme == golden["agregado_opme_linhas"] == 20
         assert importacao.valor_agregado_opme_glosa == Decimal(golden["agregado_opme_glosa_total"])
 
-        assert importacao.divergencias_codigo_operadora == golden["divergencias_codigo_operadora"] == 9
+        assert (
+            importacao.divergencias_codigo_operadora == golden["divergencias_codigo_operadora"] == 9
+        )
         assert importacao.divergencias_rrg_soma == golden["divergencias_rrg_soma"] == 5
         assert importacao.linhas_sem_rrg == golden["linhas_sem_rrg"] == 114
         assert importacao.linhas_sem_justificativa == golden["linhas_sem_justificativa"] == 313

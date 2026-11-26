@@ -239,12 +239,7 @@ class ClassificadorAvancado:
         tipo_sim = self._normalizar_tipo(sim_top[0]["tipo"]) if sim_top else "outro"
 
         base_score = max(float(regex_score), float(sim_score))
-        if (
-            regex_score > 0
-            and sim_score > 0
-            and tipo_regex != "outro"
-            and tipo_regex == tipo_sim
-        ):
+        if regex_score > 0 and sim_score > 0 and tipo_regex != "outro" and tipo_regex == tipo_sim:
             bonus = min(float(regex_score), float(sim_score)) * 0.15
         else:
             bonus = 0.0
@@ -263,13 +258,9 @@ class ClassificadorAvancado:
             tipo_principal = "outro"
             origem_principal = "nao_classificado"
 
-        precisa_revisao = (
-            score_combinado < self.THRESHOLD_SUGERIR or tipo_principal == "outro"
-        )
+        precisa_revisao = score_combinado < self.THRESHOLD_SUGERIR or tipo_principal == "outro"
         origem_final = (
-            "nao_classificado"
-            if (precisa_revisao and score_combinado == 0)
-            else origem_principal
+            "nao_classificado" if (precisa_revisao and score_combinado == 0) else origem_principal
         )
 
         evidencias = self._evidencias_padrao(
@@ -296,6 +287,67 @@ class ClassificadorAvancado:
 
         codigo_item = str(getattr(item_conta, "codigo_item", "") or "").strip()
         descricao = str(getattr(item_conta, "descricao", "") or "").strip()
+        desc_norm = getattr(item_conta, "descricao_normalizada", "") or normalizar_descricao(
+            descricao
+        )
+
+        # 0. Aprendizado Contínuo derivado de revisões humanas prévias (Camada 0 - Score 100)
+        if codigo_item and desc_norm:
+            from apps.catalogo.models import ClassificacaoAprendida
+
+            aprendido = (
+                ClassificacaoAprendida.objects.filter(
+                    codigo_item=codigo_item,
+                    contador_usos__gte=1,
+                )
+                .filter(
+                    models.Q(descricao_normalizada=desc_norm) | models.Q(descricao_normalizada="")
+                )
+                .first()
+            )
+            if aprendido is not None:
+                tipo_norm = self._normalizar_tipo(aprendido.tipo_item)
+                return self._resultado(
+                    origem="aprendizado_manual",
+                    score=100,
+                    tipo=tipo_norm,
+                    evidencias=self._evidencias_padrao(
+                        extra={
+                            "aprendido": {
+                                "id": str(aprendido.id),
+                                "contador_usos": aprendido.contador_usos,
+                                "origem": aprendido.origem,
+                            }
+                        }
+                    ),
+                    precisa_revisao=False,
+                )
+
+        # 0.5. Regras Determinísticas Administrativas (Prioridade, Bloqueio de Falso-Positivo, ANVISA)
+        from apps.catalogo.models import RegraClassificacao
+
+        regras_qs = RegraClassificacao.objects.filter(ativo=True).order_by("-prioridade")
+        for regra in regras_qs:
+            match = False
+            padrao = (regra.padrao or "").strip().upper()
+            if regra.anvisa_exato:
+                reg_anvisa = str(getattr(item_conta, "registro_anvisa", "") or "").strip()
+                if reg_anvisa and reg_anvisa == regra.anvisa_exato:
+                    match = True
+            elif padrao and (padrao in descricao.upper() or padrao in desc_norm):
+                match = True
+
+            if match:
+                tipo_norm = self._normalizar_tipo(regra.tipo_resultado)
+                return self._resultado(
+                    origem="regra_palavra_chave",
+                    score=100,
+                    tipo=tipo_norm,
+                    evidencias=self._evidencias_padrao(
+                        extra={"regra_id": str(regra.id), "bloqueio": regra.bloqueio_falso_positivo}
+                    ),
+                    precisa_revisao=False,
+                )
 
         # 1a. Catálogo OPME vigente por código exato
         if codigo_item:

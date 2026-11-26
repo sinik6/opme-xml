@@ -1,1 +1,1 @@
-default_app_config = 'apps.glosas.apps.GlosasConfig'
+default_app_config = "apps.glosas.apps.GlosasConfig"

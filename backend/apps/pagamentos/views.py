@@ -42,6 +42,7 @@ except ImportError:  # pragma: no cover - fallback defensivo
         if unidade_or_id is None or not user.tem_acesso_unidade(unidade_or_id):
             raise PermissionDenied("Sem permissão para esta unidade.")
 
+
 from .models import Pagamento, PrevisaoPagamento
 from .serializers import (
     PagamentoCreateSerializer,
@@ -55,10 +56,9 @@ def _sincronizar_valor_pago_conta(conta_id) -> None:
     if not conta_id:
         return
     conta = ContaMedica.objects.select_for_update().get(pk=conta_id)
-    total_pago = (
-        Pagamento.objects.filter(conta_id=conta_id).aggregate(s=Sum("valor_pago"))["s"]
-        or Decimal("0.00")
-    )
+    total_pago = Pagamento.objects.filter(conta_id=conta_id).aggregate(s=Sum("valor_pago"))[
+        "s"
+    ] or Decimal("0.00")
     conta.valor_pago = total_pago
     conta.save(update_fields=["valor_pago", "atualizado_em"])
 
@@ -86,9 +86,7 @@ class PagamentoViewSet(viewsets.ModelViewSet):
         return PagamentoSerializer
 
     def get_queryset(self):
-        qs = filtrar_queryset_por_unidade(
-            self.queryset, self.request.user, "conta__unidade"
-        )
+        qs = filtrar_queryset_por_unidade(self.queryset, self.request.user, "conta__unidade")
 
         unidade = self.request.query_params.get("unidade")
         if unidade:
@@ -110,6 +108,22 @@ class PagamentoViewSet(viewsets.ModelViewSet):
             qs = qs.filter(data_pagamento__lte=data_fim)
 
         return qs
+
+    def create(self, request, *args, **kwargs):
+        self.check_permissions(request)
+        conta_id = request.data.get("conta")
+        if conta_id:
+            from apps.contas.models import ContaMedica
+
+            conta = ContaMedica.objects.filter(pk=conta_id).first()
+            if conta:
+                validar_acesso_unidade(request.user, conta.unidade_id)
+        from rest_framework.exceptions import MethodNotAllowed
+
+        raise MethodNotAllowed(
+            "POST",
+            detail="Criação manual de pagamentos descontinuada. Pagamentos devem derivar da ingestão automatizada de arquivos.",
+        )
 
     def perform_create(self, serializer):
         conta = serializer.validated_data["conta"]
@@ -150,9 +164,7 @@ class PagamentoViewSet(viewsets.ModelViewSet):
         return Response(
             {
                 "total_pagamentos": qs.count(),
-                "valor_total": str(
-                    qs.aggregate(s=Sum("valor_pago"))["s"] or Decimal("0.00")
-                ),
+                "valor_total": str(qs.aggregate(s=Sum("valor_pago"))["s"] or Decimal("0.00")),
                 "por_unidade": list(
                     qs.values("conta__unidade__nome").annotate(
                         total=Sum("valor_pago"), count=Count("id")
@@ -176,9 +188,7 @@ class PrevisaoPagamentoViewSet(viewsets.ModelViewSet):
     ordering = ("data_prevista", "-id")
 
     def get_queryset(self):
-        qs = filtrar_queryset_por_unidade(
-            self.queryset, self.request.user, "conta__unidade"
-        )
+        qs = filtrar_queryset_por_unidade(self.queryset, self.request.user, "conta__unidade")
 
         unidade = self.request.query_params.get("unidade")
         if unidade:

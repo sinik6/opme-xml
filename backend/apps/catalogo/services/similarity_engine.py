@@ -121,9 +121,7 @@ class SimilarityEngine:
 
         entries: dict[str, _CatalogoEntry] = {}
         if sig[1] > 0:
-            rows = self._vigentes_queryset(hoje).values_list(
-                "codigo_tuss", "descricao", "tipo"
-            )
+            rows = self._vigentes_queryset(hoje).values_list("codigo_tuss", "descricao", "tipo")
             for codigo_tuss, descricao, tipo in rows:
                 desc_str = str(descricao or "")
                 desc_norm = normalizar_descricao(desc_str)
@@ -172,7 +170,13 @@ class SimilarityEngine:
                 for cod, sim in qs
                 if sim is not None and sim > 0
             }
-        except (DatabaseError, ImportError, LookupError, RuntimeError, ValueError) as exc:  # pragma: no cover
+        except (
+            DatabaseError,
+            ImportError,
+            LookupError,
+            RuntimeError,
+            ValueError,
+        ) as exc:  # pragma: no cover
             logger.debug("Fallback para rapidfuzz puro em SimilarityEngine: %s", exc)
             return {}
 
@@ -221,7 +225,9 @@ class SimilarityEngine:
                     (0.30 * trgm_pct) + (0.70 * fuzzy_score),
                 )
             else:
-                score_final = fuzzy_score * 0.92 if connection.vendor == "postgresql" else fuzzy_score
+                score_final = (
+                    fuzzy_score * 0.92 if connection.vendor == "postgresql" else fuzzy_score
+                )
 
             score_final = min(round(score_final, 2), 100.0)
             if score_final >= self.MIN_SCORE_FLOOR:

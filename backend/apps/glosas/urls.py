@@ -4,9 +4,9 @@ from rest_framework.routers import DefaultRouter
 from .views import GlosaViewSet, MotivoGlosaViewSet
 
 router = DefaultRouter()
-router.register(r'', GlosaViewSet, basename='glosa')
-router.register(r'motivos', MotivoGlosaViewSet, basename='motivo-glosa')
+router.register(r"", GlosaViewSet, basename="glosa")
+router.register(r"motivos", MotivoGlosaViewSet, basename="motivo-glosa")
 
 urlpatterns = [
-    path('', include(router.urls)),
+    path("", include(router.urls)),
 ]

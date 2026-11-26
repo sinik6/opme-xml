@@ -1,1 +1,1 @@
-default_app_config = 'apps.importacao.apps.ImportacaoConfig'
+default_app_config = "apps.importacao.apps.ImportacaoConfig"

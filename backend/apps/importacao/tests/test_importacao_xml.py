@@ -144,7 +144,9 @@ SYNTHETIC_TISS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 
 @pytest.fixture
 def synthetic_xml_file(tmp_path) -> Path:
-    fixture_file = Path(settings.BASE_DIR) / "tests" / "fixtures" / "synthetic_tiss_demonstrativo.xml"
+    fixture_file = (
+        Path(settings.BASE_DIR) / "tests" / "fixtures" / "synthetic_tiss_demonstrativo.xml"
+    )
     if fixture_file.is_file():
         return fixture_file
     out = tmp_path / "synthetic_tiss_demonstrativo.xml"
@@ -258,7 +260,9 @@ class TestXMLParserAndSecurity:
         assert importacao.linhas_agregado_opme == 1
         assert importacao.valor_agregado_opme_glosa == Decimal("10063.00")
 
-        itens = ItemConta.objects.filter(conta__arquivo_importacao=importacao).order_by("linha_origem")
+        itens = ItemConta.objects.filter(conta__arquivo_importacao=importacao).order_by(
+            "linha_origem"
+        )
         assert itens.count() == 4
         assert list(itens.values_list("linha_origem", flat=True)) == [1, 2, 3, 4]
         assert set(itens.values_list("tipo_item", flat=True)).issubset(set(TipoItem.values))

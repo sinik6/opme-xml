@@ -10,6 +10,7 @@ def atualizar_valor_pago_conta(sender, instance, **kwargs):
     from decimal import Decimal
 
     from django.db.models import Sum
-    total = conta.pagamentos.aggregate(s=Sum('valor_pago'))['s'] or Decimal(0)
+
+    total = conta.pagamentos.aggregate(s=Sum("valor_pago"))["s"] or Decimal(0)
     conta.valor_pago = total
-    conta.save(update_fields=['valor_pago'])
+    conta.save(update_fields=["valor_pago"])
