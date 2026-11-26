@@ -22,8 +22,9 @@ class Usuario(AbstractUser):
         _("perfil"),
         max_length=30,
         choices=Perfil.choices,
-        default=Perfil.CONSULTA,
+        default=Perfil.ADMINISTRADOR,
     )
+    eh_raiz = models.BooleanField(_("usuário raiz"), default=False)
     unidades = models.ManyToManyField(
         "unidades.Unidade",
         verbose_name=_("unidades permitidas"),
@@ -76,10 +77,15 @@ class Usuario(AbstractUser):
         self._initial_ativo = self.ativo
         self._initial_is_active = self.is_active
 
+    @property
+    def perfil_efetivo(self) -> str:
+        """Acesso pleno operacional igualitário: todos os usuários ativos têm perfil pleno."""
+        return Perfil.ADMINISTRADOR
+
     def tem_acesso_unidade(self, unidade_id: Any) -> bool:
         if not self.ativo or not self.is_active:
             return False
-        if self.perfil == Perfil.ADMINISTRADOR:
+        if self.perfil == Perfil.ADMINISTRADOR or getattr(self, "eh_raiz", False):
             return True
         if unidade_id is None:
             return False
@@ -87,15 +93,7 @@ class Usuario(AbstractUser):
         return self.unidades.filter(id=pk).exists()
 
     def pode_editar(self) -> bool:
-        return bool(
-            self.ativo
-            and self.is_active
-            and self.perfil in (Perfil.ADMINISTRADOR, Perfil.FATURAMENTO_GLOSA)
-        )
+        return bool(self.ativo and self.is_active)
 
     def pode_importar(self) -> bool:
-        return bool(
-            self.ativo
-            and self.is_active
-            and self.perfil in (Perfil.ADMINISTRADOR, Perfil.FATURAMENTO_GLOSA)
-        )
+        return bool(self.ativo and self.is_active)

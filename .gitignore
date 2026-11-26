@@ -44,6 +44,7 @@ backend/celerybeat-schedule*
 # Scratch / Ad-hoc scripts & local PDFs
 fix_test*.py
 test*.pdf
+*.pdf
 
 # LGPD: Real health/billing spreadsheets & TISS XMLs (keep synthetic & golden JSON fixtures)
 auditar_glosas_*.xlsx

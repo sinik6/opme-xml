@@ -42,10 +42,19 @@ class RelatorioExportacao(models.Model):
     ], default='pendente')
     erro_mensagem = models.TextField(_('mensagem de erro'), blank=True)
     total_registros = models.PositiveIntegerField(_('total de registros'), default=0)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='relatorios_exportados',
+        verbose_name=_('proprietário')
+    )
     solicitado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
+        blank=True,
         related_name='relatorios_solicitados'
     )
     criado_em = models.DateTimeField(_('criado em'), auto_now_add=True)
@@ -56,6 +65,13 @@ class RelatorioExportacao(models.Model):
         verbose_name = _('relatório de exportação')
         verbose_name_plural = _('relatórios de exportação')
         ordering = ['-criado_em']  # noqa: RUF012
+
+    def save(self, *args, **kwargs):
+        if not self.owner and self.solicitado_por:
+            self.owner = self.solicitado_por
+        elif not self.solicitado_por and self.owner:
+            self.solicitado_por = self.owner
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.get_tipo_display()} ({self.formato.upper()}) - {self.criado_em:%d/%m/%Y %H:%M}"

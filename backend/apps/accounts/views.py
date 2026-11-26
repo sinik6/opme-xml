@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from config.permissions import IsActiveAuthenticated, IsAdminPerfil
+from config.permissions import IsActiveAuthenticated, IsAdminPerfil, IsUsuarioRaiz
 
 from .models import Usuario
 from .serializers import (
@@ -27,7 +27,7 @@ from .serializers import (
 
 class UsuarioViewSet(viewsets.ModelViewSet):
     queryset = Usuario.objects.prefetch_related("unidades").all()
-    permission_classes = (IsAdminPerfil,)
+    permission_classes = (IsUsuarioRaiz,)
     filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
     filterset_fields = ("perfil", "ativo", "unidades")
     search_fields = ("username", "email", "first_name", "last_name")

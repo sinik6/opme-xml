@@ -1,0 +1,187 @@
+{
+  "slug": "inteligencia-analitica-multi-tenancy-ui",
+  "title": "Inteligência Analítica, Multi-tenancy por Usuário e Refinamento de UI",
+  "stack": ["backend", "frontend"],
+  "spec_path": ".specs/inteligencia-analitica-multi-tenancy-ui/SPEC.md",
+  "test_commands": [
+    "docker compose exec -T backend pytest --cov=apps --cov-report=term-missing",
+    "docker compose exec -T backend ruff check .",
+    "docker compose exec -T backend python manage.py makemigrations --check --dry-run",
+    "docker run --rm -v $(pwd)/frontend:/app -w /app entrelinhas-flutter-sdk:local flutter analyze",
+    "docker run --rm -v $(pwd)/frontend:/app -w /app entrelinhas-flutter-sdk:local flutter test"
+  ],
+  "tasks": [
+    {
+      "id": "TDD-RED-SPEC-011",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Implementar suíte TDD (RED) cobrindo: abolição de perfis e acesso pleno operacional, criação de usuários somente pelo Admin raiz, isolamento de workspace por owner (relatório/importação), fórmula TISS V_pago e KPIs reativos à competência, parser temporal MM/AAAA, deep lookup por número da conta, filtro de categoria OPME vs demais, remoção do filtro 'Não Recebida', ranking de ofensores, relatório de contas glosadas, métricas estatísticas, relatório mestre exportável, aba Gestão de Glosas com drill-down de Pareto e listagem vinculada, motor híbrido OPME com dicionário dinâmico persistente, foco global OPME-first, matriz de competências Serpram e isolamento por hospital.",
+      "depends_on": [],
+      "owned_files": [
+        "backend/apps/accounts/tests/test_workspace_flat_access.py",
+        "backend/apps/contas/tests/test_kpis_tiss.py",
+        "backend/apps/contas/tests/test_parser_competencia.py",
+        "backend/apps/contas/tests/test_deep_lookup.py",
+        "backend/apps/contas/tests/test_filtro_categoria.py",
+        "backend/apps/contas/tests/test_filtro_status.py",
+        "backend/apps/contas/tests/test_isolamento_hospital.py",
+        "backend/apps/relatorios/tests/test_analiticos.py",
+        "backend/apps/glosas/tests/test_gestao_pareto.py",
+        "backend/apps/catalogo/tests/test_dicionario_hibrido.py",
+        "backend/apps/pagamentos/tests/test_matriz_competencias.py",
+        "frontend/test/opme_first_order_test.dart",
+        "frontend/test/ui_sobriedade_test.dart"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-09", "AC-10", "AC-11", "AC-12", "AC-13", "AC-14", "AC-15", "AC-16", "AC-17", "AC-18", "AC-19", "AC-20", "AC-21", "AC-22", "AC-23"]
+    },
+    {
+      "id": "BUILD-BE-MULTI-TENANCY",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Fundação de multi-tenancy por owner: adicionar `eh_raiz` a Usuario e migrar perfis para acesso pleno (abolição da hierarquia operacional); adicionar campo `owner` (FK Usuario) em ArquivoImportacao, MapeamentoColuna, RegraClassificacao, ClassificacaoAprendida, ClassificacaoRevisao e Glosa (edição manual); padronizar FiltroSalvo/RelatorioExportacao para owner; criar mixin/perm `OwnerScopedMixin` e gates `eh_raiz` para criação de usuários.",
+      "depends_on": ["TDD-RED-SPEC-011"],
+      "owned_files": [
+        "backend/apps/accounts/models.py",
+        "backend/apps/accounts/serializers.py",
+        "backend/apps/accounts/views.py",
+        "backend/apps/accounts/urls.py",
+        "backend/apps/accounts/migrations/000X_workspace_flat_access.py",
+        "backend/apps/importacao/models.py",
+        "backend/apps/importacao/migrations/000X_owner_importacao.py",
+        "backend/apps/catalogo/models.py",
+        "backend/apps/catalogo/migrations/000X_owner_regras.py",
+        "backend/apps/glosas/models.py",
+        "backend/apps/glosas/migrations/000X_owner_glosa.py",
+        "backend/config/permissions.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03"]
+    },
+    {
+      "id": "BUILD-BE-CONTAS-TISS",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Aba Contas Médicas com contabilidade TISS: implementar fórmula V_pago e agregação de KPIs reativos ao filtro; remover filtro/status 'Não Recebida'; implementar parser temporal normalizado para competência MM/AAAA; deep lookup por número da conta com itens e status individual; filtro de categoria OPME vs demais; semântica de status Serpram (Recebidas, Com Glosa, Em Recurso espelhando itens glosados); isolamento por hospital/unidade.",
+      "depends_on": ["BUILD-BE-MULTI-TENANCY"],
+      "owned_files": [
+        "backend/apps/contas/views.py",
+        "backend/apps/contas/serializers.py",
+        "backend/apps/contas/urls.py",
+        "backend/apps/contas/services/aggregacao_tiss.py",
+        "backend/apps/contas/services/parser_competencia.py",
+        "backend/apps/contas/services/deep_lookup.py",
+        "backend/apps/contas/filters.py"
+      ],
+      "acceptance_refs": ["AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-09", "AC-21"]
+    },
+    {
+      "id": "BUILD-BE-GLOSAS-GESTAO",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Aba Gestão de Glosas: endpoint `glosas/gestao/` com KPIs macro (total glosado bruto, recuperado, glosa líquida, volumetria e % recuperação); endpoint `glosas/gestao/pareto/` com drill-down por código+motivo ordenado por impacto, correlação de frequência/representatividade/índice de recuperabilidade histórica; endpoint `gestao/pareto/{codigo_motivo}/contas/` com listagem vinculada de contas e itens por causa-raiz.",
+      "depends_on": ["BUILD-BE-CONTAS-TISS"],
+      "owned_files": [
+        "backend/apps/glosas/views.py",
+        "backend/apps/glosas/serializers.py",
+        "backend/apps/glosas/urls.py",
+        "backend/apps/glosas/services/gestao_pareto.py",
+        "backend/apps/glosas/analytics.py"
+      ],
+      "acceptance_refs": ["AC-14", "AC-15", "AC-16"]
+    },
+    {
+      "id": "BUILD-BE-RELATORIOS-BI",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Módulo de BI/Relatórios operacional: endpoint `relatorios/analiticos/rank-ofensores/` (por volume e R$), `rank-motivos/`, `contas-glosadas/`, `metricas/` (ticket médio, % glosa sobre faturamento, taxa de recuperação), e `mestre/exportar/` (relatório mestre tudo-em-um exportável XLSX/CSV via Celery). Reaproveitar agregados e view materializada para desempenho.",
+      "depends_on": ["BUILD-BE-CONTAS-TISS", "BUILD-BE-GLOSAS-GESTAO"],
+      "owned_files": [
+        "backend/apps/relatorios/views.py",
+        "backend/apps/relatorios/serializers.py",
+        "backend/apps/relatorios/urls.py",
+        "backend/apps/relatorios/services/bi_analitico.py",
+        "backend/apps/relatorios/exporters.py",
+        "backend/apps/relatorios/tasks.py"
+      ],
+      "acceptance_refs": ["AC-10", "AC-11", "AC-12", "AC-13"]
+    },
+    {
+      "id": "BUILD-BE-CATALOGO-DICIONARIO",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Motor híbrido OPME com dicionário dinâmico persistente: persistir automaticamente toda correção manual (OPME/Não-OPME) em RegraClassificacao/ClassificacaoAprendida com `origem_regra=dicionario_usuario` e `owner`; endpoints `catalogo/dicionario/` (GET/POST) para cadastro manual de termos/códigos; aplicar regras a contas atuais e próximas importações; regra de foco global OPME-first (ordenação default e flag categoria).",
+      "depends_on": ["BUILD-BE-MULTI-TENANCY", "BUILD-BE-CONTAS-TISS"],
+      "owned_files": [
+        "backend/apps/catalogo/views.py",
+        "backend/apps/catalogo/serializers.py",
+        "backend/apps/catalogo/urls.py",
+        "backend/apps/catalogo/services/classificador.py",
+        "backend/apps/catalogo/services/dicionario_dinamico.py",
+        "backend/apps/catalogo/migrations/000X_dicionario_dinamico.py"
+      ],
+      "acceptance_refs": ["AC-17", "AC-18", "AC-19"]
+    },
+    {
+      "id": "BUILD-BE-PAGAMENTOS-SERRAM",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Aba Pagamentos — matriz de competências no escopo convênio único Serpram: endpoint `pagamentos/matriz-competencias/` exibindo linha do tempo/tabela sequencial das referências consolidadas (Mês 1, Mês 2, ...) com volume faturado/pago, quantidade e valor de glosas por competência; constante de convênio padrão Serpram.",
+      "depends_on": ["BUILD-BE-CONTAS-TISS"],
+      "owned_files": [
+        "backend/apps/pagamentos/views.py",
+        "backend/apps/pagamentos/serializers.py",
+        "backend/apps/pagamentos/urls.py",
+        "backend/apps/pagamentos/services/matriz_competencias.py"
+      ],
+      "acceptance_refs": ["AC-20"]
+    },
+    {
+      "id": "BUILD-FE-TELAS",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Frontend das novas frentes: aba Contas Médicas com deep lookup por nº da conta, busca temporal (parser MM/AAAA), KPIs reativos ao filtro, filtro categoria OPME vs demais e status Serpram; aba Gestão de Glosas com KPIs macro e drill-down de Pareto (drawer/modal) com listagem vinculada; tela/aba de BI e relatórios analíticos; Classificação OPME com cadastro de dicionário dinâmico e foco global OPME-first; aba Pagamentos com matriz de competências Serpram; gestão de usuários restrita ao raiz.",
+      "depends_on": ["BUILD-BE-RELATORIOS-BI", "BUILD-BE-GLOSAS-GESTAO", "BUILD-BE-CATALOGO-DICIONARIO", "BUILD-BE-PAGAMENTOS-SERRAM"],
+      "owned_files": [
+        "frontend/lib/features/contas/presentation/screens/contas_lista_screen.dart",
+        "frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.dart",
+        "frontend/lib/features/glosas/presentation/screens/glosas_lista_screen.dart",
+        "frontend/lib/features/glosas/presentation/screens/glosa_gestao_screen.dart",
+        "frontend/lib/features/relatorios/presentation/screens/relatorios_analiticos_screen.dart",
+        "frontend/lib/features/classificacao/presentation/screens/classificacao_dicionario_screen.dart",
+        "frontend/lib/features/pagamentos/presentation/screens/pagamentos_screen.dart",
+        "frontend/lib/features/configuracoes/presentation/screens/configuracoes_screen.dart",
+        "frontend/lib/core/router/app_router.dart",
+        "frontend/lib/core/network/api_client.dart"
+      ],
+      "acceptance_refs": ["AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-09", "AC-10", "AC-11", "AC-12", "AC-13", "AC-14", "AC-15", "AC-16", "AC-17", "AC-18", "AC-19", "AC-20", "AC-21"]
+    },
+    {
+      "id": "BUILD-FE-UI-SOBRIEDADE",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Refinamento de UI corporativo e sóbrio: remover gradientes decorativos em ícones/badges/containers; reduzir saturação e variedade cromática dos ícones (monocromáticos em slate/neutro/primária em baixa opacidade); restringir destaque cromático a indicadores críticos (glosa vs recuperado); substituir placeholder textual 'AD' por avatar vetorial minimalista; aplicar micro-interações com curva easeOutCubic ~180-220ms (drawers, atualização de KPIs, troca de abas, hover). Manter a arquitetura espacial de layout atual.",
+      "depends_on": ["BUILD-FE-TELAS"],
+      "owned_files": [
+        "frontend/lib/core/theme/app_theme.dart",
+        "frontend/lib/shared/widgets/app_shell.dart",
+        "frontend/lib/shared/widgets/animations.dart",
+        "frontend/lib/shared/widgets/filter_chips.dart",
+        "frontend/lib/shared/widgets/paginated_table.dart",
+        "frontend/lib/shared/widgets/avatar_perfil.dart",
+        "frontend/lib/shared/widgets/monochrome_icons.dart"
+      ],
+      "acceptance_refs": ["AC-22", "AC-23"]
+    },
+    {
+      "id": "AUDIT-SEC-LGPD-RELEASE",
+      "agent": "04-sec-lgpd-auditor",
+      "phase": "audit",
+      "summary": "Auditar a nova camada de multi-tenancy por owner e o acesso pleno operacional: confirmar anti-BOLA/IDOR em todos os endpoints de artefatos de usuário e deep lookup; garantir que a abolição de perfis não reintroduza vazamento entre silos; validar sanitização de PII nos novos endpoints e agregados de BI; certificar que a criação de usuários fica restrita ao raiz e não há regressão de segurança.",
+      "depends_on": ["BUILD-BE-MULTI-TENANCY", "BUILD-BE-CATALOGO-DICIONARIO", "BUILD-FE-TELAS", "BUILD-FE-UI-SOBRIEDADE"],
+      "owned_files": [
+        "backend/config/permissions.py",
+        ".specs/inteligencia-analitica-multi-tenancy-ui/SECURITY_LGPD_AUDIT.md"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-21"]
+    }
+  ]
+}

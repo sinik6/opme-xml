@@ -3,7 +3,7 @@ from typing import ClassVar
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q, Sum
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -54,12 +54,9 @@ class RelatorioExportacaoViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         qs = self.queryset
-        if user.perfil != Perfil.ADMINISTRADOR:
-            qs = qs.filter(
-                Q(unidade__in=user.unidades.all())
-                | Q(unidade__isnull=True, solicitado_por=user)
-            )
-        return qs
+        if getattr(user, "eh_raiz", False) and self.request.query_params.get("all_workspaces") == "true":
+            return qs
+        return qs.filter(Q(owner=user) | Q(solicitado_por=user))
 
     def _validar_unidade_e_filtros(self, user, unidade, filtros: dict) -> None:
         if unidade is not None:
@@ -98,7 +95,7 @@ class RelatorioExportacaoViewSet(viewsets.ModelViewSet):
             if not valido:
                 raise ValidationError({"filtros": erros})
 
-        relatorio = serializer.save(solicitado_por=user, status="processando")
+        relatorio = serializer.save(owner=user, solicitado_por=user, status="processando")
 
         if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
             gerar_relatorio_exportacao.delay(str(relatorio.id))
@@ -114,10 +111,12 @@ class RelatorioExportacaoViewSet(viewsets.ModelViewSet):
         return Response(output.data, status=status.HTTP_201_CREATED, headers=headers)
 
     def _validar_acesso_relatorio_existente(self, user, instance: RelatorioExportacao) -> None:
+        if getattr(user, "eh_raiz", False):
+            return
+        if instance.owner_id != user.id and instance.solicitado_por_id != user.id:
+            raise Http404("Relatório não encontrado.")
         if instance.unidade_id is not None:
             validar_acesso_unidade(user, instance.unidade_id)
-        elif user.perfil != Perfil.ADMINISTRADOR and instance.solicitado_por_id != user.id:
-            raise PermissionDenied("Sem permissão para alterar este relatório.")
 
     def perform_update(self, serializer):
         instance: RelatorioExportacao = serializer.instance

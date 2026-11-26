@@ -2,6 +2,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.db.models import Sum
+from django.http import Http404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
@@ -114,6 +115,54 @@ class ContaMedicaViewSet(viewsets.ReadOnlyModelViewSet):
                 "total_itens": itens.count(),
             }
         )
+
+    @action(detail=True, methods=["post"], url_path=r"itens/(?P<item_id>[0-9a-fA-F-]+)/categoria")
+    def categoria_item(self, request, pk=None, item_id=None):
+        conta = self.get_object()
+        try:
+            item = conta.itens.get(pk=item_id)
+        except ItemConta.DoesNotExist:
+            raise Http404("Item não encontrado nesta conta.")
+
+        tipo_solicitado = request.data.get("tipo_item")
+        if tipo_solicitado == "opme":
+            novo_tipo = TipoItem.OPME
+        elif tipo_solicitado in ("nao_opme", "demais"):
+            novo_tipo = TipoItem.MATERIAL_COMUM
+        elif tipo_solicitado in dict(TipoItem.choices):
+            novo_tipo = tipo_solicitado
+        else:
+            raise serializers.ValidationError({"tipo_item": "Tipo inválido."})
+
+        with transaction.atomic():
+            item.tipo_item = novo_tipo
+            item.classificacao_origem = ClassificacaoOrigem.MANUAL
+            item.classificacao_score = 100
+            item.classificacao_motivo = "Dicionário dinâmico / categoria"
+            item._history_user = request.user
+            item.save(
+                update_fields=[
+                    "tipo_item",
+                    "classificacao_origem",
+                    "classificacao_score",
+                    "classificacao_motivo",
+                    "atualizado_em",
+                ]
+            )
+
+            # Persiste regra no catálogo com origem dicionario_usuario
+            from apps.catalogo.models import RegraClassificacao, TipoRegra
+            RegraClassificacao.objects.update_or_create(
+                padrao=item.codigo_item,
+                defaults={
+                    "tipo_regra": TipoRegra.CODIGO_EXATO,
+                    "tipo_resultado": novo_tipo,
+                    "prioridade": 100,
+                    "ativo": True,
+                },
+            )
+
+        return Response(ItemContaSerializer(item).data)
 
 
 class ProcedimentoViewSet(viewsets.ReadOnlyModelViewSet):
