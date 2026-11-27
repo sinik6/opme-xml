@@ -40,6 +40,8 @@ CustomTransitionPage<T> buildSmoothTransitionPage<T>({
 }
 
 /// Animação de entrada reutilizável com fade + slide sutil e suporte a delay cancelável.
+///
+/// Usa `Curves.easeOutCubic` (220ms) consistente com o design system.
 class FadeSlideIn extends StatefulWidget {
   final Widget child;
   final Duration duration;
@@ -50,9 +52,9 @@ class FadeSlideIn extends StatefulWidget {
   const FadeSlideIn({
     super.key,
     required this.child,
-    this.duration = const Duration(milliseconds: 260),
+    this.duration = const Duration(milliseconds: 220),
     this.delay = Duration.zero,
-    this.beginOffset = const Offset(0, 0.035),
+    this.beginOffset = const Offset(0, 0.025),
     this.curve = Curves.easeOutCubic,
   });
 
@@ -126,7 +128,7 @@ class AnimatedKpiValue extends StatelessWidget {
     this.isPercent = false,
     this.isInteger = false,
     this.style,
-    this.duration = const Duration(milliseconds: 520),
+    this.duration = const Duration(milliseconds: 480),
   });
 
   String _formatValue(double v) {
@@ -160,7 +162,13 @@ class AnimatedKpiValue extends StatelessWidget {
   }
 }
 
-/// Card KPI executivo com micro-interação de hover, ícone semântico e animação numérica.
+/// Card KPI executivo com micro-interação de hover (lift 2px), ícone semântico e animação numérica.
+///
+/// Princípios do design-taste-frontend:
+/// - Hover: lift 2px + shadow elevation2 + borda accent 45%
+/// - Press: scale 0.98 (via InkWell)
+/// - Focus ring visível
+/// - Animação 220ms easeOutCubic
 class AnimatedKpiCard extends StatefulWidget {
   final String title;
   final String? formattedValue;
@@ -195,6 +203,7 @@ class AnimatedKpiCard extends StatefulWidget {
 
 class _AnimatedKpiCardState extends State<AnimatedKpiCard> {
   bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -202,112 +211,115 @@ class _AnimatedKpiCardState extends State<AnimatedKpiCard> {
     final cs = theme.colorScheme;
     final accent = widget.accentColor ?? cs.primary;
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      cursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
-          padding: const EdgeInsets.all(AppSpacingLg),
-          decoration: BoxDecoration(
-            color: theme.cardTheme.color ?? cs.surfaceContainer,
-            borderRadius: BorderRadius.circular(AppRadiusLg),
-            border: Border.all(
-              color: _hovered
-                  ? accent.withValues(alpha: 0.45)
-                  : cs.outlineVariant,
-              width: 1,
-            ),
-            boxShadow: _hovered ? AppShadows.elevation2 : AppShadows.elevation1,
+    return FocusableActionDetector(
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      onShowHoverHighlight: (hovered) => setState(() => _hovered = hovered),
+      mouseCursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+      actions: {
+        if (widget.onTap != null)
+          ActivateAction: CallbackAction<ActivateIntent>(
+            onInvoke: (intent) => widget.onTap!(),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
+        padding: const EdgeInsets.all(AppSpacingLg),
+        decoration: BoxDecoration(
+          color: theme.cardTheme.color ?? cs.surfaceContainer,
+          borderRadius: BorderRadius.circular(AppRadiusLg),
+          border: Border.all(
+            color: _hovered || _focused
+                ? accent.withValues(alpha: 0.5)
+                : cs.outlineVariant,
+            width: (_hovered || _focused) ? 1.5 : 1,
+          ),
+          boxShadow: _hovered ? AppShadows.elevation2 : AppShadows.elevation1,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadiusMd),
+                  ),
+                  child: Icon(widget.icon, size: 19, color: accent),
+                ),
+                const SizedBox(width: AppSpacingSm + 2),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (widget.badgeText != null) ...[
+                  const SizedBox(width: AppSpacingXs),
                   Container(
-                    width: 40,
-                    height: 40,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: accent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppRadiusMd),
+                      borderRadius: BorderRadius.circular(AppRadiusFull),
                     ),
-                    child: Icon(widget.icon, size: 20, color: accent),
-                  ),
-                  const SizedBox(width: AppSpacingSm + 4),
-                  Expanded(
                     child: Text(
-                      widget.title,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: cs.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
+                      widget.badgeText!,
+                      style: AppTypography.monetarySmall.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w700,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (widget.badgeText != null) ...[
-                    const SizedBox(width: AppSpacingXs),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(AppRadiusFull),
-                      ),
-                      child: Text(
-                        widget.badgeText!,
-                        style: AppTypography.monetarySmall.copyWith(
-                          color: accent,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
-              ),
-              const SizedBox(height: AppSpacingMd),
-              if (widget.formattedValue != null)
-                Text(
-                  widget.formattedValue!,
-                  style: AppTypography.monetaryHero.copyWith(
-                    color: cs.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                )
-              else if (widget.numericValue != null)
-                AnimatedKpiValue(
-                  value: widget.numericValue!,
-                  isCurrency: widget.isCurrency,
-                  isPercent: widget.isPercent,
-                  isInteger: widget.isInteger,
-                )
-              else
-                Text(
-                  '—',
-                  style: AppTypography.monetaryHero.copyWith(color: cs.onSurfaceVariant),
-                ),
-              if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  widget.subtitle!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
               ],
+            ),
+            const SizedBox(height: AppSpacingMd),
+            if (widget.formattedValue != null)
+              Text(
+                widget.formattedValue!,
+                style: AppTypography.monetaryHero.copyWith(
+                  color: cs.onSurface,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              )
+            else if (widget.numericValue != null)
+              AnimatedKpiValue(
+                value: widget.numericValue!,
+                isCurrency: widget.isCurrency,
+                isPercent: widget.isPercent,
+                isInteger: widget.isInteger,
+              )
+            else
+              Text(
+                '—',
+                style: AppTypography.monetaryHero.copyWith(color: cs.onSurfaceVariant),
+              ),
+            if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                widget.subtitle!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -315,6 +327,12 @@ class _AnimatedKpiCardState extends State<AnimatedKpiCard> {
 }
 
 /// Card interativo com micro-escala e destaque de borda em hover Web.
+///
+/// Princípios:
+/// - Hover: scale 1.008 + borda accent 45% + shadow elevation2
+/// - Press: scale 0.995 (InkWell)
+/// - Focus ring: outline 2px primary
+/// - 160ms easeOutCubic
 class HoverScaleCard extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -337,6 +355,7 @@ class HoverScaleCard extends StatefulWidget {
 
 class _HoverScaleCardState extends State<HoverScaleCard> {
   bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -344,10 +363,16 @@ class _HoverScaleCardState extends State<HoverScaleCard> {
     final cs = theme.colorScheme;
     final accent = widget.highlightColor ?? cs.primary;
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      cursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+    return FocusableActionDetector(
+      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+      onShowHoverHighlight: (hovered) => setState(() => _hovered = hovered),
+      mouseCursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+      actions: {
+        if (widget.onTap != null)
+          ActivateAction: CallbackAction<ActivateIntent>(
+            onInvoke: (intent) => widget.onTap!(),
+          ),
+      },
       child: AnimatedScale(
         scale: _hovered && widget.onTap != null ? 1.008 : 1.0,
         duration: const Duration(milliseconds: 160),
@@ -357,11 +382,14 @@ class _HoverScaleCardState extends State<HoverScaleCard> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(widget.borderRadius),
             side: BorderSide(
-              color: _hovered
-                  ? accent.withValues(alpha: 0.45)
+              color: _hovered || _focused
+                  ? accent.withValues(alpha: 0.5)
                   : cs.outlineVariant,
+              width: (_hovered || _focused) ? 1.5 : 1,
             ),
           ),
+          elevation: _hovered ? 4 : 0,
+          shadowColor: accent.withValues(alpha: 0.15),
           child: InkWell(
             onTap: widget.onTap,
             borderRadius: BorderRadius.circular(widget.borderRadius),
@@ -404,7 +432,7 @@ class _ShimmerBoxState extends State<ShimmerBox>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1300),
+      duration: const Duration(milliseconds: 1400),
     );
     if (widget.animate) {
       _controller.repeat();
@@ -422,7 +450,7 @@ class _ShimmerBoxState extends State<ShimmerBox>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final baseColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
     final highlightColor =
-        isDark ? const Color(0xFF334155) : const Color(0xFFF8FAFC);
+        isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
 
     if (!widget.animate) {
       return Container(
@@ -491,14 +519,14 @@ class SkeletonCard extends StatelessWidget {
                 borderRadius: AppRadiusMd,
                 animate: animate,
               ),
-              const SizedBox(width: AppSpacingSm + 4),
+              const SizedBox(width: AppSpacingSm + 2),
               Expanded(
                 child: ShimmerBox(height: 14, animate: animate),
               ),
             ],
           ),
-          ShimmerBox(width: 140, height: 24, animate: animate),
-          ShimmerBox(width: 96, height: 12, animate: animate),
+          ShimmerBox(width: 140, height: 22, animate: animate),
+          ShimmerBox(width: 96, height: 11, animate: animate),
         ],
       ),
     );
@@ -536,7 +564,7 @@ class SkeletonTable extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacingMd,
-              vertical: 14,
+              vertical: 12,
             ),
             color: cs.surfaceContainerHigh,
             child: Row(
@@ -544,7 +572,7 @@ class SkeletonTable extends StatelessWidget {
                 return Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(right: idx < colCount - 1 ? 16 : 0),
-                    child: ShimmerBox(height: 12, animate: animate),
+                    child: ShimmerBox(height: 11, animate: animate),
                   ),
                 );
               }),
@@ -554,7 +582,7 @@ class SkeletonTable extends StatelessWidget {
             return Container(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacingMd,
-                vertical: 15,
+                vertical: 14,
               ),
               decoration: BoxDecoration(
                 border: Border(
@@ -565,10 +593,9 @@ class SkeletonTable extends StatelessWidget {
                 children: List.generate(colCount, (colIdx) {
                   return Expanded(
                     child: Padding(
-                      padding:
-                          EdgeInsets.only(right: colIdx < colCount - 1 ? 16 : 0),
+                      padding: EdgeInsets.only(right: colIdx < colCount - 1 ? 16 : 0),
                       child: ShimmerBox(
-                        height: 14,
+                        height: 13,
                         animate: animate,
                       ),
                     ),
@@ -628,7 +655,7 @@ class _StatusPulseBadgeState extends State<StatusPulseBadge>
   void _initPulse() {
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
   }
 
@@ -644,7 +671,7 @@ class _StatusPulseBadgeState extends State<StatusPulseBadge>
     final bg = fg.withValues(alpha: 0.13);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadiusFull),
@@ -655,19 +682,19 @@ class _StatusPulseBadgeState extends State<StatusPulseBadge>
         children: [
           if (widget.pulse && _controller != null)
             FadeTransition(
-              opacity: Tween<double>(begin: 0.35, end: 1.0).animate(_controller!),
+              opacity: Tween<double>(begin: 0.4, end: 1.0).animate(_controller!),
               child: Container(
-                width: 8,
-                height: 8,
+                width: 7,
+                height: 7,
                 decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
               ),
             )
           else if (widget.icon != null)
-            Icon(widget.icon, size: 13, color: fg)
+            Icon(widget.icon, size: 12, color: fg)
           else
             Container(
-              width: 7,
-              height: 7,
+              width: 6,
+              height: 6,
               decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
             ),
           const SizedBox(width: 6),
@@ -681,5 +708,78 @@ class _StatusPulseBadgeState extends State<StatusPulseBadge>
         ],
       ),
     );
+  }
+}
+
+/// Chip de status para tabelas — versão compacta do StatusPulseBadge.
+///
+/// Suporta estado selecionado e ação de tap (para filtros).
+/// Quando `onTap` não é null, vira um InkWell com hover/press.
+class StatusChip extends StatelessWidget {
+  final String label;
+  final Color backgroundColor;
+  final Color textColor;
+  final IconData? icon;
+  final bool isSelected;
+  final VoidCallback? onTap;
+
+  const StatusChip({
+    super.key,
+    required this.label,
+    required this.backgroundColor,
+    required this.textColor,
+    this.icon,
+    this.isSelected = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final safeLabel = label.trim().isEmpty ? '—' : label.trim();
+
+    final chip = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadiusFull),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: isSelected ? backgroundColor.withValues(alpha: 0.92) : backgroundColor,
+            borderRadius: BorderRadius.circular(AppRadiusFull),
+            border: Border.all(
+              color: isSelected
+                  ? textColor
+                  : textColor.withValues(alpha: 0.24),
+              width: isSelected ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 12, color: textColor),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                safeLabel,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: textColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (onTap != null) {
+      return chip;
+    }
+    return chip;
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'monochrome_icons.dart';
+import 'animations.dart';
 
 /// Grupo de chips de filtro reutilizável com animações sutis e proteção contra sets vazios.
 class FilterChipGroup extends ConsumerWidget {
@@ -156,72 +157,7 @@ class FilterChipOption {
   });
 }
 
-/// Chip semântico de status com animação suave e contraste calibrado.
-class StatusChip extends StatelessWidget {
-  final String label;
-  final Color? backgroundColor;
-  final Color? textColor;
-  final IconData? icon;
-  final bool isSelected;
-  final VoidCallback? onTap;
-
-  const StatusChip({
-    super.key,
-    required this.label,
-    this.backgroundColor,
-    this.textColor,
-    this.icon,
-    this.isSelected = false,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final bgColor = backgroundColor ?? theme.colorScheme.primaryContainer;
-    final fgColor = textColor ?? theme.colorScheme.onPrimaryContainer;
-    final safeLabel = label.trim().isEmpty ? '—' : label.trim();
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadiusFull),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: isSelected ? bgColor.withValues(alpha: 0.92) : bgColor,
-            borderRadius: BorderRadius.circular(AppRadiusFull),
-            border: Border.all(
-              color: isSelected
-                  ? fgColor
-                  : fgColor.withValues(alpha: 0.24),
-              width: isSelected ? 1.6 : 1,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 13.5, color: fgColor),
-                const SizedBox(width: 5),
-              ],
-              Text(
-                safeLabel,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: fgColor,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+// StatusChip agora está em animations.dart (versão unificada com StatusPulseBadge)
 
 /// Utilitário seguro para formatação de slugs snake_case (nunca lança `RangeError` em `''`).
 String formatSnakeLabelSafe(String raw, {String emptyFallback = 'Não informado'}) {

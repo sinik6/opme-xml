@@ -75,12 +75,8 @@ class AppColors {
   static const Color infoContainer = Color(0xFFE0F2FE);
   static const Color onInfoContainer = Color(0xFF0C4A6E);
 
-  // Gradientes institucionais sutis
-  static const LinearGradient brandGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF0B4A8C), Color(0xFF0F766E)],
-  );
+  // Sem gradientes decorativos — sobriedade visual (Feature 018)
+  // static const LinearGradient brandGradient = ...;
 }
 
 /// Extensão tipada Material 3 para tokens semânticos (`success`, `warning`, `info`).
@@ -201,9 +197,10 @@ class AppTypography {
     FontFeature.tabularFigures(),
   ];
 
+  // Display — apenas para hero/empty states grandes
   static const TextStyle displayLarge = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 48,
+    fontSize: 44,
     fontWeight: FontWeight.w700,
     letterSpacing: -1.0,
     height: 1.12,
@@ -211,7 +208,7 @@ class AppTypography {
 
   static const TextStyle displayMedium = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 38,
+    fontSize: 36,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.75,
     height: 1.16,
@@ -219,15 +216,16 @@ class AppTypography {
 
   static const TextStyle displaySmall = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.5,
     height: 1.2,
   );
 
+  // Headline — títulos de seção principais
   static const TextStyle headlineLarge = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.4,
     height: 1.25,
@@ -235,7 +233,7 @@ class AppTypography {
 
   static const TextStyle headlineMedium = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.3,
     height: 1.28,
@@ -243,15 +241,16 @@ class AppTypography {
 
   static const TextStyle headlineSmall = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.2,
     height: 1.32,
   );
 
+  // Title — títulos de card, headers de tabela
   static const TextStyle titleLarge = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.15,
     height: 1.35,
@@ -259,7 +258,7 @@ class AppTypography {
 
   static const TextStyle titleMedium = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: FontWeight.w600,
     letterSpacing: 0,
     height: 1.4,
@@ -267,15 +266,16 @@ class AppTypography {
 
   static const TextStyle titleSmall = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.05,
     height: 1.4,
   );
 
+  // Body — texto corrido
   static const TextStyle bodyLarge = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: FontWeight.w400,
     letterSpacing: 0,
     height: 1.5,
@@ -283,7 +283,7 @@ class AppTypography {
 
   static const TextStyle bodyMedium = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: FontWeight.w400,
     letterSpacing: 0.05,
     height: 1.45,
@@ -291,15 +291,16 @@ class AppTypography {
 
   static const TextStyle bodySmall = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w400,
     letterSpacing: 0.1,
     height: 1.4,
   );
 
+  // Label — botões, chips, labels de input
   static const TextStyle labelLarge = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
     height: 1.4,
@@ -307,7 +308,7 @@ class AppTypography {
 
   static const TextStyle labelMedium = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w500,
     letterSpacing: 0.2,
     height: 1.35,
@@ -315,7 +316,7 @@ class AppTypography {
 
   static const TextStyle labelSmall = TextStyle(
     fontFamily: fontFamily,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.3,
     height: 1.35,
@@ -324,7 +325,7 @@ class AppTypography {
   // Estilos Monospace com algarismos tabulares para alinhamento financeiro e códigos TUSS
   static const TextStyle monetarySmall = TextStyle(
     fontFamily: monoFontFamily,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: FontWeight.w500,
     letterSpacing: -0.2,
     height: 1.35,
@@ -333,7 +334,7 @@ class AppTypography {
 
   static const TextStyle monetary = TextStyle(
     fontFamily: monoFontFamily,
-    fontSize: 13.5,
+    fontSize: 12.5,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.2,
     height: 1.4,
@@ -342,7 +343,7 @@ class AppTypography {
 
   static const TextStyle monetaryLarge = TextStyle(
     fontFamily: monoFontFamily,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.4,
     height: 1.3,
@@ -351,7 +352,7 @@ class AppTypography {
 
   static const TextStyle monetaryHero = TextStyle(
     fontFamily: monoFontFamily,
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: FontWeight.w700,
     letterSpacing: -0.6,
     height: 1.2,
@@ -360,7 +361,7 @@ class AppTypography {
 
   static const TextStyle code = TextStyle(
     fontFamily: monoFontFamily,
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: FontWeight.w500,
     letterSpacing: 0,
     height: 1.4,
@@ -368,7 +369,7 @@ class AppTypography {
   );
 }
 
-/// Constantes globais de espaçamento (compatíveis com código legado e telas novas).
+/// Constantes globais de espaçamento — escala 4px base.
 const double AppSpacingXs = 4;
 const double AppSpacingSm = 8;
 const double AppSpacingMd = 16;
@@ -377,12 +378,12 @@ const double AppSpacingXl = 32;
 const double AppSpacingXxl = 48;
 const double AppSpacingXxxl = 64;
 
-/// Constantes globais de raio de borda.
+/// Constantes globais de raio de borda — uma escala, `soft` por padrão.
 const double AppRadiusNone = 0;
 const double AppRadiusSm = 6;
 const double AppRadiusMd = 10;
-const double AppRadiusLg = 14;
-const double AppRadiusXl = 18;
+const double AppRadiusLg = 12;
+const double AppRadiusXl = 16;
 const double AppRadiusFull = 9999;
 
 /// Classes auxiliares semânticas para espaçamento e bordas.
@@ -406,6 +407,7 @@ class AppRadius {
 }
 
 class AppShadows {
+  // Elevação 1 — cards em repouso
   static const List<BoxShadow> elevation1 = [
     BoxShadow(
       color: Color(0x0A0F172A),
@@ -419,6 +421,7 @@ class AppShadows {
     ),
   ];
 
+  // Elevação 2 — hover de card interativo (lift 2px)
   static const List<BoxShadow> elevation2 = [
     BoxShadow(
       color: Color(0x120F172A),
@@ -432,6 +435,7 @@ class AppShadows {
     ),
   ];
 
+  // Elevação 3 — dropdowns, menus, modais
   static const List<BoxShadow> elevation3 = [
     BoxShadow(
       color: Color(0x160F172A),
@@ -440,6 +444,7 @@ class AppShadows {
     ),
   ];
 
+  // Elevação 4 — drawers, sidebars
   static const List<BoxShadow> elevation4 = [
     BoxShadow(
       color: Color(0x1F0F172A),
@@ -544,7 +549,7 @@ class AppTheme {
       labelSmall: AppTypography.labelSmall.copyWith(color: mutedColor),
     );
 
-    final vPad = compact ? 10.0 : 14.0;
+    final vPad = compact ? 10.0 : 12.0;
     final hPad = compact ? 12.0 : 16.0;
 
     return ThemeData(
@@ -578,7 +583,7 @@ class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        elevation: 4,
+        elevation: 0,
         backgroundColor: cardBg,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
@@ -586,24 +591,15 @@ class AppTheme {
           side: BorderSide(color: borderSubtle),
         ),
       ),
+      // UM PAR DE BOTÕES: Filled (ação primária) + Outlined (secundária)
+      // TextButton apenas para ações terciárias/links
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           elevation: 0,
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
           padding: EdgeInsets.symmetric(horizontal: AppSpacingLg, vertical: vPad),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadiusMd),
-          ),
-          textStyle: AppTypography.labelLarge,
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          elevation: 0,
-          backgroundColor: colorScheme.primary,
-          foregroundColor: colorScheme.onPrimary,
-          padding: EdgeInsets.symmetric(horizontal: AppSpacingLg, vertical: vPad),
+          minimumSize: const Size(0, 40), // touch target 44px
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadiusMd),
           ),
@@ -615,6 +611,7 @@ class AppTheme {
           foregroundColor: colorScheme.primary,
           side: BorderSide(color: colorScheme.outline, width: 1.2),
           padding: EdgeInsets.symmetric(horizontal: AppSpacingLg, vertical: vPad),
+          minimumSize: const Size(0, 40),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadiusMd),
           ),
@@ -628,6 +625,7 @@ class AppTheme {
             horizontal: AppSpacingMd,
             vertical: AppSpacingSm,
           ),
+          minimumSize: const Size(0, 40),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadiusSm),
           ),
@@ -649,7 +647,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadiusMd),
-          borderSide: BorderSide(color: colorScheme.primary, width: 1.8),
+          borderSide: BorderSide(color: colorScheme.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadiusMd),
@@ -657,18 +655,19 @@ class AppTheme {
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadiusMd),
-          borderSide: BorderSide(color: colorScheme.error, width: 1.8),
+          borderSide: BorderSide(color: colorScheme.error, width: 2),
         ),
         labelStyle: AppTypography.bodyMedium.copyWith(color: mutedColor),
         hintStyle: AppTypography.bodyMedium.copyWith(
           color: mutedColor.withValues(alpha: 0.7),
         ),
         errorStyle: AppTypography.bodySmall.copyWith(color: colorScheme.error),
+        floatingLabelBehavior: FloatingLabelBehavior.auto,
       ),
       dataTableTheme: DataTableThemeData(
-        headingRowHeight: compact ? 40 : 46,
-        dataRowMinHeight: compact ? 38 : 48,
-        dataRowMaxHeight: compact ? 46 : 58,
+        headingRowHeight: compact ? 40 : 44,
+        dataRowMinHeight: compact ? 38 : 44,
+        dataRowMaxHeight: compact ? 46 : 54,
         horizontalMargin: AppSpacingMd,
         columnSpacing: AppSpacingLg,
         dividerThickness: 1,
