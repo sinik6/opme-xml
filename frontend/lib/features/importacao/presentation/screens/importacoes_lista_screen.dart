@@ -8,6 +8,7 @@ import 'package:opme_frontend/core/auth/auth_provider.dart';
 import 'package:opme_frontend/core/network/api_client.dart';
 import 'package:opme_frontend/core/theme/app_theme.dart';
 import 'package:opme_frontend/core/utils/formatters.dart';
+import 'package:opme_frontend/shared/widgets/animations.dart';
 import 'package:opme_frontend/shared/widgets/filter_chips.dart';
 import 'package:opme_frontend/shared/widgets/paginated_table.dart';
 

@@ -524,6 +524,8 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
         if (user != null)
           StatusChip(
             label: '${user.perfilDisplay} • ${user.email}',
+            backgroundColor: cs.primaryContainer,
+            textColor: cs.onPrimaryContainer,
             icon: authState.isAdmin
                 ? Icons.verified_user_outlined
                 : Icons.person_outline_rounded,

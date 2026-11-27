@@ -161,11 +161,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Widget _buildInstitutionalPanel(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
     return Container(
-      decoration: const BoxDecoration(
-        gradient: AppColors.brandGradient,
-      ),
+      color: cs.primary,
       child: Stack(
         children: [
           Positioned(
@@ -356,7 +355,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
+                      color: cs.primary,
                       borderRadius: BorderRadius.circular(AppRadiusMd),
                     ),
                     child: const Icon(

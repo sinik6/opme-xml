@@ -622,6 +622,8 @@ class _PagamentosScreenState extends ConsumerState<PagamentosScreen>
                   const SizedBox(width: AppSpacingSm),
                   StatusChip(
                     label: 'Unidade #$selectedUnidadeId',
+                    backgroundColor: cs.primaryContainer,
+                    textColor: cs.onPrimaryContainer,
                     icon: Icons.domain_rounded,
                   ),
                 ],

@@ -1424,7 +1424,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    gradient: AppColors.brandGradient,
+                    color: cs.primary,
                     borderRadius: BorderRadius.circular(AppRadiusMd),
                   ),
                   child: Icon(
