@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opme_frontend/core/auth/auth_provider.dart';
@@ -105,7 +105,7 @@ void main() {
     testWidgets(
       'CircleAvatar textual com iniciais "AD"/"OP" não deve aparecer no perfil',
       (WidgetTester tester) async {
-        final user = MeUser(
+        const user = MeUser(
           id: 1,
           username: 'ana.dias',
           email: 'ana@hospital.com',
@@ -116,7 +116,7 @@ void main() {
           unidades: [1],
           unidadesNomes: ['Santa Thereza'],
           telefone: '',
-          permissoes: const UserPermissions(
+          permissoes: UserPermissions(
             podeEditar: true,
             podeImportar: true,
             isAdmin: true,
@@ -138,8 +138,8 @@ void main() {
             child: MaterialApp(
               theme: lightTheme,
               home: const AppShell(
-                child: SizedBox(),
                 currentLocation: '/dashboard',
+                child: SizedBox(),
               ),
             ),
           ),
@@ -174,8 +174,8 @@ void main() {
             child: MaterialApp(
               theme: lightTheme,
               home: const AppShell(
-                child: SizedBox(),
                 currentLocation: '/dashboard',
+                child: SizedBox(),
               ),
             ),
           ),
@@ -193,7 +193,7 @@ void main() {
           ProviderScope(
             child: MaterialApp(
               theme: lightTheme,
-              home: Scaffold(
+              home: const Scaffold(
                 body: AnimatedKpiCard(
                   title: 'Total Glosado',
                   icon: Icons.attach_money_rounded,
@@ -218,7 +218,7 @@ void main() {
           ProviderScope(
             child: MaterialApp(
               theme: lightTheme,
-              home: Scaffold(
+              home: const Scaffold(
                 body: StatusChip(
                   label: 'Aplicada',
                   backgroundColor: AppColors.statusGlosaAplicada,

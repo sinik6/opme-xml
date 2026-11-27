@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Avatar vetorial minimalista para o perfil do usuário (`RN-018-03`, `AC-018-03`).
 ///
