@@ -126,14 +126,18 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              authProvider.overrideWithValue(
-                const AuthState(
+              authProvider.overrideWith((ref) {
+                final notifier = AuthNotifier(ref);
+                // Injeta estado autenticado para o teste.
+                // ignore: invalid_use_of_protected_member
+                notifier.state = const AuthState(
                   isInitialized: true,
                   isAuthenticated: true,
                   isLoading: false,
                   user: user,
-                ),
-              ),
+                );
+                return notifier;
+              }),
             ],
             child: MaterialApp(
               theme: lightTheme,

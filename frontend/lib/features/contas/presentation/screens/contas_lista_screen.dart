@@ -463,7 +463,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
       totalGlosado = CurrencyFormatter.toDecimal(_totais!['total_glosado']);
       totalRecuperado = CurrencyFormatter.toDecimal(_totais!['total_recuperado']);
       totalPago = CurrencyFormatter.toDecimal(_totais!['total_pago']);
-      qtdContas = CurrencyFormatter.toDecimal(_totais!['qtd_contas'] ?? 0).toInt();
+      qtdContas = CurrencyFormatter.toDecimal(_totais!['qtd_contas'] ?? 0).toBigInt().toInt();
     } else {
       for (final c in _contas) {
         totalApresentado += CurrencyFormatter.toDecimal(c['valor_apresentado']);
