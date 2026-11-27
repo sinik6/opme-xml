@@ -9,12 +9,39 @@ from rest_framework.response import Response
 
 try:
     from config.permissions import (
+        IsActiveAuthenticated,
         IsFaturamentoOuAdminOrReadOnly,
+        OwnerScopedMixin,
         filtrar_queryset_por_unidade,
         validar_acesso_unidade,
     )
 except ImportError:  # pragma: no cover - fallback resiliente
     from rest_framework.exceptions import PermissionDenied
+    from rest_framework.permissions import SAFE_METHODS, BasePermission
+
+    class IsActiveAuthenticated(BasePermission):
+        message = "Conta de usuário inativa ou não autenticada."
+
+        def has_permission(self, request, view) -> bool:
+            user = request.user
+            return bool(
+                user
+                and getattr(user, "is_authenticated", False)
+                and getattr(user, "is_active", False)
+                and getattr(user, "ativo", True)
+            )
+
+    class OwnerScopedMixin:
+        owner_lookup: str = "owner"
+
+        def get_queryset(self):
+            qs = super().get_queryset()
+            if not IsActiveAuthenticated().has_permission(self.request, self):
+                return qs.none()
+            return qs.filter(**{self.owner_lookup: self.request.user})
+
+        def perform_create(self, serializer):
+            serializer.save(owner=self.request.user)
 
     class IsFaturamentoOuAdminOrReadOnly(BasePermission):
         message = "Perfil Consulta possui acesso somente leitura."
@@ -67,6 +94,7 @@ from .models import (
     ClassificacaoAprendida,
     ClassificacaoRevisao,
     RegraClassificacao,
+    TipoRegra,
 )
 from .serializers import (
     CatalogoItemSerializer,
@@ -74,9 +102,10 @@ from .serializers import (
     ClassificacaoAprendidaSerializer,
     ClassificacaoRevisaoAprovarSerializer,
     ClassificacaoRevisaoSerializer,
+    DicionarioDinamicoSerializer,
     RegraClassificacaoSerializer,
 )
-from .services import ClassificadorAvancado
+from .services import ClassificadorAvancado, registrar_regra_dicionario
 
 
 class CatalogoItemViewSet(viewsets.ModelViewSet):
@@ -151,6 +180,83 @@ class RegraClassificacaoViewSet(viewsets.ModelViewSet):
     search_fields = ("padrao", "descricao")
     ordering_fields = ("prioridade", "tipo_regra", "criado_em", "id")
     ordering = ("-prioridade", "-criado_em", "-id")
+
+
+class DicionarioDinamicoViewSet(viewsets.ModelViewSet):
+    """Endpoint /api/v1/catalogo/dicionario/ — cadastro e consulta de regras
+    do dicionário dinâmico OPME (Feature 016, AC-016-02).
+
+    GET  → lista regras do dicionário filtradas por owner (isolamento por unidade)
+    POST → cria regra com origem_regra='dicionario_usuario', owner=request.user;
+           conflito (mesmo código+descrição+tipo+owner) → 409.
+    """
+
+    serializer_class = DicionarioDinamicoSerializer
+    permission_classes = (IsActiveAuthenticated, IsFaturamentoOuAdminOrReadOnly)
+    filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
+    search_fields = ("padrao", "descricao")
+    ordering_fields = ("criado_em", "atualizado_em", "id")
+    ordering = ("-criado_em", "-id")
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = RegraClassificacao.objects.filter(
+            origem_regra="dicionario_usuario",
+            dicionario_dinamico=True,
+        )
+        # Isolamento por owner (INV-12)
+        qs = qs.filter(owner=user)
+        # Isolamento por unidade quando informado
+        unidade_id = self.request.query_params.get("unidade_id")
+        if unidade_id:
+            qs = qs.filter(owner__unidades__id=unidade_id)
+        return qs.distinct()
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        codigo_item = serializer.validated_data.get("padrao", "").strip()
+        descricao_normalizada = serializer.validated_data.get("descricao", "").strip()
+        tipo_item = serializer.validated_data.get("tipo_resultado")
+
+        # Detecção de conflito: mesma combinação já existe para este owner
+        if RegraClassificacao.objects.filter(
+            padrao=codigo_item,
+            descricao=descricao_normalizada,
+            tipo_resultado=tipo_item,
+            origem_regra="dicionario_usuario",
+            owner=request.user,
+        ).exists():
+            return Response(
+                {
+                    "detail": "Conflito: já existe regra do dicionário para este código/descrição/tipo."
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        # Sem cadastro sem código e sem descrição (422)
+        if not codigo_item and not descricao_normalizada:
+            return Response(
+                {"detail": "codigo_item ou descricao_normalizada é obrigatório."},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(
+            serializer.data, status=status.HTTP_201_CREATED, headers=headers
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(
+            owner=self.request.user,
+            origem_regra="dicionario_usuario",
+            dicionario_dinamico=True,
+            tipo_regra=TipoRegra.CODIGO_EXATO,
+            prioridade=100,
+            ativo=True,
+        )
 
 
 class ClassificacaoAprendidaViewSet(viewsets.ReadOnlyModelViewSet):

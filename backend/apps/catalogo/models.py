@@ -87,6 +87,18 @@ class RegraClassificacao(models.Model):
         related_name="regras_classificacao_owner",
         verbose_name=_("proprietário"),
     )
+    origem_regra = models.CharField(
+        _("origem da regra"),
+        max_length=30,
+        choices=[
+            ("admin", "admin"),
+            ("dicionario_usuario", "dicionario_usuario"),
+            ("tiss", "tiss"),
+            ("aprendizado", "aprendizado"),
+        ],
+        default="admin",
+    )
+    dicionario_dinamico = models.BooleanField(_("dicionário dinâmico"), default=False)
     history = HistoricalRecords()
 
     class Meta:
@@ -94,7 +106,11 @@ class RegraClassificacao(models.Model):
         verbose_name = _("regra de classificação")
         verbose_name_plural = _("regras de classificação")
         ordering = ("-prioridade", "tipo_regra")
-        indexes = (models.Index(fields=["tipo_regra", "ativo"]),)
+        indexes = (
+            models.Index(fields=["tipo_regra", "ativo"]),
+            models.Index(fields=["owner", "ativo"]),
+            models.Index(fields=["origem_regra", "ativo"]),
+        )
 
     def __str__(self):
         return f"{self.get_tipo_regra_display()}: {self.padrao} → {self.tipo_resultado}"

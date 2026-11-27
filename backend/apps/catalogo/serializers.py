@@ -6,6 +6,7 @@ from .models import (
     ClassificacaoAprendida,
     ClassificacaoRevisao,
     RegraClassificacao,
+    TipoItem,
 )
 
 
@@ -83,6 +84,56 @@ class RegraClassificacaoSerializer(serializers.ModelSerializer):
             "atualizado_em",
         )
         read_only_fields = ("id", "criado_em", "atualizado_em")
+
+
+class DicionarioDinamicoSerializer(serializers.ModelSerializer):
+    """Serializer para cadastro/consulta de regras do dicionário dinâmico (Feature 016).
+
+    Expõe `codigo_item` (mapeia para `padrao`), `descricao_normalizada` (mapeia
+    para `descricao`), `tipo_item` (mapeia para `tipo_resultado`) e `scope`.
+    Campos `owner`, `origem_regra` e `dicionario_dinamico` são definidos no
+    backend e são somente leitura.
+    """
+
+    codigo_item = serializers.CharField(source="padrao", max_length=50, required=False, allow_blank=True)
+    descricao_normalizada = serializers.CharField(source="descricao", max_length=500, required=False, allow_blank=True)
+    tipo_item = serializers.ChoiceField(source="tipo_resultado", choices=TipoItem.choices)
+    scope = serializers.ChoiceField(
+        choices=[("codigo", "código"), ("descricao", "descrição")],
+        required=False,
+        allow_blank=True,
+        write_only=True,
+    )
+
+    class Meta:
+        model = RegraClassificacao
+        fields = (
+            "id",
+            "codigo_item",
+            "descricao_normalizada",
+            "tipo_item",
+            "scope",
+            "owner",
+            "origem_regra",
+            "dicionario_dinamico",
+            "ativo",
+            "criado_em",
+            "atualizado_em",
+        )
+        read_only_fields = (
+            "id",
+            "owner",
+            "origem_regra",
+            "dicionario_dinamico",
+            "ativo",
+            "criado_em",
+            "atualizado_em",
+        )
+
+    def create(self, validated_data):
+        # `scope` é somente para entrada, não é campo do modelo
+        validated_data.pop("scope", None)
+        return super().create(validated_data)
 
 
 class ClassificacaoAprendidaSerializer(serializers.ModelSerializer):

@@ -206,13 +206,25 @@ class ContaMedicaSerializer(serializers.ModelSerializer):
         return obj.itens.count()
 
     def get_itens(self, obj: ContaMedica) -> list[dict]:
-        """Serializa itens, filtrando por categoria quando informada no contexto."""
+        """Serializa itens, filtrando por categoria quando informada no contexto.
+
+        Aplica ordenação OPME-first por padrão (INV-10 / AC-016-03).
+        """
+        from django.db.models import Case, When, Value, IntegerField
+
         categoria = self.context.get("categoria")
         itens_qs = obj.itens.all()
         if categoria == "opme":
             itens_qs = itens_qs.filter(tipo_item=TipoItem.OPME)
         elif categoria == "demais":
             itens_qs = itens_qs.exclude(tipo_item=TipoItem.OPME)
+        itens_qs = itens_qs.annotate(
+            opme_first=Case(
+                When(tipo_item=TipoItem.OPME, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        ).order_by("opme_first", "linha_origem", "id")
         return ItemContaListSerializer(itens_qs, many=True, context=self.context).data
 
 

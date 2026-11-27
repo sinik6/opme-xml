@@ -1,7 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Case, Count, Q, Sum, Value, IntegerField, When
 from django.http import Http404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status, viewsets
@@ -195,6 +195,13 @@ class ContaMedicaViewSet(viewsets.ReadOnlyModelViewSet):
         except ItemConta.DoesNotExist:
             raise Http404("Item não encontrado nesta conta.")
 
+        # Isolamento por unidade: usuário só acessa itens de unidades às quais
+        # está vinculado (CONST-012), mesmo sendo administrador operacional.
+        if not request.user.unidades.filter(id=conta.unidade_id).exists():
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied("Sem permissão para esta unidade.")
+
         tipo_solicitado = request.data.get("tipo_item")
         if tipo_solicitado == "opme":
             novo_tipo = TipoItem.OPME
@@ -221,16 +228,14 @@ class ContaMedicaViewSet(viewsets.ReadOnlyModelViewSet):
                 ]
             )
 
-            # Persiste regra no catálogo com origem dicionario_usuario
-            from apps.catalogo.models import RegraClassificacao, TipoRegra
-            RegraClassificacao.objects.update_or_create(
-                padrao=item.codigo_item,
-                defaults={
-                    "tipo_regra": TipoRegra.CODIGO_EXATO,
-                    "tipo_resultado": novo_tipo,
-                    "prioridade": 100,
-                    "ativo": True,
-                },
+            # Persiste regra no dicionário dinâmico (efeito colateral AC-016-01)
+            from apps.catalogo.services import registrar_regra_dicionario
+
+            registrar_regra_dicionario(
+                item=item,
+                tipo_item=novo_tipo,
+                usuario=request.user,
+                unidade_id=getattr(conta, "unidade_id", None),
             )
 
         return Response(ItemContaSerializer(item).data)
@@ -344,6 +349,15 @@ class ItemContaViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(valor_total__gte=_parse_decimal_param(valor_min, "valor_min"))
         if valor_max:
             qs = qs.filter(valor_total__lte=_parse_decimal_param(valor_max, "valor_max"))
+
+        # Ordenação OPME-first: itens tipo_item=OPME aparecem primeiro (INV-10 / AC-016-03)
+        qs = qs.annotate(
+            opme_first=Case(
+                When(tipo_item=TipoItem.OPME, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        ).order_by("opme_first", "linha_origem", "-id")
 
         return qs
 
