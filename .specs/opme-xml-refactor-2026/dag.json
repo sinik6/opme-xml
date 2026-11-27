@@ -1,0 +1,317 @@
+{
+  "slug": "opme-xml-refactor-2026",
+  "title": "Refatoração Completa OPME-XML para Convênio SERVIR",
+  "stack": ["backend", "frontend", "infra", "docs"],
+  "spec_path": ".specs/opme-xml-refactor-2026/SPEC.md",
+  "test_commands": [
+    "cd backend && python -m pytest apps/glosas/tests/test_itens_mais_glosados.py apps/glosas/tests/test_glosa_readonly.py apps/pagamentos/tests/test_recebimentos_competencia.py apps/relatorios/tests/test_exporters_no_company_name.py apps/contas/tests/test_campos_sensiveis_permissions.py apps/accounts/tests/test_seed_usuarios_iniciais.py apps/auditoria/tests/ -v",
+    "cd backend && python -m pytest apps/ -k \"queries\" --max-num-queries=5 -v",
+    "cd backend && python -m pytest apps/ --cov=apps --cov-report=term-missing",
+    "cd frontend && flutter test",
+    "cd frontend && flutter test test/animation_consistency_test.dart test/virtualized_table_perf_test.dart test/servir_convenio_hardcoded_test.dart",
+    "cd frontend && flutter analyze",
+    "cd frontend && flutter build web --release --wasm",
+    "npx --package=@lhci/cli lhci autorun"
+  ],
+  "tasks": [
+    {
+      "id": "BACKEND_MIGRATIONS",
+      "agent": "03-backend-dev",
+      "phase": "tdd-red",
+      "summary": "Criar migrações zero-downtime: add referencia_recebimento, create AuditLog, rename pagamentos→recebimentos, remove campos glosa, drop velocity/previsao, seed 4 usuários, hardcode SERVIR",
+      "depends_on": [],
+      "owned_files": [
+        "backend/apps/contas/migrations/0006_add_referencia_recebimento.py",
+        "backend/apps/auditoria/migrations/0001_create_auditlog.py",
+        "backend/apps/pagamentos/migrations/0003_rename_pagamentos_to_recebimentos.py",
+        "backend/apps/glosas/migrations/0004_remove_glosa_action_fields.py",
+        "backend/apps/pagamentos/migrations/0004_drop_velocity_previsao.py",
+        "backend/apps/accounts/migrations/0005_seed_usuarios_iniciais.py",
+        "backend/apps/unidades/migrations/0003_hardcode_servir_convenio.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-08", "AC-09"]
+    },
+    {
+      "id": "BACKEND_MODELS",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Atualizar models: Glosa read-only, RecebimentoConvenio (renomeado), ContaMedica.referencia_recebimento, ItemConta manter score mas não expor, Usuario eh_raiz/perfil",
+      "depends_on": ["BACKEND_MIGRATIONS"],
+      "owned_files": [
+        "backend/apps/glosas/models.py",
+        "backend/apps/pagamentos/models.py",
+        "backend/apps/contas/models.py",
+        "backend/apps/accounts/models.py",
+        "backend/apps/auditoria/models.py"
+      ],
+      "acceptance_refs": ["INV-01", "INV-02", "INV-03", "INV-04", "INV-07", "INV-09"]
+    },
+    {
+      "id": "BACKEND_SERVICES_SELECTORS",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Criar services/selectors para novos endpoints: itens_mais_glosados (agregação por codigo_item), contas_por_item, recebimentos_competencia, recebimentos_resumo; zero N+1 com select_related/prefetch_related",
+      "depends_on": ["BACKEND_MODELS"],
+      "owned_files": [
+        "backend/apps/glosas/services/itens_mais_glosados.py",
+        "backend/apps/glosas/selectors.py",
+        "backend/apps/pagamentos/services/recebimentos_competencia.py",
+        "backend/apps/pagamentos/selectors.py"
+      ],
+      "acceptance_refs": ["AC-02", "AC-03", "AC-04", "AC-11"]
+    },
+    {
+      "id": "BACKEND_VIEWS_SERIALIZERS",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Implementar ViewSets/Serializers para novos endpoints; remover endpoints de ação de glosa; serializers read-only para Glosa; remover classificacao_score dos responses; validar campos sensíveis só Owner",
+      "depends_on": ["BACKEND_SERVICES_SELECTORS"],
+      "owned_files": [
+        "backend/apps/glosas/views.py",
+        "backend/apps/glosas/serializers.py",
+        "backend/apps/glosas/urls.py",
+        "backend/apps/pagamentos/views.py",
+        "backend/apps/pagamentos/serializers.py",
+        "backend/apps/pagamentos/urls.py",
+        "backend/apps/contas/serializers.py",
+        "backend/apps/accounts/serializers.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-06", "AC-07"]
+    },
+    {
+      "id": "BACKEND_RELATORIOS_EXPORTERS",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Atualizar exporters.py e pdf_renderer.py: remover nome sistema/empresa, adicionar 'Competência: MM/AAAA' explícita, paciente = conta/guia/item/carteira sem truncar, remover hash paciente_ref",
+      "depends_on": ["BACKEND_VIEWS_SERIALIZERS"],
+      "owned_files": [
+        "backend/apps/relatorios/exporters.py",
+        "backend/apps/relatorios/pdf_renderer.py",
+        "backend/apps/relatorios/templates/*.html"
+      ],
+      "acceptance_refs": ["AC-05"]
+    },
+    {
+      "id": "BACKEND_AUDITORIA_SIGNALS",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Implementar signals/services para AuditLog automático em edição de campos sensíveis (tipo_item, classificacao_origem, motivo_glosa, descricao_motivo); registrar usuario, timestamp, valor_anterior, valor_novo, ip, user_agent",
+      "depends_on": ["BACKEND_MODELS"],
+      "owned_files": [
+        "backend/apps/auditoria/services.py",
+        "backend/apps/auditoria/signals.py",
+        "backend/apps/contas/signals.py",
+        "backend/apps/glosas/signals.py"
+      ],
+      "acceptance_refs": ["INV-05", "AC-14"]
+    },
+    {
+      "id": "BACKEND_SEED_COMMAND",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Criar management command seed_usuarios_iniciais idempotente (update_or_create por email) para 4 usuários fixos com senhas admin123",
+      "depends_on": ["BACKEND_MIGRATIONS"],
+      "owned_files": [
+        "backend/apps/accounts/management/commands/seed_usuarios_iniciais.py"
+      ],
+      "acceptance_refs": ["AC-08"]
+    },
+    {
+      "id": "BACKEND_TESTS",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Criar testes pytest para todos ACs: glosa_readonly, itens_mais_glosados (queries + response), recebimentos_competencia, exporters sem nome empresa, campos sensíveis permissions, seed usuarios, auditlog, owner isolation, query count ≤5",
+      "depends_on": ["BACKEND_VIEWS_SERIALIZERS", "BACKEND_RELATORIOS_EXPORTERS", "BACKEND_AUDITORIA_SIGNALS", "BACKEND_SEED_COMMAND"],
+      "owned_files": [
+        "backend/apps/glosas/tests/test_glosa_readonly.py",
+        "backend/apps/glosas/tests/test_itens_mais_glosados.py",
+        "backend/apps/glosas/tests/test_itens_mais_glosados_queries.py",
+        "backend/apps/pagamentos/tests/test_recebimentos_competencia.py",
+        "backend/apps/pagamentos/tests/test_recebimentos_queries.py",
+        "backend/apps/relatorios/tests/test_exporters_no_company_name.py",
+        "backend/apps/contas/tests/test_campos_sensiveis_permissions.py",
+        "backend/apps/contas/tests/test_classificacao_score_hidden.py",
+        "backend/apps/accounts/tests/test_seed_usuarios_iniciais.py",
+        "backend/apps/auditoria/tests/test_auditlog_creation.py",
+        "backend/apps/glosas/tests/test_owner_isolation.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "AC-06", "AC-07", "AC-08", "AC-11", "AC-14", "AC-15"]
+    },
+    {
+      "id": "FRONTEND_DESIGN_SYSTEM",
+      "agent": "02-frontend-dev",
+      "phase": "tdd-red",
+      "summary": "Atualizar design system: app_theme.dart (paleta enterprise, tipografia Inter+JetBrains Mono, raios soft, sombras elevation1/2, um par botões), animations.dart (unificar 220ms easeOutCubic, remover conflitos, HoverScaleCard só em cards clicáveis)",
+      "depends_on": [],
+      "owned_files": [
+        "frontend/lib/core/theme/app_theme.dart",
+        "frontend/lib/shared/widgets/animations.dart"
+      ],
+      "acceptance_refs": ["AC-10"]
+    },
+    {
+      "id": "FRONTEND_ROUTER_PROVIDERS",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Atualizar router: remover /pagamentos, /glosas (velho); adicionar /recebimentos, /glosas/itens-mais-glosados, /glosas/itens-mais-glosados/:codigo_item/contas; novos providers Riverpod para endpoints otimizados",
+      "depends_on": ["FRONTEND_DESIGN_SYSTEM"],
+      "owned_files": [
+        "frontend/lib/core/router/app_router.dart",
+        "frontend/lib/features/glosas/presentation/providers/*.dart",
+        "frontend/lib/features/pagamentos/presentation/providers/*.dart",
+        "frontend/lib/features/recebimentos/presentation/providers/*.dart"
+      ],
+      "acceptance_refs": ["AC-09"]
+    },
+    {
+      "id": "FRONTEND_GLOSAS_ITEMS_MAIS_GLOSADOS",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Nova tela /glosas/itens-mais-glosados: tabela virtualizada (SliverList) agrupada por codigo_item+descricao, colunas: #, Código, Descrição, Tipo, Ocorrências, Vl. Glosado, Ação; drawer lateral com contas vinculadas (numero_conta, guia, paciente_ref, carteira, competencia, valor_glosado, motivo); busca por código/descrição/ANVISA; filtro competência MM/AAAA; remover seletor convênio (SERVIR hardcoded); animações corretas (sem HoverScaleCard em rows)",
+      "depends_on": ["FRONTEND_ROUTER_PROVIDERS", "BACKEND_VIEWS_SERIALIZERS", "FRONTEND_DESIGN_SYSTEM"],
+      "owned_files": [
+        "frontend/lib/features/glosas/presentation/screens/itens_mais_glosados_screen.dart",
+        "frontend/lib/features/glosas/presentation/widgets/glosa_item_row.dart",
+        "frontend/lib/features/glosas/presentation/widgets/contas_do_item_drawer.dart"
+      ],
+      "acceptance_refs": ["AC-02", "AC-03", "AC-09", "AC-10", "AC-13"]
+    },
+    {
+      "id": "FRONTEND_RECEBIMENTOS_COMPETENCIA",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Nova tela /recebimentos: matriz por competência dos dados importados; tabela: Competência, Contas Importadas, Vl. Apresentado, Vl. Recebido, % Recebido; multi-select competência; KPIs totais; sem velocity/previsão; sem seletor convênio (SERVIR hardcoded); animações corretas",
+      "depends_on": ["FRONTEND_ROUTER_PROVIDERS", "BACKEND_VIEWS_SERIALIZERS", "FRONTEND_DESIGN_SYSTEM"],
+      "owned_files": [
+        "frontend/lib/features/recebimentos/presentation/screens/recebimentos_screen.dart",
+        "frontend/lib/features/recebimentos/presentation/widgets/recebimentos_table.dart"
+      ],
+      "acceptance_refs": ["AC-04", "AC-09", "AC-10"]
+    },
+    {
+      "id": "FRONTEND_RELATORIOS_DECLUTTER",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Declutter /relatorios: remover filtros excessivos, preview complexo, tipos não usados; layout 2 colunas (config|resumo); 9 tipos essenciais; formato PDF/XLSX/CSV; período; unidade; exportação assíncrona; sem seletor convênio (SERVIR hardcoded); animações corretas",
+      "depends_on": ["FRONTEND_DESIGN_SYSTEM", "BACKEND_RELATORIOS_EXPORTERS"],
+      "owned_files": [
+        "frontend/lib/features/relatorios/presentation/screens/relatorios_screen.dart"
+      ],
+      "acceptance_refs": ["AC-05", "AC-09", "AC-10"]
+    },
+    {
+      "id": "FRONTEND_CONTAS_REMOVER_SCORE",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Remover coluna 'Score' / classificacao_score da aba Itens da tela /contas/:id e listagem; manter apenas código, descrição, tipo, classificação, valores, glosa; sem seletor convênio (SERVIR hardcoded); animações corretas",
+      "depends_on": ["FRONTEND_DESIGN_SYSTEM", "BACKEND_VIEWS_SERIALIZERS"],
+      "owned_files": [
+        "frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.dart",
+        "frontend/lib/features/contas/presentation/screens/contas_lista_screen.dart"
+      ],
+      "acceptance_refs": ["AC-07", "AC-09", "AC-10"]
+    },
+    {
+      "id": "FRONTEND_DASHBOARD_CONFIGURACOES",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Atualizar Dashboard: KPIs alinhados aos novos endpoints, atalhos para novas telas; Configurações: admin usuários (só Owner vê), preferências por usuário (filtros salvos, colunas, tema) isoladas por owner",
+      "depends_on": ["FRONTEND_ROUTER_PROVIDERS", "BACKEND_SEED_COMMAND", "FRONTEND_DESIGN_SYSTEM"],
+      "owned_files": [
+        "frontend/lib/features/dashboard/presentation/screens/dashboard_screen.dart",
+        "frontend/lib/features/configuracoes/presentation/screens/configuracoes_screen.dart"
+      ],
+      "acceptance_refs": ["AC-08", "AC-10"]
+    },
+    {
+      "id": "FRONTEND_SERVIR_HARDCODED_IMPORTACAO",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Remover seletor convênio apenas da tela de importação (outras telas já tratadas em suas tasks); valor interno sempre SERVIR",
+      "depends_on": ["FRONTEND_ROUTER_PROVIDERS"],
+      "owned_files": [
+        "frontend/lib/features/importacao/presentation/screens/importar_screen.dart"
+      ],
+      "acceptance_refs": ["AC-09"]
+    },
+    {
+      "id": "FRONTEND_ANIMATION_FIXES",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Corrigir animações globais: um FadeSlideIn por seção raiz; HoverScaleCard apenas em KPI cards e atalhos (não em table rows); tabela rows só highlightColor + focus-ring; AnimatedKpiValue 300ms; virtualização SliverList em tabelas grandes; arquivo animations.dart",
+      "depends_on": ["FRONTEND_DESIGN_SYSTEM"],
+      "owned_files": [
+        "frontend/lib/shared/widgets/animations.dart"
+      ],
+      "acceptance_refs": ["AC-10", "AC-13"]
+    },
+    {
+      "id": "FRONTEND_TESTS",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Criar testes Flutter: animation_consistency_test (220ms easeOutCubic, sem conflitos), virtualized_table_perf_test (10k linhas FPS≥55), servir_convenio_hardcoded_test (sem dropdown convênio), widget tests novos screens",
+      "depends_on": ["FRONTEND_GLOSAS_ITEMS_MAIS_GLOSADOS", "FRONTEND_RECEBIMENTOS_COMPETENCIA", "FRONTEND_RELATORIOS_DECLUTTER", "FRONTEND_ANIMATION_FIXES"],
+      "owned_files": [
+        "frontend/test/animation_consistency_test.dart",
+        "frontend/test/virtualized_table_perf_test.dart",
+        "frontend/test/servir_convenio_hardcoded_test.dart",
+        "frontend/test/itens_mais_glosados_test.dart",
+        "frontend/test/recebimentos_test.dart"
+      ],
+      "acceptance_refs": ["AC-10", "AC-12", "AC-13", "AC-09"]
+    },
+    {
+      "id": "FRONTEND_BUILD_WASM",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Build produção WASM: flutter build web --release --wasm; otimizações: tree-shake icons, font subsetting, code splitting por rota",
+      "depends_on": ["FRONTEND_TESTS"],
+      "owned_files": [
+        "frontend/build/web/**/*"
+      ],
+      "acceptance_refs": ["AC-12"]
+    },
+    {
+      "id": "INFRA_DOCKER_COMPOSE",
+      "agent": "06-devops-vps-git",
+      "phase": "ops",
+      "summary": "Atualizar docker-compose.yml: backend com novas migrações, nginx servindo build WASM, healthchecks atualizados, variáveis de ambiente CONVENIO_PADRAO=SERVIR",
+      "depends_on": ["BACKEND_MIGRATIONS", "FRONTEND_BUILD_WASM"],
+      "owned_files": [
+        "docker-compose.yml",
+        "nginx/conf.d/default.conf",
+        "backend/Dockerfile",
+        "frontend/Dockerfile"
+      ],
+      "acceptance_refs": ["AC-12"]
+    },
+    {
+      "id": "SEC_LGPD_AUDIT",
+      "agent": "04-sec-lgpd-auditor",
+      "phase": "audit",
+      "summary": "Auditoria Zero-Trust LGPD: validar mascaramento logs, anti-BOLA/IDOR nos novos endpoints, campos sensíveis só Owner, AuditLog criptografado, rate limiting, headers segurança Nginx, retenção AuditLog 1 ano",
+      "depends_on": ["BACKEND_AUDITORIA_SIGNALS", "BACKEND_VIEWS_SERIALIZERS", "INFRA_DOCKER_COMPOSE"],
+      "owned_files": [
+        "backend/config/utils.py",
+        "backend/config/exceptions.py",
+        "nginx/conf.d/default.conf",
+        "backend/apps/auditoria/models.py"
+      ],
+      "acceptance_refs": ["INV-04", "INV-05", "5.1", "5.2", "5.3", "5.4", "5.5"]
+    },
+    {
+      "id": "DOCS_ATUALIZACAO",
+      "agent": "06-devops-vps-git",
+      "phase": "ops",
+      "summary": "Atualizar README.md, COMANDOS_LOCAL.md, Documentacao.md, openapi.yaml; documentar novos endpoints, usuários fixos, fluxo glosas/itens-mais-glosados, recebimentos por competência, relatórios sem nome empresa",
+      "depends_on": ["BACKEND_VIEWS_SERIALIZERS", "FRONTEND_BUILD_WASM", "INFRA_DOCKER_COMPOSE"],
+      "owned_files": [
+        "README.md",
+        "COMANDOS_LOCAL.md",
+        "Documentacao.md",
+        "backend/openapi.yaml"
+      ],
+      "acceptance_refs": []
+    }
+  ]
+}
