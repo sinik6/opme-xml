@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
+import 'avatar_perfil.dart';
 
 class _NavItemSpec {
   final String label;
@@ -312,7 +313,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      gradient: AppColors.brandGradient,
+                      color: cs.primary,
                       borderRadius: BorderRadius.circular(AppRadiusMd),
                     ),
                     child: const Icon(
@@ -441,7 +442,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
+                  color: cs.primary,
                   borderRadius: BorderRadius.circular(AppRadiusMd),
                 ),
                 child: const Icon(
@@ -714,16 +715,11 @@ class _AppShellState extends ConsumerState<AppShell> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircleAvatar(
+                  AvatarPerfil(
                     radius: 15,
-                    backgroundColor: cs.primary,
-                    child: Text(
-                      user?.iniciais ?? 'OP',
-                      style: AppTypography.labelSmall.copyWith(
-                        color: cs.onPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    backgroundColor: cs.surfaceContainerHigh,
+                    iconColor: cs.onSurfaceVariant,
+                    iconSize: 18,
                   ),
                   if (isDesktop) ...[
                     const SizedBox(width: 10),

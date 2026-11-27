@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'monochrome_icons.dart';
 
 /// Grupo de chips de filtro reutilizável com animações sutis e proteção contra sets vazios.
 class FilterChipGroup extends ConsumerWidget {
@@ -89,7 +90,11 @@ class FilterChipGroup extends ConsumerWidget {
 
             return FilterChip(
               avatar: option.icon != null && !isSelected
-                  ? Icon(option.icon, size: 15, color: cs.onSurfaceVariant)
+                  ? monochromeIcon(
+                      icon: option.icon,
+                      context: context,
+                      size: 15,
+                    )
                   : null,
               label: Text(displayLabel),
               selected: isSelected,
