@@ -185,13 +185,20 @@ class PDFRenderer:
         self._url_fetcher = build_safe_url_fetcher(self.template_dir)
 
     def _get_base_css(self, meta: dict | None = None) -> str:
-        """CSS base com metadados de rodapé `@page` interpolados de forma segura."""
+        """CSS base com metadados de rodapé `@page` interpolados de forma segura.
+        
+        Sem nome do sistema/empresa. Inclui competência explícita (MM/AAAA).
+        """
         meta_dict = meta or {}
         relatorio_id = _escape_css_string(meta_dict.get("relatorio_id"), "N/A")
         importacao_hash = _escape_css_string(meta_dict.get("importacao_hash"), "N/A")
         gerado_em = _escape_css_string(meta_dict.get("gerado_em"), "N/A")
         unidade_nome = _escape_css_string(meta_dict.get("unidade_nome"), "Todas")
         periodo = _escape_css_string(meta_dict.get("periodo"), "")
+        # Competência explícita (MM/AAAA) - obrigatória nos documentos
+        competencia = _escape_css_string(meta_dict.get("competencia"), "")
+
+        competencia_display = f"Competência: {competencia}" if competencia else ""
 
         return f"""
             @page {{
@@ -210,7 +217,7 @@ class PDFRenderer:
                     font-family: "DejaVu Sans", sans-serif;
                 }}
                 @bottom-right {{
-                    content: "{unidade_nome} | {periodo}";
+                    content: "{unidade_nome} | {periodo} | {competencia_display}";
                     font-size: 6pt;
                     color: #999;
                     font-family: "DejaVu Sans", sans-serif;
@@ -658,12 +665,12 @@ class PDFRenderer:
             ],
         }
 
-    def build_context_pagamentos(self, rows: list[dict], filtros: dict, meta: dict) -> dict:
+    def build_context_recebimentos(self, rows: list[dict], filtros: dict, meta: dict) -> dict:
         rows_sorted = sorted(
             rows,
             key=lambda r: (
                 _sortable_str(r.get("referencia_lote")),
-                _sortable_str(r.get("data_pagamento")),
+                _sortable_str(r.get("data_recebimento")),
             ),
         )
 
@@ -675,7 +682,7 @@ class PDFRenderer:
             subtotal = {
                 "lote": lote_key,
                 "qtd": len(items_list),
-                "valor_total": sum(_to_decimal(i.get("valor_pago")) for i in items_list),
+                "valor_total": sum(_to_decimal(i.get("valor_recebido")) for i in items_list),
             }
             groups.append(
                 {
@@ -686,36 +693,33 @@ class PDFRenderer:
             )
 
         totals = {
-            "total_pagamentos": len(rows),
+            "total_recebimentos": len(rows),
             "total_lotes": len(groups),
-            "valor_total": sum(_to_decimal(r.get("valor_pago")) for r in rows),
+            "valor_total": sum(_to_decimal(r.get("valor_recebido")) for r in rows),
         }
 
         return {
-            "tipo": "pagamentos",
-            "title": "Relatório de Pagamentos",
+            "tipo": "recebimentos",
+            "title": "Relatório de Recebimentos SERVIR",
             "filtros_aplicados": filtros,
             "meta": meta,
             "groups": groups,
             "totals": totals,
             "columns": [
                 {"field": "conta__numero_conta", "label": "Conta", "class": "text-left", "width": "100px"},
+                {"field": "conta__numero_guia", "label": "Guia", "class": "text-left", "width": "100px"},
                 {"field": "conta__unidade__nome", "label": "Unidade", "class": "text-left", "width": "120px"},
                 {"field": "conta__convenio__nome", "label": "Convênio", "class": "text-left", "width": "120px"},
-                {"field": "data_pagamento", "label": "Data Pagto", "class": "center", "width": "90px", "format": "date"},
-                {"field": "valor_pago", "label": "Valor Pago", "class": "currency", "width": "110px", "format": "currency"},
-                {"field": "referencia_lote", "label": "Lote", "class": "text-left", "width": "100px"},
+                {"field": "data_recebimento", "label": "Data Recebimento", "class": "center", "width": "90px", "format": "date"},
+                {"field": "valor_recebido", "label": "Valor Recebido", "class": "currency", "width": "110px", "format": "currency"},
+                {"field": "referencia_lote", "label": "Ref. Lote SERVIR", "class": "text-left", "width": "100px"},
             ],
         }
 
     def build_context_itens_classificar(self, rows: list[dict], filtros: dict, meta: dict) -> dict:
+        # classificacao_score removido - apenas info interna backend/logs (INV-09)
         totals = {
             "total_itens": len(rows),
-            "score_medio": (
-                sum(int(r.get("classificacao_score") or 0) for r in rows) / len(rows)
-                if rows
-                else 0
-            ),
         }
 
         return {
@@ -730,7 +734,7 @@ class PDFRenderer:
                 {"field": "codigo_item", "label": "Código", "class": "text-left", "width": "100px"},
                 {"field": "descricao", "label": "Descrição", "class": "text-left", "width": "auto"},
                 {"field": "classificacao_origem", "label": "Origem", "class": "center", "width": "120px"},
-                {"field": "classificacao_score", "label": "Score", "class": "number", "width": "60px", "format": "integer"},
+                # "classificacao_score" REMOVIDO - apenas info interna backend/logs (INV-09)
                 {"field": "classificacao_motivo", "label": "Motivo", "class": "text-left", "width": "auto"},
             ],
         }
@@ -887,7 +891,7 @@ class PDFRenderer:
             "opme_procedimento": self.build_context_opme_procedimento,
             "glosa_motivo": self.build_context_glosa_motivo,
             "contas_medicas": self.build_context_contas_medicas,
-            "pagamentos": self.build_context_pagamentos,
+            "recebimentos": self.build_context_recebimentos,
             "itens_classificar": self.build_context_itens_classificar,
             "erros_importacao": self.build_context_erros_importacao,
             "glosa_convenio_unidade": self.build_context_glosa_convenio_unidade,

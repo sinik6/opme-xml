@@ -14,7 +14,7 @@ ALL_REPORT_TYPES = [
     "glosa_motivo",
     "glosa_convenio_unidade",
     "recuperacao_glosa",
-    "pagamentos",
+    "recebimentos",
     "itens_classificar",
     "erros_importacao",
 ]
@@ -133,21 +133,23 @@ def _sample_rows_by_tipo() -> dict[str, list[dict]]:
                 "perda_liquida": "10700.00",
             }
         ],
-        "pagamentos": [
+        "recebimentos": [
             {
                 "conta__numero_conta": "12345",
+                "conta__numero_guia": "0012345",
                 "conta__unidade__nome": "Hospital Sintético",
                 "conta__convenio__nome": "SERVIR",
-                "data_pagamento": date(2026, 6, 15),
-                "valor_pago": "7500.00",
+                "data_recebimento": date(2026, 6, 15),
+                "valor_recebido": "7500.00",
                 "referencia_lote": "LOTE-001",
             },
             {
                 "conta__numero_conta": "67890",
+                "conta__numero_guia": "0012346",
                 "conta__unidade__nome": "Hospital Sintético",
                 "conta__convenio__nome": None,
-                "data_pagamento": "2026-06-20",
-                "valor_pago": "5000.00",
+                "data_recebimento": "2026-06-20",
+                "valor_recebido": "5000.00",
                 "referencia_lote": None,
             },
         ],

@@ -45,7 +45,7 @@ urlpatterns = [
     path("api/v1/importacoes/", include("apps.importacao.urls")),
     path("api/v1/contas/", include("apps.contas.urls")),
     path("api/v1/glosas/", include("apps.glosas.urls")),
-    path("api/v1/pagamentos/", include("apps.pagamentos.urls")),
+    path("api/v1/recebimentos/", include("apps.pagamentos.urls")),
     path("api/v1/catalogo/", include("apps.catalogo.urls")),
     path("api/v1/busca/", include("apps.busca.urls")),
     path("api/v1/relatorios/", include("apps.relatorios.urls")),

@@ -4,6 +4,12 @@ Exportadores em Streaming para Relatórios (XLSX e CSV)
 
 Implementa exportação eficiente em memória (`openpyxl` `write_only=True` para XLSX
 e `csv.writer` UTF-8 BOM `;` para CSV) compartilhando o mapeamento de colunas dos 9 tipos.
+
+Regras (SPEC):
+- Sem nome do sistema/empresa nos documentos
+- Competência explícita no cabeçalho (via pdf_renderer / meta)
+- Paciente = Conta | Guia | Item | Carteira (sem hash, sem truncamento)
+- classificacao_score removido (info interna backend/logs - INV-09)
 """
 
 import csv
@@ -27,13 +33,14 @@ FILE_EXTENSIONS: dict[str, str] = {
     "csv": ".csv",
 }
 
+# Colunas para exportação - sem paciente_ref (hash), sem nome do sistema
+# Paciente identificado por: Conta | Guia | Código Item | Código Carteira
 EXPORT_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "contas_medicas": [
         ("numero_conta", "Conta"),
         ("numero_guia", "Guia"),
         ("unidade__nome", "Unidade"),
         ("convenio__nome", "Convênio"),
-        ("paciente_ref", "Paciente (Hash)"),
         ("data_atendimento", "Data Atendimento"),
         ("status_conta", "Status"),
         ("valor_apresentado", "Valor Apresentado"),
@@ -44,6 +51,7 @@ EXPORT_COLUMNS: dict[str, list[tuple[str, str]]] = {
     ],
     "itens_glosados": [
         ("conta__numero_conta", "Conta"),
+        ("conta__numero_guia", "Guia"),
         ("conta__unidade__nome", "Unidade"),
         ("conta__convenio__nome", "Convênio"),
         ("codigo_item", "Código Item"),
@@ -87,20 +95,21 @@ EXPORT_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("valor_glosado", "Valor Glosado"),
         ("valor_recuperado", "Valor Recuperado"),
     ],
-    "pagamentos": [
+    "recebimentos": [  # era "pagamentos"
         ("conta__numero_conta", "Conta"),
+        ("conta__numero_guia", "Guia"),
         ("conta__unidade__nome", "Unidade"),
         ("conta__convenio__nome", "Convênio"),
-        ("data_pagamento", "Data Pagamento"),
-        ("valor_pago", "Valor Pago"),
-        ("referencia_lote", "Referência Lote"),
+        ("data_recebimento", "Data Recebimento"),
+        ("valor_recebido", "Valor Recebido"),
+        ("referencia_lote", "Referência Lote SERVIR"),
     ],
     "itens_classificar": [
         ("conta__numero_conta", "Conta"),
         ("codigo_item", "Código Item"),
         ("descricao", "Descrição"),
         ("classificacao_origem", "Origem Classificação"),
-        ("classificacao_score", "Score"),
+        # "classificacao_score" REMOVIDO - apenas info interna backend/logs (INV-09)
         ("classificacao_motivo", "Motivo"),
         ("conta__data_atendimento", "Data Atendimento"),
     ],

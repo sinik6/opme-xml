@@ -54,10 +54,10 @@ def _get_base_queryset(tipo_relatorio: str):
 
         return ContaMedica.objects.select_related("unidade", "convenio", "arquivo_importacao")
 
-    if tipo_relatorio == "pagamentos":
-        from apps.pagamentos.models import Pagamento
+    if tipo_relatorio == "recebimentos":
+        from apps.pagamentos.models import RecebimentoConvenio
 
-        return Pagamento.objects.select_related("conta__unidade", "conta__convenio")
+        return RecebimentoConvenio.objects.select_related("conta__unidade", "conta__convenio")
 
     if tipo_relatorio == "itens_classificar":
         from apps.contas.models import ItemConta
@@ -165,13 +165,14 @@ def _serialize_row(obj, tipo_relatorio: str) -> dict:
             "arquivo_importacao_id": obj.arquivo_importacao_id,
         }
 
-    if tipo_relatorio == "pagamentos":
+    if tipo_relatorio == "recebimentos":
         return {
             "conta__numero_conta": obj.conta.numero_conta if obj.conta else "",
+            "conta__numero_guia": obj.conta.numero_guia if obj.conta else "",
             "conta__unidade__nome": obj.conta.unidade.nome if obj.conta and obj.conta.unidade else "",
             "conta__convenio__nome": obj.conta.convenio.nome if obj.conta and obj.conta.convenio else "",
-            "data_pagamento": obj.data_pagamento,
-            "valor_pago": str(obj.valor_pago),
+            "data_recebimento": obj.data_recebimento,
+            "valor_recebido": str(obj.valor_recebido),
             "referencia_lote": obj.referencia_lote or "",
         }
 
@@ -181,7 +182,7 @@ def _serialize_row(obj, tipo_relatorio: str) -> dict:
             "codigo_item": obj.codigo_item,
             "descricao": obj.descricao,
             "classificacao_origem": obj.classificacao_origem,
-            "classificacao_score": obj.classificacao_score,
+            # "classificacao_score" REMOVIDO - apenas info interna backend/logs (INV-09)
             "classificacao_motivo": obj.classificacao_motivo or "",
             "conta__data_atendimento": obj.conta.data_atendimento if obj.conta else None,
             "conta__unidade_id": obj.conta.unidade_id if obj.conta else None,
@@ -316,9 +317,15 @@ def gerar_relatorio_exportacao(self, relatorio_id: str):
         elif formato == FormatoExportacao.PDF:
             rows = list(_row_generator())
             total_rows = len(rows)
+            # Extrair competência dos filtros para incluir explicitamente no PDF
+            competencia = (
+                filtros.get("competencia")
+                or filtros.get("data_inicio", "")[:7] if filtros.get("data_inicio") else None
+            )
             meta = {
                 "unidade_nome": relatorio.unidade.nome if relatorio.unidade else "Todas",
                 "periodo": _format_periodo(filtros),
+                "competencia": competencia or "",
                 "gerado_em": timezone.now().strftime("%d/%m/%Y %H:%M"),
                 "relatorio_id": str(relatorio.id),
                 "importacao_hash": _get_importacao_hash(rows),

@@ -16,7 +16,7 @@ from apps.accounts.models import Perfil
 from apps.contas.models import ContaMedica, ItemConta
 from apps.glosas.models import Glosa
 from apps.importacao.models import LinhaImportacaoErro
-from apps.pagamentos.models import Pagamento
+from apps.pagamentos.models import RecebimentoConvenio
 from config.permissions import IsActiveAuthenticated, IsFaturamentoOuAdminOrReadOnly, validar_acesso_unidade
 
 from .exporters import CONTENT_TYPES, FILE_EXTENSIONS
@@ -428,7 +428,7 @@ class RelatorioExportacaoViewSet(viewsets.ModelViewSet):
             )
         if tipo == TipoRelatorio.PAGAMENTOS:
             qs = apply_unidade_scope(
-                Pagamento.objects.select_related("conta__unidade", "conta__convenio"),
+                RecebimentoConvenio.objects.select_related("conta__unidade", "conta__convenio"),
                 tipo,
                 unidade_id,
                 unidades_user,
@@ -436,10 +436,11 @@ class RelatorioExportacaoViewSet(viewsets.ModelViewSet):
             return list(
                 qs.values(
                     "conta__numero_conta",
+                    "conta__numero_guia",
                     "conta__unidade__nome",
                     "conta__convenio__nome",
-                    "data_pagamento",
-                    "valor_pago",
+                    "data_recebimento",
+                    "valor_recebido",
                     "referencia_lote",
                 )[:5000]
             )

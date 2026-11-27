@@ -14,7 +14,7 @@ from apps.importacao.models import (
     LinhaImportacaoErro,
     StatusImportacao,
 )
-from apps.pagamentos.models import Pagamento
+from apps.pagamentos.models import RecebimentoConvenio
 from apps.relatorios.models import FiltroSalvo, RelatorioExportacao, TipoRelatorio
 from apps.unidades.models import Convenio, Unidade
 
@@ -104,10 +104,10 @@ def cenario_views(db):
         descricao_motivo="Material não coberto",
         valor_glosado=Decimal("250.00"),
     )
-    Pagamento.objects.create(
+    RecebimentoConvenio.objects.create(
         conta=conta,
-        data_pagamento=date(2026, 7, 15),
-        valor_pago=Decimal("750.00"),
+        data_recebimento=date(2026, 7, 15),
+        valor_recebido=Decimal("750.00"),
         referencia_lote="LOTE-VW",
     )
 

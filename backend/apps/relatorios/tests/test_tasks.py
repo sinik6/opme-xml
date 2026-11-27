@@ -19,7 +19,7 @@ from apps.importacao.models import (
     LinhaImportacaoErro,
     StatusImportacao,
 )
-from apps.pagamentos.models import Pagamento
+from apps.pagamentos.models import RecebimentoConvenio
 from apps.relatorios import tasks as relatorio_tasks
 from apps.relatorios.models import FormatoExportacao, RelatorioExportacao, TipoRelatorio
 from apps.unidades.models import Convenio, Unidade
@@ -123,10 +123,10 @@ def dados_relatorios(db):
         valor_recuperado=Decimal("300.00"),
         status=StatusGlosa.RECUPERADA_PARCIAL,
     )
-    Pagamento.objects.create(
+    RecebimentoConvenio.objects.create(
         conta=conta,
-        data_pagamento=date(2026, 7, 25),
-        valor_pago=Decimal("3500.00"),
+        data_recebimento=date(2026, 7, 25),
+        valor_recebido=Decimal("3500.00"),
         referencia_lote="LOTE-REL-01",
     )
     return {"unidade": unidade, "convenio": convenio, "user": user}

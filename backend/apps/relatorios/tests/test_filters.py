@@ -271,7 +271,7 @@ class TestFilterSchemas(TestCase):
         """Todos os 9 tipos de relatório têm schema."""
         esperados = [
             'itens_glosados', 'opme_procedimento', 'glosa_motivo',
-            'contas_medicas', 'pagamentos', 'itens_classificar',
+            'contas_medicas', 'recebimentos', 'itens_classificar',
             'erros_importacao', 'glosa_convenio_unidade', 'recuperacao_glosa'
         ]
         for tipo in esperados:

@@ -203,7 +203,7 @@ DEFAULT_ORDER_BY: dict[str, str] = {
     "opme_procedimento": "-valor_glosado",
     "glosa_motivo": "-valor_glosado",
     "contas_medicas": "-data_atendimento",
-    "pagamentos": "-data_pagamento",
+    "recebimentos": "-data_recebimento",
     "itens_classificar": "-classificacao_score",
     "erros_importacao": "linha_numero",
     "glosa_convenio_unidade": "-valor_glosado",
@@ -236,7 +236,7 @@ ALLOWED_ORDER_FIELDS: dict[str, list[str]] = {
         "numero_conta",
         "criado_em",
     ],
-    "pagamentos": ["valor_pago", "data_pagamento", "referencia_lote", "criado_em"],
+    "recebimentos": ["valor_recebido", "data_recebimento", "referencia_lote", "criado_em"],
     "itens_classificar": [
         "classificacao_score",
         "conta__numero_conta",
@@ -385,16 +385,18 @@ FILTER_SCHEMA_CONTAS_MEDICAS = [
     FilterField("order_by", "exact", "string", "Ordenação", default="-data_atendimento", is_parameter=True),
 ]
 
-FILTER_SCHEMA_PAGAMENTOS = [
+FILTER_SCHEMA_RECEBIMENTOS = [
     FilterField("conta__numero_conta", "icontains", "string", "Número da Conta"),
-    FilterField("referencia_lote", "icontains", "string", "Referência do Lote"),
-    FilterField("valor_pago", "gte", "decimal", "Valor Pago Mínimo"),
-    FilterField("valor_pago", "lte", "decimal", "Valor Pago Máximo"),
-    FilterField("data_pagamento", "gte", "date", "Data Pagamento Início"),
-    FilterField("data_pagamento", "lte", "date", "Data Pagamento Fim"),
+    FilterField("conta__numero_guia", "icontains", "string", "Número da Guia"),
+    FilterField("referencia_lote", "icontains", "string", "Referência do Lote SERVIR"),
+    FilterField("valor_recebido", "gte", "decimal", "Valor Recebido Mínimo"),
+    FilterField("valor_recebido", "lte", "decimal", "Valor Recebido Máximo"),
+    FilterField("data_recebimento", "gte", "date", "Data Recebimento Início"),
+    FilterField("data_recebimento", "lte", "date", "Data Recebimento Fim"),
+    FilterField("conta__competencia", "exact", "string", "Competência (MM/AAAA)"),
     FilterField("conta__unidade_id", "exact", "integer", "Unidade"),
     FilterField("conta__convenio_id", "exact", "integer", "Convênio"),
-    FilterField("order_by", "exact", "string", "Ordenação", default="-data_pagamento", is_parameter=True),
+    FilterField("order_by", "exact", "string", "Ordenação", default="-data_recebimento", is_parameter=True),
 ]
 
 FILTER_SCHEMA_ITENS_CLASSIFICAR = [
@@ -441,7 +443,7 @@ FILTER_SCHEMAS = {
     "opme_procedimento": FILTER_SCHEMA_OPME_PROCEDIMENTO,
     "glosa_motivo": FILTER_SCHEMA_GLOSA_MOTIVO,
     "contas_medicas": FILTER_SCHEMA_CONTAS_MEDICAS,
-    "pagamentos": FILTER_SCHEMA_PAGAMENTOS,
+    "recebimentos": FILTER_SCHEMA_RECEBIMENTOS,
     "itens_classificar": FILTER_SCHEMA_ITENS_CLASSIFICAR,
     "erros_importacao": FILTER_SCHEMA_ERROS_IMPORTACAO,
     "glosa_convenio_unidade": FILTER_SCHEMA_GLOSA_CONVENIO_UNIDADE,

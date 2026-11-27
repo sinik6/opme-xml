@@ -12,7 +12,7 @@ class TipoRelatorio(models.TextChoices):
     GLOSA_MOTIVO = 'glosa_motivo', _('Glosa por Motivo')
     GLOSA_CONVENIO_UNIDADE = 'glosa_convenio_unidade', _('Glosa por Convênio/Unidade')
     RECUPERACAO_GLOSA = 'recuperacao_glosa', _('Recuperação de Glosa')
-    PAGAMENTOS = 'pagamentos', _('Pagamentos')
+    RECEBIMENTOS = 'recebimentos', _('Recebimentos SERVIR')
     ITENS_CLASSIFICAR = 'itens_classificar', _('Itens a Classificar')
     ERROS_IMPORTACAO = 'erros_importacao', _('Erros de Importação')
 
