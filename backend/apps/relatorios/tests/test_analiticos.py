@@ -81,7 +81,7 @@ def usuario_multi(db, unidade_a, unidade_b):
 @pytest.fixture
 def convenio_serpram(db):
     return Convenio.objects.create(
-        nome="Convênio Serpram (AC)",
+        nome="Convênio Servir (AC)",
         registro_ans="123456",
         tipo="operadora",
     )

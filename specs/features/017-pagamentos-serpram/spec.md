@@ -1,14 +1,14 @@
-# Feature 017: Pagamentos — Matriz de Competências (Escopo Convênio Único Serpram)
+# Feature 017: Pagamentos — Matriz de Competências (Escopo Convênio Único Servir)
 
 > **Base:** `.specs/inteligencia-analitica-multi-tenancy-ui/SPEC.md` (SPEC-011, §2.3/§3.2/§4 INV-01 a INV-06, §6, §7 AC-04 a AC-09 e AC-21).
-> **Escopo simplificado:** sem conciliação bancária nem controle de recebíveis complexo; operação inicial focada em **um único convênio (Serpram)**.
+> **Escopo simplificado:** sem conciliação bancária nem controle de recebíveis complexo; operação inicial focada em **um único convênio (Servir)**.
 > **Status:** Planejada.
 
 ---
 
 ## Contexto e Objetivo
 
-A aba **Pagamentos** precisa apresentar a **visão cronológica de referências** do hospital selecionado, consolidada dentro do convênio Serpram: uma **linha do tempo / tabela sequencial das Competências/Referências** (Mês 1, Mês 2, Mês 3, ... em ordem contínua). Cada linha da matriz expõe exclusivamente:
+A aba **Pagamentos** precisa apresentar a **visão cronológica de referências** do hospital selecionado, consolidada dentro do convênio Servir: uma **linha do tempo / tabela sequencial das Competências/Referências** (Mês 1, Mês 2, Mês 3, ... em ordem contínua). Cada linha da matriz expõe exclusivamente:
 
 - **identificação do Mês/Referência paga** (competência `MM/AAAA`);
 - **quantidade/volume faturado** naquela referência;
@@ -35,10 +35,10 @@ O objetivo é dar ao faturamento uma leitura rápida e sequencial do histórico 
 | ID | Regra | Descrição |
 |----|-------|-----------|
 | **RN-017-01** | **Competência derivada** | Competência da referência = mês/ano de `ContaMedica.data_atendimento`. Ausência de `data_atendimento` → linha "Sem Referência" ou excluída conforme política de exibição; nunca falha a matriz. |
-| **RN-017-02** | **Matriz cronológica contínua** | A matriz ordena as competências em sequência contínua e crescente (Mês 1, Mês 2, Mês 3, ...). Não há lacunas de ordenação; referências consolidadas dentro do convênio único Serpram. |
-| **RN-017-03** | **Volume faturado = volume pago** | No escopo Serpram (demonstrativos já processados/pagos), `volume_faturado` e `volume_pago` refletem a quantidade de contas naquela competência; `valor` de pagamento vem de `Pagamento.valor_pago`. Sem conciliação de diferenças. |
+| **RN-017-02** | **Matriz cronológica contínua** | A matriz ordena as competências em sequência contínua e crescente (Mês 1, Mês 2, Mês 3, ...). Não há lacunas de ordenação; referências consolidadas dentro do convênio único Servir. |
+| **RN-017-03** | **Volume faturado = volume pago** | No escopo Servir (demonstrativos já processados/pagos), `volume_faturado` e `volume_pago` refletem a quantidade de contas naquela competência; `valor` de pagamento vem de `Pagamento.valor_pago`. Sem conciliação de diferenças. |
 | **RN-017-04** | **Glosas por referência** | `qtd_glosas` e `valor_glosas` somam, por competência, as contas glosadas (`valor_glosado > 0`) e o respectivo `valor_glosado`. |
-| **RN-017-05** | **Escopo convênio único** | O escopo único Serpram é **regra de apresentação/filtragem, não novo modelo**. Aplica-se `Convenio` padrão Serpram como constante, configurável via `CONVENIO_PADRAO_SERRAM` (env). Isolamento por `unidade_id` obrigatório. |
+| **RN-017-05** | **Escopo convênio único** | O escopo único Servir é **regra de apresentação/filtragem, não novo modelo**. Aplica-se `Convenio` padrão Servir como constante, configurável via `CONVENIO_PADRAO_SERVIR` (env). Isolamento por `unidade_id` obrigatório. |
 
 ---
 
@@ -59,13 +59,13 @@ from apps.pagamentos.models import Pagamento
 
 
 def convenio_padrao_serpram() -> str:
-    """Constante do convênio padrão Serpram, configurável por env (RN-017-05)."""
-    return getattr(settings, "CONVENIO_PADRAO_SERRAM", "serpram")
+    """Constante do convênio padrão Servir, configurável por env (RN-017-05)."""
+    return getattr(settings, "CONVENIO_PADRAO_SERVIR", "serpram")
 
 
 def montar_matriz_competencias(*, unidade_id, convenio=None) -> list[dict]:
     """
-    Matriz cronológica de referências consolidadas dentro do convênio único Serpram.
+    Matriz cronológica de referências consolidadas dentro do convênio único Servir.
     Agrupa por competência (mês/ano derivado de ContaMedica.data_atendimento — RN-017-01),
     em ordem contínua e crescente (RN-017-02). Volume faturado = volume pago (RN-017-03);
     glosas somam qtd/valor (RN-017-04). Sem conciliação/recebíveis complexos.
@@ -121,7 +121,7 @@ class PagamentoViewSet(viewsets.ModelViewSet):
     def matriz_competencias(self, request):
         unidade_id = request.query_params.get("unidade_id") \
             or getattr(request, "unidade_id_ativa", None)
-        convenio = request.query_params.get("convenio")  # default Serpram via env (RN-017-05)
+        convenio = request.query_params.get("convenio")  # default Servir via env (RN-017-05)
         if not unidade_id:
             return Response({"code": "UNIDADE_OBRIGATORIA"}, status=400)
         return Response(montar_matriz_competencias(unidade_id=unidade_id, convenio=convenio))
@@ -133,7 +133,7 @@ class PagamentoViewSet(viewsets.ModelViewSet):
 
 - `IsAuthenticated` + `IsFaturamentoOuAdminOrReadOnly` (GET é leitura; acesso pleno operacional — Feature 015).
 - `unidade_id` obrigatório (CONST-012); queryset filtrado pelo hospital ativo (`RN-017-05`).
-- Convenio default Serpram via `settings.CONVENIO_PADRAO_SERRAM` (`RN-017-05`).
+- Convenio default Servir via `settings.CONVENIO_PADRAO_SERVIR` (`RN-017-05`).
 
 ---
 
@@ -141,9 +141,9 @@ class PagamentoViewSet(viewsets.ModelViewSet):
 
 | # | Cenário | Critério |
 |---|---------|----------|
-| **AC-017-01** | Contas em `01/2026` (fev em `02/2026`) pagas no convênio Serpram de uma unidade | Matriz retorna 2 linhas `01/2026` e `02/2026`, em ordem contínua crescente, com `volume_faturado`/`volume_pago` e glosas corretos (RN-017-01/02/03/04). |
+| **AC-017-01** | Contas em `01/2026` (fev em `02/2026`) pagas no convênio Servir de uma unidade | Matriz retorna 2 linhas `01/2026` e `02/2026`, em ordem contínua crescente, com `volume_faturado`/`volume_pago` e glosas corretos (RN-017-01/02/03/04). |
 | **AC-017-02** | Requisição sem `unidade_id` | `GET /pagamentos/matriz-competencias/` → `400 UNIDADE_OBRIGATORIA` (RN-017-05). |
-| **AC-017-03** | Contas de outro convênio / outra unidade no mesmo mês | Não aparecem na matriz Serpram da unidade selecionada (isolamento por convênio e unidade — RN-017-05). |
+| **AC-017-03** | Contas de outro convênio / outra unidade no mesmo mês | Não aparecem na matriz Servir da unidade selecionada (isolamento por convênio e unidade — RN-017-05). |
 | **AC-017-04** | Conta com `valor_glosado > 0` | `qtd_glosas` conta essa referência e `valor_glosas` soma seu `valor_glosado` (RN-017-04). |
 
 ---
@@ -152,7 +152,7 @@ class PagamentoViewSet(viewsets.ModelViewSet):
 
 - Conciliação bancária.
 - Controle de recebíveis complexo (faturas, duplicatas, amortizações).
-- Múltiplos convênios simultâneos (opera-se Serpram único por ora; convênio default configurável por env, não novo modelo).
+- Múltiplos convênios simultâneos (opera-se Servir único por ora; convênio default configurável por env, não novo modelo).
 
 ---
 
@@ -181,6 +181,6 @@ class PagamentoViewSet(viewsets.ModelViewSet):
 
 1. Criar branch `feature/017-pagamentos-serpram`.
 2. Implementar `matriz_competencias.py` (serviço).
-3. Expor `GET /pagamentos/matriz-competencias/` e configurar `CONVENIO_PADRAO_SERRAM`.
+3. Expor `GET /pagamentos/matriz-competencias/` e configurar `CONVENIO_PADRAO_SERVIR`.
 4. Testes TDD (AC-017-01 a AC-017-04).
 5. Integração frontend (linha do tempo da Matriz de Competências).

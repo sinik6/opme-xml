@@ -11,7 +11,7 @@
 
 ## 1. Contexto & Objetivo
 
-- **Problema:** Após a reestruturação financeira (SPEC-010), o sistema ainda carece de: (a) **isolamento por workspace de usuário** — hoje o isolamento é apenas por unidade/hospital via M2M `Usuario.unidades`, e existe hierarquia de perfis RBAC; (b) **contabilidade TISS** rigorosa na aba Contas Médicas (fórmula `V_pago`), **busca temporal** por competência `MM/AAAA` e **KPIs reativos** ao filtro; (c) **BI operacional** consolidado (ranking de ofensores, relatório de contas glosadas, métricas estatísticas e **relatório mestre exportável**); (d) **drill-down de Pareto** na aba Gestão de Glosas; (e) **motor híbrido OPME** com dicionário dinâmico persistente e **foco global OPME-first**; (f) **matriz de competências Serpram** na aba Pagamentos; e (g) **refinamento de UI** para sobriedade corporativa (ícones monocromáticos, avatar vetorial, micro-interações).
+- **Problema:** Após a reestruturação financeira (SPEC-010), o sistema ainda carece de: (a) **isolamento por workspace de usuário** — hoje o isolamento é apenas por unidade/hospital via M2M `Usuario.unidades`, e existe hierarquia de perfis RBAC; (b) **contabilidade TISS** rigorosa na aba Contas Médicas (fórmula `V_pago`), **busca temporal** por competência `MM/AAAA` e **KPIs reativos** ao filtro; (c) **BI operacional** consolidado (ranking de ofensores, relatório de contas glosadas, métricas estatísticas e **relatório mestre exportável**); (d) **drill-down de Pareto** na aba Gestão de Glosas; (e) **motor híbrido OPME** com dicionário dinâmico persistente e **foco global OPME-first**; (f) **matriz de competências Servir** na aba Pagamentos; e (g) **refinamento de UI** para sobriedade corporativa (ícones monocromáticos, avatar vetorial, micro-interações).
 
 - **Escopo IN:**
   1. Fundação de multi-tenancy por `owner` (usuário) com abolição da hierarquia de perfis operacionais.
@@ -19,7 +19,7 @@
   3. Módulo de BI/Relatórios operacional (ofensores, contas glosadas, métricas, relatório mestre).
   4. Aba Gestão de Glosas com KPIs macro + drill-down de Pareto por código/motivo.
   5. Motor híbrido OPME (determinístico + dicionário dinâmico persistente) e foco global OPME-first.
-  6. Aba Pagamentos — matriz de competências Serpram.
+  6. Aba Pagamentos — matriz de competências Servir.
   7. Refinamento de UI (sobriedade, ícones, avatar, micro-interações).
 
 - **Escopo OUT:** Conciliação bancária; controle complexo de recebíveis multi-convênio; envio transacional de recursos a operadoras (permanece como camada analítica passiva, conforme SPEC-010); multi-tenancy de grupos empresariais; novas unidades/hospitais além das existentes no MVP (Santa Thereza, Palmas Medical); redesign da arquitetura espacial de layout.
@@ -73,9 +73,9 @@
 
 > Reaproveita os campos do SPEC-010 (`anvisa_exato`, `bloqueio_falso_positivo`, `peso_heuristicas`, `termo_especifico`). O motor passa a **persistir automaticamente** uma `RegraClassificacao` (ou `ClassificacaoAprendida`) sempre que um usuário corrigir/marcar um item como `OPME`/`Não-OPME`, fechando o ciclo human-in-the-loop já iniciado no SPEC-010.
 
-### 2.4 `pagamentos.Pagamento` / `PrevisaoPagamento` — escopo convênio único (Serpram)
+### 2.4 `pagamentos.Pagamento` / `PrevisaoPagamento` — escopo convênio único (Servir)
 
-- **Nenhuma mudança estrutural de schema** além do já feito no SPEC-010. O **escopo convênio único (Serpram)** é uma **regra de apresentação/filtragem**, não um novo modelo. Adicionar filtro global `convenio = Serpram` nas queries de Pagamentos (configurável por constant/variável de ambiente `CONVENIO_PADRAO_SERRAM`).
+- **Nenhuma mudança estrutural de schema** além do já feito no SPEC-010. O **escopo convênio único (Servir)** é uma **regra de apresentação/filtragem**, não um novo modelo. Adicionar filtro global `convenio = Servir` nas queries de Pagamentos (configurável por constant/variável de ambiente `CONVENIO_PADRAO_SERVIR`).
 
 ### 2.5 View materializada / agregado de BI (desempenho)
 
@@ -157,7 +157,7 @@
 
 > **Nota:** `GET /api/v1/glosas/analytics/` (SPEC-010) permanece; estes endpoints de `gestao/` são a camada de UI da aba Gestão de Glosas, podendo reutilizar a mesma fonte de agregação.
 
-### 3.5 Pagamentos — Matriz de Competências Serpram
+### 3.5 Pagamentos — Matriz de Competências Servir
 
 #### `GET /api/v1/pagamentos/matriz-competencias/?convenio=serpram&unidade_id=<>`
 - **Responses:** `200` → linha do tempo/tabela sequencial das competências consolidadas no convênio, cada referência com: `{ competencia, volume_faturado, volume_pago, qtd_glosas, valor_glosas }`.
@@ -188,7 +188,7 @@
 - `INV-08` **(Drill-down Pareto):** clique nos indicadores de Volume/Recuperação abre visão analítica agrupada por Código+Motivo, ordenada por maior impacto, com correlacionamento automático (frequência, % representatividade, índice de recuperabilidade histórica) e **listagem vinculada** de contas/itens por causa-raiz.
 - `INV-09` **(Motor híbrido OPME):** Camada 1 determinística (tabelas/grupos TISS + palavras-chave técnicas) + Camada 2 dicionário dinâmico (persistência de toda correção manual em `RegraClassificacao`/`ClassificacaoAprendida` com `origem_regra="dicionario_usuario"`). Aplica-se às contas atuais e próximas importações.
 - `INV-10` **(OPME-first global):** toda listagem de contas/detalhamento de itens prioriza itens OPME por padrão, com opção de alternar/expandir para demais itens.
-- `INV-11` **(Escopo Serpram):** a aba Pagamentos opera exclusivamente sobre o convênio Serpram; linha do tempo de competências em ordem contínua (Mês 1, Mês 2, ...), exibindo volume faturado/pago, qtd e valor de glosas por referência.
+- `INV-11` **(Escopo Servir):** a aba Pagamentos opera exclusivamente sobre o convênio Servir; linha do tempo de competências em ordem contínua (Mês 1, Mês 2, ...), exibindo volume faturado/pago, qtd e valor de glosas por referência.
 - `INV-12` **(Workspace por owner):** toda entidade de ação do usuário (importação, mapeamento, filtro salvo, relatório, regra manual, dicionário, decisão de revisão, edição manual de glosa) é filtrada por `owner=request.user`. Nenhum usuário enxerga/altera o artefato de outro (anti-BOLA/IDOR por owner).
 - `INV-13` **(Acesso pleno operacional):** todos os usuários têm o mesmo nível pleno de acesso funcional (sem gate por `perfil`). Apenas a criação de contas de usuário é restrita ao `eh_raiz`.
 - `INV-14` **(Isolamento por hospital):** dados exibidos são sempre vinculados ao `hospital_id`/`unidade_id` ativo; alternar hospital chaveia todo o contexto (importações, contas, relatórios, métricas).
@@ -342,9 +342,9 @@
 - **Quando** a página abre no estado padrão
 - **Então** os itens OPME aparecem em primeiro lugar, com opção de alternar/expandir para os demais.
 
-### `AC-20` (Matriz de competências Serpram)
+### `AC-20` (Matriz de competências Servir)
 - **Test Target:** `backend/apps/pagamentos/tests/test_matriz_competencias.py`
-- **Dado** pagamentos e glosas no convênio Serpram por competência
+- **Dado** pagamentos e glosas no convênio Servir por competência
 - **Quando** chamo `pagamentos/matriz-competencias/`
 - **Então** retorna linha do tempo de competências com volume faturado/pago, qtd e valor de glosas por referência.
 

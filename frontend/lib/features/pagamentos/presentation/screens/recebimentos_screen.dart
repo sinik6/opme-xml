@@ -11,7 +11,7 @@ import 'package:opme_frontend/shared/widgets/animations.dart';
 import 'package:opme_frontend/shared/widgets/filter_chips.dart';
 import 'package:opme_frontend/shared/widgets/paginated_table.dart';
 
-/// Tela de Referência de Recebimentos do Convênio Serpram (`SPEC.md`).
+/// Tela de Referência de Recebimentos do Convênio Servir (`SPEC.md`).
 ///
 /// Exibe sequencialmente as referências/meses pagos (Mês 1, Mês 2, Mês 3...),
 /// mostrando apenas a referência, a quantidade/volume pago e a quantidade/valor de glosas
@@ -253,7 +253,7 @@ class _RecebimentosScreenState extends ConsumerState<RecebimentosScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Referência de Recebimentos Serpram',
+              'Referência de Recebimentos Servir',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -530,7 +530,7 @@ class _RecebimentosScreenState extends ConsumerState<RecebimentosScreen> {
       onLoadMore: () => _loadRecebimentos(append: true),
       emptyMessage: 'Nenhum recebimento encontrado',
       emptySubtitle:
-          'Importe demonstrativos do Serpram para gerar as referências de recebimento por competência.',
+          'Importe demonstrativos do Servir para gerar as referências de recebimento por competência.',
       onRowTap: (item) => _showRecebimentoDetailsDialog(item),
       columns: const [
         DataColumn(label: Text('Competência')),

@@ -16,7 +16,7 @@ def _auth_client(user: Usuario) -> APIClient:
 @pytest.fixture
 def unidade(db):
     return Unidade.objects.create(
-        nome="Hospital Status Serpram Test",
+        nome="Hospital Status Servir Test",
         cnpj="66778899000144",
         codigo_sus="667788",
     )
@@ -35,7 +35,7 @@ def usuario(db, unidade):
 
 
 @pytest.mark.django_db
-class TestFiltroStatusContasSerpram:
+class TestFiltroStatusContasServir:
     """AC-09: Eliminação da opção 'Não Recebida' e suporte aos status reais do convênio."""
 
     def test_status_nao_recebida_rejeitado_ou_inexistente(self, usuario, unidade):

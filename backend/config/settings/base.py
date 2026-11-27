@@ -201,8 +201,8 @@ CLASSIFICACAO_AUTO_APROVAR = int(os.getenv("CLASSIFICACAO_AUTO_APROVAR", "60"))
 CLASSIFICACAO_SUGERIR = int(os.getenv("CLASSIFICACAO_SUGERIR", "30"))
 CLASSIFICACAO_REVISAO = int(os.getenv("CLASSIFICACAO_REVISAO", "0"))
 
-# Convênio padrão do escopo Serpram (Feature 017 / INV-11). Configurável via env.
-CONVENIO_PADRAO_SERRAM = os.getenv("CONVENIO_PADRAO_SERRAM", "serpram")
+# Convênio padrão do escopo Servir (Feature 017 / INV-11). Configurável via env.
+CONVENIO_PADRAO_SERVIR = os.getenv("CONVENIO_PADRAO_SERVIR", "serpram")
 
 LOGGING = {
     "version": 1,

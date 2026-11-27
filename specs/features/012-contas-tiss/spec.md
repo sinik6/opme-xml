@@ -8,7 +8,7 @@
 
 ## Contexto e Objetivo
 
-A aba **Contas Médicas** precisa obedecer rigorosamente à equação contábil de demonstrativo de pagamento médico (padrão TISS) e oferecer **busca instantânea por conta**, **filtro de categoria OPME vs demais itens** e **KPIs reativos** ao filtro. Como o sistema é alimentado por demonstrativos já processados/pagos do convênio Serpram, não existe conta pendente de pagamento inicial.
+A aba **Contas Médicas** precisa obedecer rigorosamente à equação contábil de demonstrativo de pagamento médico (padrão TISS) e oferecer **busca instantânea por conta**, **filtro de categoria OPME vs demais itens** e **KPIs reativos** ao filtro. Como o sistema é alimentado por demonstrativos já processados/pagos do convênio Servir, não existe conta pendente de pagamento inicial.
 
 > **Princípio:** "Código é texto" (CONST-004), "Decimal para dinheiro" (CONST-001), "Unidade sempre visível" (CONST-012), "Rastreabilidade total" (CONST-003).
 
@@ -18,7 +18,7 @@ A aba **Contas Médicas** precisa obedecer rigorosamente à equação contábil 
 
 - `ContaMedica` já possui `valor_apresentado`, `valor_glosado`, `valor_recuperado`, `valor_pago`, `status_conta`, `paciente_ref` (hash), `numero_guia`, `numero_conta`, datas.
 - `ItemConta` possui `tipo_item` (OPME/MEDICAMENTO/...), `valor_*`, `motivo_glosa`, `codigo_item`, `descricao_normalizada`.
-- `GET /api/v1/contas/` lista contas (ReadOnly) com filtros Django; **não** há agregação reativa de KPIs nem parser temporal de competência; filtro de status inclui valores não aplicáveis ao escopo Serpram.
+- `GET /api/v1/contas/` lista contas (ReadOnly) com filtros Django; **não** há agregação reativa de KPIs nem parser temporal de competência; filtro de status inclui valores não aplicáveis ao escopo Servir.
 
 ---
 

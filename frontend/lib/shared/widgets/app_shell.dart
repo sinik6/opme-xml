@@ -83,7 +83,7 @@ const List<_NavItemSpec> _allNavItems = [
     section: 'AUDITORIA & FINANCEIRO',
   ),
   _NavItemSpec(
-    label: 'Recebimentos Serpram',
+    label: 'Recebimentos Servir',
     path: '/recebimentos',
     icon: Icons.payments_outlined,
     activeIcon: Icons.payments_rounded,

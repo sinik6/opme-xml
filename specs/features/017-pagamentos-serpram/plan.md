@@ -2,7 +2,7 @@
 
 ## Visão Geral
 
-Implementar a **Matriz de Competências** na aba Pagamentos: uma linha do tempo / tabela sequencial das referências (Mês 1, Mês 2, Mês 3, ...) consolidadas dentro do **convênio único Serpram**, expondo exclusivamente identificação da referência paga, volume faturado/pago, e quantidade/valor de glosas. Escopo simplificado: **sem conciliação bancária nem controle de recebíveis complexo**. O convênio único é regra de apresentação/filtragem (não novo modelo), configurável via `CONVENIO_PADRAO_SERRAM`.
+Implementar a **Matriz de Competências** na aba Pagamentos: uma linha do tempo / tabela sequencial das referências (Mês 1, Mês 2, Mês 3, ...) consolidadas dentro do **convênio único Servir**, expondo exclusivamente identificação da referência paga, volume faturado/pago, e quantidade/valor de glosas. Escopo simplificado: **sem conciliação bancária nem controle de recebíveis complexo**. O convênio único é regra de apresentação/filtragem (não novo modelo), configurável via `CONVENIO_PADRAO_SERVIR`.
 
 ---
 
@@ -22,17 +22,17 @@ from apps.contas.models import ContaMedica
 
 
 def convenio_padrao_serpram() -> str:
-    """Constante do convênio padrão Serpram, configurável por env (RN-017-05)."""
-    return getattr(settings, "CONVENIO_PADRAO_SERRAM", "serpram")
+    """Constante do convênio padrão Servir, configurável por env (RN-017-05)."""
+    return getattr(settings, "CONVENIO_PADRAO_SERVIR", "serpram")
 
 
 def montar_matriz_competencias(*, unidade_id, convenio=None) -> list[dict]:
     """
-    Matriz cronológica de referências consolidadas dentro do convênio único Serpram.
+    Matriz cronológica de referências consolidadas dentro do convênio único Servir.
 
     Agrupa por competência (mês/ano derivado de ContaMedica.data_atendimento — RN-017-01),
     em ordem contínua e crescente (Mês 1, Mês 2, Mês 3, ... — RN-017-02).
-    Volume faturado = volume pago no escopo Serpram (RN-017-03); glosas somam qtd/valor (RN-017-04).
+    Volume faturado = volume pago no escopo Servir (RN-017-03); glosas somam qtd/valor (RN-017-04).
     Sem conciliação/recebíveis complexos.
     """
     convenio = convenio or convenio_padrao_serpram()
@@ -80,7 +80,7 @@ class PagamentoViewSet(viewsets.ModelViewSet):
     def matriz_competencias(self, request):
         unidade_id = request.query_params.get("unidade_id") \
             or getattr(request, "unidade_id_ativa", None)
-        convenio = request.query_params.get("convenio")  # default Serpram via env (RN-017-05)
+        convenio = request.query_params.get("convenio")  # default Servir via env (RN-017-05)
         if not unidade_id:
             return Response({"code": "UNIDADE_OBRIGATORIA"}, status=400)
         return Response(montar_matriz_competencias(unidade_id=unidade_id, convenio=convenio))
@@ -91,7 +91,7 @@ class PagamentoViewSet(viewsets.ModelViewSet):
 
 ### Configuração
 
-- `CONVENIO_PADRAO_SERRAM` (env / settings) = `"serpram"` (default). Usado por `convenio_padrao_serpram()` quando `?convenio` ausente (RN-017-05).
+- `CONVENIO_PADRAO_SERVIR` (env / settings) = `"serpram"` (default). Usado por `convenio_padrao_serpram()` quando `?convenio` ausente (RN-017-05).
 
 ### Migração
 

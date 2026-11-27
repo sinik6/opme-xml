@@ -8,7 +8,7 @@
 
 ## Contexto e Objetivo
 
-O módulo de **Relatórios Gerenciais e Analíticos** consolida as contas já processadas/pagas do convênio Serpram em visões **consultáveis e exportáveis**. O objetivo é transformar os demonstrativos processados em inteligência de negócio: **identificar ofensores** (itens/OPMEs mais glosados), **listar contas glosadas**, **medir métricas estatísticas** (ticket médio, % de glosa sobre faturamento, taxa de recuperação) e prover um **Relatório Mestre "tudo-em-um"** exportável em Excel/CSV.
+O módulo de **Relatórios Gerenciais e Analíticos** consolida as contas já processadas/pagas do convênio Servir em visões **consultáveis e exportáveis**. O objetivo é transformar os demonstrativos processados em inteligência de negócio: **identificar ofensores** (itens/OPMEs mais glosados), **listar contas glosadas**, **medir métricas estatísticas** (ticket médio, % de glosa sobre faturamento, taxa de recuperação) e prover um **Relatório Mestre "tudo-em-um"** exportável em Excel/CSV.
 
 > **Princípio:** "Código é texto" (CONST-004), "Decimal para dinheiro" (CONST-001), "Unidade sempre visível" (CONST-012), "Rastreabilidade total" (CONST-003), "Cursor para paginação" (CONST-011).
 

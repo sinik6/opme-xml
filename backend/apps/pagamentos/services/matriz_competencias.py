@@ -1,7 +1,7 @@
-"""Serviço de agregação da Matriz de Competências do convênio Serpram (Feature 017).
+"""Serviço de agregação da Matriz de Competências do convênio Servir (Feature 017).
 
 Agrega ContaMedica por competência (MM/AAAA de ``data_atendimento``),
-com isolamento estrito por ``unidade_id`` e filtro por convênio Serpram,
+com isolamento estrito por ``unidade_id`` e filtro por convênio Servir,
 sem vazamento de outros convênios/unidades. Todos os valores monetários
 são ``Decimal`` (sem float).
 """
@@ -18,21 +18,21 @@ from apps.contas.models import ContaMedica
 
 
 def convenio_padrao_serpram() -> str:
-    """Nome do convênio padrão do escopo Serpram.
+    """Nome do convênio padrão do escopo Servir.
 
-    Configurável via variável de ambiente ``CONVENIO_PADRAO_SERRAM`` (ou
+    Configurável via variável de ambiente ``CONVENIO_PADRAO_SERVIR`` (ou
     setting Django homônimo), com default ``serpram``.
     """
-    configurado = getattr(settings, "CONVENIO_PADRAO_SERRAM", None)
+    configurado = getattr(settings, "CONVENIO_PADRAO_SERVIR", None)
     if configurado:
         return str(configurado)
-    return os.getenv("CONVENIO_PADRAO_SERRAM", "serpram")
+    return os.getenv("CONVENIO_PADRAO_SERVIR", "serpram")
 
 
 def montar_matriz_competencias(
     unidade_id: Optional[Union[int, str]], convenio: Optional[str] = None
 ) -> list[dict]:
-    """Agrega contas médicas por competência (MM/AAAA) no escopo Serpram.
+    """Agrega contas médicas por competência (MM/AAAA) no escopo Servir.
 
     Retorna lista ordenada crescentemente por ano/mês com:
         competencia, volume_faturado, volume_pago, qtd_glosas, valor_glosas
@@ -40,7 +40,7 @@ def montar_matriz_competencias(
     Regras de negócio (RN-017-01 a 05):
       - competência derivada de ContaMedica.data_atendimento (mês/ano);
       - ordem contínua crescente (Mês 1, Mês 2, ...);
-      - volume faturado = volume pago no escopo Serpram;
+      - volume faturado = volume pago no escopo Servir;
       - qtd_glosas = contas com valor_glosado > 0;
       - valor_glosas = soma dos valor_glosado da competência.
     """

@@ -1,6 +1,6 @@
 # OPME-XML — Sistema de Gestão de Contas Médicas, OPME e Glosas
 
-Sistema de inteligência financeira hospitalar para gestão de contas médicas, classificação de OPME (Órteses, Próteses e Materiais Especiais), controle de glosas, relatórios analíticos (BI) e pagamentos — focado no convênio Serpram.
+Sistema de inteligência financeira hospitalar para gestão de contas médicas, classificação de OPME (Órteses, Próteses e Materiais Especiais), controle de glosas, relatórios analíticos (BI) e pagamentos — focado no convênio Servir.
 
 > **Arquitetura:** Django 6.1 + DRF + Celery 5 + PostgreSQL 16 + Redis 7 (backend) · Flutter 3.x Web (frontend) · Docker + Nginx (infra)
 
@@ -38,7 +38,7 @@ O **OPME-XML** é uma plataforma hospitalar para auditoria financeira de faturam
 | **BI / Relatórios** | Ranking de ofensores (itens/OPMEs mais glosados por volume e R$), ranking de motivos, contas glosadas, métricas estatísticas (ticket médio, % glosa, taxa de recuperação), relatório mestre tudo-em-um exportável XLSX/CSV |
 | **Multi-tenancy / Usuários** | Acesso pleno igualitário (sem hierarquia de perfis operacionais), isolamento estrito por `owner` (workspace do usuário), apenas o Admin raiz cria contas, isolamento por hospital (`unidade_id`) |
 | **Classificação OPME** | Motor híbrido: determinístico (tabelas TISS + palavras-chave) + dicionário dinâmico persistente (aprendizado contínuo), foco global OPME-first em todas as telas |
-| **Pagamentos Serpram** | Matriz de competências em escopo de convênio único (Serpram): linha do tempo de referências com volume faturado/pago e glosas por mês |
+| **Pagamentos Servir** | Matriz de competências em escopo de convênio único (Servir): linha do tempo de referências com volume faturado/pago e glosas por mês |
 | **UI Corporativa** | Sobriedade visual, ícones monocromáticos, avatar vetorial, micro-interações suaves (`easeOutCubic` ~180–220 ms) |
 
 ---
@@ -290,8 +290,8 @@ A seguir, as funcionalidades implementadas, organizadas pelas features do plano 
 - Cadastro manual de termos/códigos via `POST /api/v1/catalogo/dicionario/`
 - Foco global OPME-first: itens OPME aparecem primeiro em toda listagem de contas/detalhamento
 
-### Feature 017 — Pagamentos Serpram
-- Escopo de convênio único (Serpram): sem conciliação bancária nem recebíveis complexos
+### Feature 017 — Pagamentos Servir
+- Escopo de convênio único (Servir): sem conciliação bancária nem recebíveis complexos
 - Matriz de competências: linha do tempo/tabela sequencial de referências (Mês 1, Mês 2, ...) com volume faturado/pago, qtd e valor de glosas por referência
 
 ### Feature 018 — Refinamento de UI (Sobriedade Corporativa)
@@ -345,10 +345,10 @@ Todos sob o prefixo `/api/v1/`. Autenticação via JWT Bearer (`Authorization: B
 |--------|----------|-----------|
 | `GET/POST` | `/api/v1/catalogo/dicionario/` | Catálogo de termos OPME/Não-OPME do dicionário dinâmico |
 
-### Pagamentos (Serpram)
+### Pagamentos (Servir)
 | Método | Endpoint | Descrição |
 |--------|----------|-----------|
-| `GET` | `/api/v1/pagamentos/matriz-competencias/` | Matriz de competências Serpram (volume faturado/pago, glosas por referência) |
+| `GET` | `/api/v1/pagamentos/matriz-competencias/` | Matriz de competências Servir (volume faturado/pago, glosas por referência) |
 
 ---
 
@@ -405,7 +405,7 @@ opme-xml/
 │   │   ├── relatorios/                  # BI, relatórios analíticos, exportação
 │   │   ├── catalogo/                    # Classificação OPME, dicionário dinâmico
 │   │   ├── importacao/                  # Parsers XML TISS / XLSX
-│   │   ├── pagamentos/                  # Pagamentos Serpram, matriz competências
+│   │   ├── pagamentos/                  # Pagamentos Servir, matriz competências
 │   │   └── unidades/                    # Unidades (hospitais) e convênios
 │   ├── config/                          # Settings, URLs, permissions, pagination
 │   ├── requirements.txt
@@ -433,7 +433,7 @@ A execução segue a ordem do DAG da SPEC-011 (respeitando dependências):
 3. **Feature 013** — Gestão de Glosas / Drill-down Pareto (depende de 012)
 4. **Feature 014** — BI / Relatórios Analíticos (depende de 012, 013)
 5. **Feature 016** — Classificação OPME Híbrida (depende de 015, 012)
-6. **Feature 017** — Pagamentos Serpram / Matriz de Competências (depende de 012)
+6. **Feature 017** — Pagamentos Servir / Matriz de Competências (depende de 012)
 7. **Feature 018** — Refinamento de UI Corporativa (depende de todas as telas)
 
 Cada feature segue o fluxo SDD: **TDD-RED → BUILD → TDD-GREEN → Auditoria SEC/LGPD**.
