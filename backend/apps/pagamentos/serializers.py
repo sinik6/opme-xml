@@ -61,6 +61,20 @@ class PagamentoCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "usuario", "criado_em")
 
 
+class MatrizCompetenciasSerializer(serializers.Serializer):
+    """Serializer de resposta da Matriz de Competências Serpram (Feature 017).
+
+    Cada linha representa uma competência (MM/AAAA) consolidada no convênio
+    Serpram de uma unidade.
+    """
+
+    competencia = serializers.CharField()
+    volume_faturado = serializers.DecimalField(max_digits=18, decimal_places=2)
+    volume_pago = serializers.DecimalField(max_digits=18, decimal_places=2)
+    qtd_glosas = serializers.IntegerField()
+    valor_glosas = serializers.DecimalField(max_digits=18, decimal_places=2)
+
+
 class PrevisaoPagamentoSerializer(serializers.ModelSerializer):
     conta_numero = serializers.CharField(source="conta.numero_conta", read_only=True)
     conta_guia = serializers.CharField(source="conta.numero_guia", read_only=True)

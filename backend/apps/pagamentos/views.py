@@ -3,13 +3,17 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Count, Sum
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import serializers, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.contas.models import ContaMedica
+from apps.pagamentos.services.matriz_competencias import (
+    convenio_padrao_serpram,
+    montar_matriz_competencias,
+)
 
 try:
     from config.permissions import (
@@ -45,6 +49,7 @@ except ImportError:  # pragma: no cover - fallback defensivo
 
 from .models import Pagamento, PrevisaoPagamento
 from .serializers import (
+    MatrizCompetenciasSerializer,
     PagamentoCreateSerializer,
     PagamentoSerializer,
     PrevisaoPagamentoSerializer,
@@ -172,6 +177,29 @@ class PagamentoViewSet(viewsets.ModelViewSet):
                 ),
             }
         )
+
+    @action(detail=False, methods=["get"], url_path="matriz-competencias")
+    def matriz_competencias(self, request):
+        """Matriz de competências do convênio Serpram (Feature 017).
+
+        GET /api/v1/pagamentos/matriz-competencias/?convenio=serpram&unidade_id=<uuid>
+
+        Query params:
+          - convenio (opcional): nome do convênio; default Serpram.
+          - unidade_id (obrigatório, CONST-012): unidade de isolamento.
+        Sem unidade_id -> 400 UNIDADE_OBRIGATORIA.
+        """
+        unidade_id = request.query_params.get("unidade_id")
+        if not unidade_id:
+            return Response(
+                {"detail": "unidade_id é obrigatório.", "code": "UNIDADE_OBRIGATORIA"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        convenio = request.query_params.get("convenio") or convenio_padrao_serpram()
+        dados = montar_matriz_competencias(unidade_id=unidade_id, convenio=convenio)
+        serializer = MatrizCompetenciasSerializer(dados, many=True)
+        return Response(serializer.data)
 
 
 class PrevisaoPagamentoViewSet(viewsets.ModelViewSet):
