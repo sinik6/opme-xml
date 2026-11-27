@@ -12,7 +12,14 @@
             <div class="meta-row">
                 <span><span class="meta-label">Unidade:</span> {{ meta.unidade_nome | default('Todas') }}</span>
                 <span><span class="meta-label">Período:</span> {{ meta.periodo | default('Não informado') }}</span>
+                {% if meta.competencia %}
+                <span><span class="meta-label">Competência:</span> {{ meta.competencia }}</span>
+                {% endif %}
+            </div>
+            <div class="meta-row">
                 <span><span class="meta-label">Gerado em:</span> {{ meta.gerado_em | default('N/A') }}</span>
+                <span><span class="meta-label">ID:</span> {{ meta.relatorio_id | default('N/A') }}</span>
+                <span><span class="meta-label">Hash:</span> {{ meta.importacao_hash | default('N/A') }}</span>
             </div>
         </div>
     </div>
