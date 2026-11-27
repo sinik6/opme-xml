@@ -15,7 +15,7 @@ import '../../features/importacao/presentation/screens/importacoes_lista_screen.
 import '../../features/importacao/presentation/screens/importar_screen.dart';
 import '../../features/importacao/presentation/screens/mapeamentos_screen.dart';
 import '../../features/itens_busca/presentation/screens/itens_busca_screen.dart';
-import '../../features/pagamentos/presentation/screens/pagamentos_screen.dart';
+import '../../features/pagamentos/presentation/screens/recebimentos_screen.dart';
 import '../../features/relatorios/presentation/screens/relatorios_historico_screen.dart';
 import '../../features/relatorios/presentation/screens/relatorios_screen.dart';
 import '../../shared/widgets/animations.dart';
@@ -163,10 +163,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/pagamentos',
+            path: '/recebimentos',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const PagamentosScreen(),
+              child: const RecebimentosScreen(),
             ),
           ),
           GoRoute(

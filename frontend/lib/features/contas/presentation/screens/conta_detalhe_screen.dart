@@ -95,16 +95,10 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
   bool _glosasHasMore = false;
   String? _selectedGlosaStatus;
 
-  // Aba 4 — Pagamentos da Conta
-  List<Map<String, dynamic>> _pagamentos = <Map<String, dynamic>>[];
-  bool _isLoadingPagamentos = false;
-  String? _pagamentosNextCursor;
-  bool _pagamentosHasMore = false;
-
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(_handleTabChanged);
     _loadAll(silent: false);
   }
@@ -138,8 +132,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     _itensHasMore = false;
     _glosasNextCursor = null;
     _glosasHasMore = false;
-    _pagamentosNextCursor = null;
-    _pagamentosHasMore = false;
   }
 
   Future<void> _loadAll({required bool silent}) async {
@@ -168,7 +160,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
       await Future.wait<void>([
         _loadItens(append: false),
         _loadGlosas(append: false),
-        _loadPagamentos(append: false),
       ]);
     } catch (e) {
       final message = ApiClient.extractErrorMessage(
@@ -295,56 +286,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
             ApiClient.extractErrorMessage(
               e,
               fallback: 'Erro ao carregar as glosas da conta.',
-            ),
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _loadPagamentos({required bool append}) async {
-    if (_isLoadingPagamentos) return;
-    if (append &&
-        (_pagamentosNextCursor == null || _pagamentosNextCursor!.isEmpty)) {
-      return;
-    }
-
-    setState(() => _isLoadingPagamentos = true);
-
-    try {
-      final api = ref.read(apiClientProvider);
-      final pageSize = ref.read(pageSizeProvider);
-
-      final response = await api.getPagamentos(
-        contaId: widget.contaId,
-        cursor: append ? _pagamentosNextCursor : null,
-        pageSize: pageSize,
-      );
-
-      final rawResults = response['results'] as List? ?? const [];
-      final parsed = rawResults
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      final nextCursor = response['next_cursor'] as String?;
-
-      if (!mounted) return;
-      setState(() {
-        _pagamentos =
-            append ? <Map<String, dynamic>>[..._pagamentos, ...parsed] : parsed;
-        _pagamentosNextCursor = nextCursor;
-        _pagamentosHasMore = nextCursor != null && nextCursor.isNotEmpty;
-        _isLoadingPagamentos = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoadingPagamentos = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ApiClient.extractErrorMessage(
-              e,
-              fallback: 'Erro ao carregar os pagamentos da conta.',
             ),
           ),
         ),
@@ -484,7 +425,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
       if (prev != next) {
         _loadItens(append: false);
         _loadGlosas(append: false);
-        _loadPagamentos(append: false);
       }
     });
 
@@ -853,18 +793,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
               ],
             ),
           ),
-          Tab(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.payments_outlined, size: 18),
-                const SizedBox(width: 8),
-                Text(
-                  'Pagamentos (${_pagamentos.length}${_pagamentosHasMore ? '+' : ''})',
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -890,11 +818,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
         return KeyedSubtree(
           key: const ValueKey<String>('tab_glosas'),
           child: _buildGlosasTab(context),
-        );
-      case 3:
-        return KeyedSubtree(
-          key: const ValueKey<String>('tab_pagamentos'),
-          child: _buildPagamentosTab(context, c),
         );
       default:
         return const SizedBox.shrink();
@@ -1943,142 +1866,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
   // ABA 4: Pagamentos da Conta (`getPagamentos(contaId: widget.contaId)`)
   // ---------------------------------------------------------------------------
 
-  Widget _buildPagamentosTab(BuildContext context, Map<String, dynamic> c) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final ext = context.appColors;
-
-    var somaPagamentosListados = Decimal.zero;
-    for (final p in _pagamentos) {
-      somaPagamentosListados += CurrencyFormatter.toDecimal(p['valor_pago']);
-    }
-    final valorPagoConta = CurrencyFormatter.toDecimal(c['valor_pago']);
-    final saldoConta = _computeSaldo(c);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final cols = constraints.maxWidth >= 900 ? 3 : 1;
-            const spacing = AppSpacingMd;
-            final w = (constraints.maxWidth - (spacing * (cols - 1))) / cols;
-            final cards = <Widget>[
-              AnimatedKpiCard(
-                title: 'Total Pago na Conta',
-                formattedValue: CurrencyFormatter.format(valorPagoConta),
-                subtitle: 'Consolidado financeiro da conta',
-                icon: Icons.account_balance_outlined,
-                accentColor: ext.success,
-              ),
-              AnimatedKpiCard(
-                title: 'Lotes Listados',
-                formattedValue: CurrencyFormatter.format(somaPagamentosListados),
-                subtitle: '${_pagamentos.length} lançamento(s) de pagamento',
-                icon: Icons.receipt_outlined,
-                accentColor: cs.primary,
-              ),
-              AnimatedKpiCard(
-                title: 'Saldo em Aberto',
-                formattedValue: CurrencyFormatter.format(saldoConta),
-                subtitle: 'Diferença líquida pendente de baixa',
-                icon: Icons.balance_rounded,
-                accentColor:
-                    saldoConta > Decimal.zero ? ext.warning : ext.success,
-              ),
-            ];
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children:
-                  cards.map((card) => SizedBox(width: w, child: card)).toList(),
-            );
-          },
-        ),
-        const SizedBox(height: AppSpacingMd),
-        PaginatedTable<Map<String, dynamic>>(
-          minWidth: 860,
-          isLoading: _isLoadingPagamentos,
-          hasMore: _pagamentosHasMore,
-          onLoadMore: () => _loadPagamentos(append: true),
-          emptyMessage: 'Nenhum pagamento registrado para esta conta',
-          emptySubtitle:
-              'Os lotes de recebimento conciliados para esta conta aparecerão aqui.',
-          columns: const [
-            DataColumn(label: Text('Data Pagamento')),
-            DataColumn(label: Text('Referência / Lote')),
-            DataColumn(label: Text('Valor Pago'), numeric: true),
-            DataColumn(label: Text('Observação')),
-            DataColumn(label: Text('Registrado por')),
-            DataColumn(label: Text('Criado em')),
-          ],
-          data: _pagamentos,
-          rowBuilder: (pag, index) {
-            final dataPag = DateFormatter.format(pag['data_pagamento']);
-            final refLote = (pag['referencia_lote']?.toString() ?? '').trim();
-            final valorPago = CurrencyFormatter.toDecimal(pag['valor_pago']);
-            final obs = (pag['observacao']?.toString() ?? '').trim();
-            final usuarioNome = (pag['usuario_nome']?.toString() ?? '').trim();
-            final criadoEm = DateFormatter.formatDateTime(pag['criado_em']);
-
-            return DataRow(
-              cells: [
-                DataCell(
-                  Text(
-                    dataPag.isEmpty ? '—' : dataPag,
-                    style: AppTypography.code.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    refLote.isEmpty ? 'Sem referência' : refLote,
-                    style: AppTypography.code.copyWith(color: cs.primary),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    CurrencyFormatter.format(valorPago),
-                    style: AppTypography.monetary.copyWith(
-                      color: ext.success,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 260),
-                    child: Text(
-                      obs.isEmpty ? '—' : obs,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(usuarioNome.isEmpty ? 'Sistema' : usuarioNome),
-                ),
-                DataCell(
-                  Text(
-                    criadoEm.isEmpty ? '—' : criadoEm,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
   }
-}
 
 class _MetaInlineBadge extends StatelessWidget {
   final IconData icon;

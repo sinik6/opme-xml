@@ -1158,7 +1158,7 @@ class ApiClient {
   // 9. Pagamentos & Previsões de Pagamento
   // ---------------------------------------------------------------------------
 
-  Future<Map<String, dynamic>> getPagamentos({
+  Future<Map<String, dynamic>> getRecebimentos({
     String? cursor,
     int pageSize = 50,
     String? contaId,
@@ -1166,9 +1166,10 @@ class ApiClient {
     Object? convenioId,
     String? search,
     String? ordering,
+    int? ano,
   }) async {
     final response = await _dio.get<dynamic>(
-      '/api/v1/pagamentos/',
+      '/api/v1/recebimentos/',
       queryParameters: <String, dynamic>{
         'page_size': pageSize,
         if (_cleanStr(cursor) != null) 'cursor': _cleanStr(cursor),
@@ -1178,33 +1179,57 @@ class ApiClient {
           'conta__convenio': _cleanId(convenioId),
         if (_cleanStr(search) != null) 'search': _cleanStr(search),
         if (_cleanStr(ordering) != null) 'ordering': _cleanStr(ordering),
+        if (ano != null) 'conta__competencia': '${ano.toString().padLeft(4, '0')}',
       },
     );
     return _asCollection(response.data);
   }
 
-  Future<Map<String, dynamic>> createPagamento(
+  Future<Map<String, dynamic>> createRecebimento(
     Map<String, dynamic> data,
   ) async {
     final response =
-        await _dio.post<dynamic>('/api/v1/pagamentos/', data: data);
+        await _dio.post<dynamic>('/api/v1/recebimentos/', data: data);
     return _asMap(response.data);
   }
 
-  Future<void> deletePagamento(String id) async {
-    await _dio.delete<dynamic>('/api/v1/pagamentos/$id/');
+  Future<void> deleteRecebimento(String id) async {
+    await _dio.delete<dynamic>('/api/v1/recebimentos/$id/');
   }
 
-  Future<Map<String, dynamic>> getPagamentosResumo({Object? unidadeId}) async {
+  Future<Map<String, dynamic>> getRecebimentosResumo({Object? unidadeId, int? ano}) async {
     final response = await _dio.get<dynamic>(
-      '/api/v1/pagamentos/resumo/',
+      '/api/v1/recebimentos/resumo/',
       queryParameters: <String, dynamic>{
         if (_cleanId(unidadeId) != null) 'conta__unidade': _cleanId(unidadeId),
+        if (ano != null) 'ano': ano,
       },
     );
     return _asMap(response.data);
   }
 
+  Future<Map<String, dynamic>> getMatrizCompetencias({
+    String? cursor,
+    int pageSize = 50,
+    Object? unidadeId,
+    Object? convenioId,
+    int? ano,
+  }) async {
+    final response = await _dio.get<dynamic>(
+      '/api/v1/recebimentos/matriz-competencias/',
+      queryParameters: <String, dynamic>{
+        'page_size': pageSize,
+        if (_cleanStr(cursor) != null) 'cursor': _cleanStr(cursor),
+        if (_cleanId(unidadeId) != null) 'conta__unidade': _cleanId(unidadeId),
+        if (_cleanId(convenioId) != null)
+          'conta__convenio': _cleanId(convenioId),
+        if (ano != null) 'ano': ano,
+      },
+    );
+    return _asCollection(response.data);
+  }
+
+  @Deprecated('Use getRecebimentos with ano parameter instead')
   Future<Map<String, dynamic>> getPrevisoesPagamento({
     String? cursor,
     int pageSize = 50,
@@ -1225,11 +1250,12 @@ class ApiClient {
     return _asCollection(response.data);
   }
 
+  @Deprecated('Use createRecebimento instead')
   Future<Map<String, dynamic>> createPrevisaoPagamento(
     Map<String, dynamic> data,
   ) async {
     final response =
-        await _dio.post<dynamic>('/api/v1/pagamentos/previsoes/', data: data);
+        await _dio.post<dynamic>('/api/v1/recebimentos/', data: data);
     return _asMap(response.data);
   }
 

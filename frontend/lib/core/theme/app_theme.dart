@@ -44,12 +44,12 @@ class AppColors {
   static const Color surfaceContainerHigh = Color(0xFFF1F5F9);
 
   // Superfícies Dark (Executive Slate Navy)
-  static const Color darkBackground = Color(0xFF0B1120);
+  static const Color darkBackground = Color(0xFF0A0F1A);
   static const Color darkSurface = Color(0xFF0F172A);
   static const Color darkSurfaceContainer = Color(0xFF111827);
-  static const Color darkSurfaceElevated = Color(0xFF1E293B);
-  static const Color darkOutline = Color(0xFF334155);
-  static const Color darkOutlineVariant = Color(0xFF1E293B);
+  static const Color darkSurfaceElevated = Color(0xFF1F2A3C);
+  static const Color darkOutline = Color(0xFF2D3A4A);
+  static const Color darkOutlineVariant = Color(0xFF1E2A3A);
 
   // Texto & Bordas Light
   static const Color onPrimary = Color(0xFFFFFFFF);
@@ -491,7 +491,7 @@ class AppTheme {
             surfaceContainerLow: AppColors.darkSurfaceContainer,
             surfaceContainer: AppColors.darkSurfaceContainer,
             surfaceContainerHigh: AppColors.darkSurfaceElevated,
-            surfaceContainerHighest: Color(0xFF283548),
+            surfaceContainerHighest: Color(0xFF1F2A3A),
             onSurfaceVariant: Color(0xFF94A3B8),
             outline: AppColors.darkOutline,
             outlineVariant: AppColors.darkOutlineVariant,

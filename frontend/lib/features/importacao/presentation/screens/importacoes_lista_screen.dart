@@ -215,10 +215,42 @@ class _ImportacoesListaScreenState
                       label: const Text('Perfis de Mapeamento'),
                     ),
                     if (authState.podeImportar)
-                      FilledButton.icon(
-                        onPressed: () => context.go('/importar'),
-                        icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-                        label: const Text('Nova Importação'),
+                      PopupMenuButton<String>(
+                        tooltip: 'Nova Importação',
+                        onSelected: (value) {
+                          if (value == 'xlsx') {
+                            context.go('/importar?tipo=xlsx');
+                          } else if (value == 'xml') {
+                            context.go('/importar?tipo=xml');
+                          }
+                        },
+                        itemBuilder: (ctx) => [
+                          const PopupMenuItem<String>(
+                            value: 'xlsx',
+                            child: Row(
+                              children: [
+                                Icon(Icons.table_chart_outlined, size: 18),
+                                SizedBox(width: 10),
+                                Text('Planilha XLSX'),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem<String>(
+                            value: 'xml',
+                            child: Row(
+                              children: [
+                                Icon(Icons.code_outlined, size: 18),
+                                SizedBox(width: 10),
+                                Text('XML TISS'),
+                              ],
+                            ),
+                          ),
+                        ],
+                        child: FilledButton.icon(
+                          onPressed: null,
+                          icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                          label: const Text('Nova Importação'),
+                        ),
                       ),
                   ],
                 ),

@@ -33,19 +33,19 @@ const List<_NavItemSpec> _allNavItems = [
     section: 'VISÃO EXECUTIVA',
   ),
   _NavItemSpec(
+    label: 'Importações',
+    path: '/importacoes',
+    icon: Icons.folder_zip_outlined,
+    activeIcon: Icons.folder_zip_rounded,
+    section: 'OPERAÇÃO & CONTAS',
+  ),
+  _NavItemSpec(
     label: 'Nova Importação',
     path: '/importar',
     icon: Icons.cloud_upload_outlined,
     activeIcon: Icons.cloud_upload_rounded,
     section: 'OPERAÇÃO & CONTAS',
     requiresImportPermission: true,
-  ),
-  _NavItemSpec(
-    label: 'Importações',
-    path: '/importacoes',
-    icon: Icons.folder_zip_outlined,
-    activeIcon: Icons.folder_zip_rounded,
-    section: 'OPERAÇÃO & CONTAS',
   ),
   _NavItemSpec(
     label: 'Mapeamentos',
@@ -69,7 +69,7 @@ const List<_NavItemSpec> _allNavItems = [
     section: 'OPERAÇÃO & CONTAS',
   ),
   _NavItemSpec(
-    label: 'Gestão de Glosas',
+    label: 'Glosas & Classificação OPME',
     path: '/glosas',
     icon: Icons.gavel_outlined,
     activeIcon: Icons.gavel_rounded,
@@ -83,8 +83,8 @@ const List<_NavItemSpec> _allNavItems = [
     section: 'AUDITORIA & FINANCEIRO',
   ),
   _NavItemSpec(
-    label: 'Pagamentos',
-    path: '/pagamentos',
+    label: 'Recebimentos Serpram',
+    path: '/recebimentos',
     icon: Icons.payments_outlined,
     activeIcon: Icons.payments_rounded,
     section: 'AUDITORIA & FINANCEIRO',

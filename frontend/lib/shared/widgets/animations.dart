@@ -41,7 +41,7 @@ CustomTransitionPage<T> buildSmoothTransitionPage<T>({
 
 /// Animação de entrada reutilizável com fade + slide sutil e suporte a delay cancelável.
 ///
-/// Usa `Curves.easeOutCubic` (220ms) consistente com o design system.
+/// Usa `Curves.easeOutCubic` (180ms) consistente com o design system.
 class FadeSlideIn extends StatefulWidget {
   final Widget child;
   final Duration duration;
@@ -52,9 +52,9 @@ class FadeSlideIn extends StatefulWidget {
   const FadeSlideIn({
     super.key,
     required this.child,
-    this.duration = const Duration(milliseconds: 220),
+    this.duration = const Duration(milliseconds: 180),
     this.delay = Duration.zero,
-    this.beginOffset = const Offset(0, 0.025),
+    this.beginOffset = const Offset(0, 0.015),
     this.curve = Curves.easeOutCubic,
   });
 
@@ -128,7 +128,7 @@ class AnimatedKpiValue extends StatelessWidget {
     this.isPercent = false,
     this.isInteger = false,
     this.style,
-    this.duration = const Duration(milliseconds: 480),
+    this.duration = const Duration(milliseconds: 300),
   });
 
   String _formatValue(double v) {
@@ -168,7 +168,7 @@ class AnimatedKpiValue extends StatelessWidget {
 /// - Hover: lift 2px + shadow elevation2 + borda accent 45%
 /// - Press: scale 0.98 (via InkWell)
 /// - Focus ring visível
-/// - Animação 220ms easeOutCubic
+/// - Animação 180ms easeOutCubic
 class AnimatedKpiCard extends StatefulWidget {
   final String title;
   final String? formattedValue;
@@ -222,7 +222,7 @@ class _AnimatedKpiCardState extends State<AnimatedKpiCard> {
           ),
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
         transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
         padding: const EdgeInsets.all(AppSpacingLg),
@@ -329,10 +329,10 @@ class _AnimatedKpiCardState extends State<AnimatedKpiCard> {
 /// Card interativo com micro-escala e destaque de borda em hover Web.
 ///
 /// Princípios:
-/// - Hover: scale 1.008 + borda accent 45% + shadow elevation2
+/// - Hover: scale 1.006 + borda accent 45% + shadow elevation2
 /// - Press: scale 0.995 (InkWell)
 /// - Focus ring: outline 2px primary
-/// - 160ms easeOutCubic
+/// - 140ms easeOutCubic
 class HoverScaleCard extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -374,8 +374,8 @@ class _HoverScaleCardState extends State<HoverScaleCard> {
           ),
       },
       child: AnimatedScale(
-        scale: _hovered && widget.onTap != null ? 1.008 : 1.0,
-        duration: const Duration(milliseconds: 160),
+        scale: _hovered && widget.onTap != null ? 1.006 : 1.0,
+        duration: const Duration(milliseconds: 140),
         curve: Curves.easeOutCubic,
         child: Material(
           color: theme.cardTheme.color ?? cs.surfaceContainer,
@@ -432,7 +432,7 @@ class _ShimmerBoxState extends State<ShimmerBox>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1800),
     );
     if (widget.animate) {
       _controller.repeat();
