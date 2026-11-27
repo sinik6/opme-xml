@@ -79,6 +79,14 @@ class RegraClassificacao(models.Model):
     descricao = models.CharField(_("descrição"), max_length=200, blank=True)
     criado_em = models.DateTimeField(_("criado em"), auto_now_add=True)
     atualizado_em = models.DateTimeField(_("atualizado em"), auto_now=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="regras_classificacao_owner",
+        verbose_name=_("proprietário"),
+    )
     history = HistoricalRecords()
 
     class Meta:
@@ -110,6 +118,14 @@ class ClassificacaoAprendida(models.Model):
     contador_usos = models.PositiveIntegerField(_("vezes aplicada"), default=1)
     criado_em = models.DateTimeField(_("criado em"), auto_now_add=True)
     atualizado_em = models.DateTimeField(_("atualizado em"), auto_now=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="classificacoes_aprendidas_owner",
+        verbose_name=_("proprietário"),
+    )
 
     class Meta:
         db_table = "classificacoes_aprendidas"
@@ -228,6 +244,14 @@ class ClassificacaoRevisao(models.Model):
 
     criado_em = models.DateTimeField(_("criado em"), auto_now_add=True)
     atualizado_em = models.DateTimeField(_("atualizado em"), auto_now=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="classificacoes_revisao_owner",
+        verbose_name=_("proprietário"),
+    )
 
     class Meta:
         db_table = "classificacoes_revisao"

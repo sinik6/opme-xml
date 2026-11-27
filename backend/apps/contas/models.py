@@ -70,6 +70,7 @@ class ContaMedica(models.Model):
     data_internacao = models.DateField(_('data de internação'), null=True, blank=True)
     data_alta = models.DateField(_('data de alta'), null=True, blank=True)
     data_envio = models.DateField(_('data de envio'), null=True, blank=True)
+    competencia = models.CharField(_('competência (MM/AAAA)'), max_length=7, blank=True, db_index=True)
     status_conta = models.CharField(
         _('status da conta'),
         max_length=20,
@@ -176,7 +177,7 @@ class ItemConta(models.Model):
         related_name='itens',
         verbose_name=_('procedimento')
     )
-    linha_origem = models.PositiveIntegerField(_('linha de origem no arquivo'))
+    linha_origem = models.PositiveIntegerField(_('linha de origem no arquivo'), default=1)
     dados_brutos = models.JSONField(_('dados brutos da linha'), default=dict, blank=True)
     
     codigo_tabela = models.CharField(_('código da tabela'), max_length=20, default='TUSS')

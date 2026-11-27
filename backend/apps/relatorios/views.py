@@ -9,6 +9,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from apps.accounts.models import Perfil
@@ -16,7 +17,7 @@ from apps.contas.models import ContaMedica, ItemConta
 from apps.glosas.models import Glosa
 from apps.importacao.models import LinhaImportacaoErro
 from apps.pagamentos.models import Pagamento
-from config.permissions import IsFaturamentoOuAdminOrReadOnly, validar_acesso_unidade
+from config.permissions import IsActiveAuthenticated, IsFaturamentoOuAdminOrReadOnly, validar_acesso_unidade
 
 from .exporters import CONTENT_TYPES, FILE_EXTENSIONS
 from .filters import (
@@ -28,9 +29,21 @@ from .filters import (
 )
 from .models import FiltroSalvo, RelatorioExportacao, TipoRelatorio
 from .serializers import (
+    ContaGlosadaSerializer,
     FiltroSalvoSerializer,
+    MetricasSerializer,
+    RankMotivosSerializer,
+    RankOfensoresSerializer,
     RelatorioExportacaoCreateSerializer,
     RelatorioExportacaoSerializer,
+    RelatorioMestreExportarSerializer,
+)
+from .services.bi_analitico import (
+    contas_glosadas,
+    gerar_mestre,
+    metricas,
+    rank_motivos,
+    rank_ofensores,
 )
 from .tasks import _get_base_queryset, gerar_relatorio_exportacao
 
@@ -498,3 +511,135 @@ class FiltroSalvoViewSet(viewsets.ModelViewSet):
         if user.perfil != Perfil.ADMINISTRADOR and instance.usuario_id != user.id:
             raise PermissionDenied("Apenas o autor ou um administrador pode excluir este filtro.")
         instance.delete()
+
+
+class RelatorioAnaliticoViewSet(viewsets.ViewSet):
+    """
+    Endpoints analíticos de BI operacional (Feature 014).
+
+    Todos os endpoints exigem autenticação (IsActiveAuthenticated) e
+    isolamento por unidade_id (CONST-012).
+    """
+
+    permission_classes = [IsActiveAuthenticated]
+
+    def _validar_unidade(self, unidade_id):
+        if not unidade_id:
+            raise ValidationError({"unidade_id": ["Parâmetro unidade_id é obrigatório."]})
+        try:
+            return int(unidade_id)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError({"unidade_id": ["Identificador de unidade inválido."]}) from exc
+
+    @action(detail=False, methods=["get"], url_path="rank-ofensores")
+    def rank_ofensores(self, request):
+        unidade_id = self._validar_unidade(request.query_params.get("unidade_id"))
+        competencia = request.query_params.get("competencia")
+        ordenar_por = request.query_params.get("ordenar_por", "volume")
+
+        dados = rank_ofensores(
+            unidade_id=unidade_id,
+            competencia=competencia,
+            ordenar_por=ordenar_por,
+        )
+        serializer = RankOfensoresSerializer(dados, many=True)
+        return Response({"results": serializer.data})
+
+    @action(detail=False, methods=["get"], url_path="rank-motivos")
+    def rank_motivos(self, request):
+        unidade_id = self._validar_unidade(request.query_params.get("unidade_id"))
+        competencia = request.query_params.get("competencia")
+
+        dados = rank_motivos(unidade_id=unidade_id, competencia=competencia)
+        serializer = RankMotivosSerializer(dados, many=True)
+        return Response({"results": serializer.data})
+
+    @action(detail=False, methods=["get"], url_path="contas-glosadas")
+    def contas_glosadas(self, request):
+        unidade_id = self._validar_unidade(request.query_params.get("unidade_id"))
+        competencia = request.query_params.get("competencia")
+        data_inicio = request.query_params.get("data_inicio")
+        data_fim = request.query_params.get("data_fim")
+        status_recuperacao = request.query_params.get("status_recuperacao")
+
+        qs = contas_glosadas(
+            unidade_id=unidade_id,
+            competencia=competencia,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+            status_recuperacao=status_recuperacao,
+        )
+        paginator = self.paginator if hasattr(self, "paginator") else None
+        if paginator is None:
+            from config.pagination import OpmeCursorPagination
+
+            paginator = OpmeCursorPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+
+        dados = []
+        for conta in page or qs:
+            # status_recuperacao: pega o status da glosa mais recente vinculada
+            status_rec = ""
+            glosa_recente = (
+                conta.glosas.order_by("-data_glosa", "-criado_em").first()
+                if hasattr(conta, "glosas")
+                else None
+            )
+            if glosa_recente:
+                status_rec = glosa_recente.status
+            dados.append(
+                {
+                    "numero_conta": conta.numero_conta,
+                    "numero_guia": conta.numero_guia,
+                    "paciente_ref": conta.paciente_ref,
+                    "competencia": conta.competencia,
+                    "data_atendimento": conta.data_atendimento,
+                    "valor_apresentado": conta.valor_apresentado,
+                    "valor_glosado": conta.valor_glosado,
+                    "valor_recuperado": conta.valor_recuperado,
+                    "status_recuperacao": status_rec,
+                }
+            )
+
+        if page is not None:
+            serializer = ContaGlosadaSerializer(dados, many=True)
+            return paginator.get_paginated_response(serializer.data)
+
+        serializer = ContaGlosadaSerializer(dados, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=["get"], url_path="metricas")
+    def metricas(self, request):
+        unidade_id = self._validar_unidade(request.query_params.get("unidade_id"))
+        competencia = request.query_params.get("competencia")
+
+        dados = metricas(unidade_id=unidade_id, competencia=competencia)
+        serializer = MetricasSerializer(dados)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=["post"], url_path="mestre/exportar")
+    def mestre_exportar(self, request):
+        serializer = RelatorioMestreExportarSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        unidade_id = self._validar_unidade(
+            (serializer.validated_data.get("filtros") or {}).get("unidade_id")
+            or request.query_params.get("unidade_id")
+        )
+        formato = serializer.validated_data["formato"]
+        filtros = serializer.validated_data.get("filtros") or {}
+
+        relatorio = gerar_mestre(
+            filtros=filtros,
+            formato=formato,
+            unidade_id=unidade_id,
+            usuario=request.user,
+        )
+
+        return Response(
+            {
+                "relatorio_id": str(relatorio.id),
+                "status": relatorio.status,
+            },
+            status=status.HTTP_201_CREATED,
+        )

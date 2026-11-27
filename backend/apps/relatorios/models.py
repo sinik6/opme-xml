@@ -89,6 +89,14 @@ class FiltroSalvo(models.Model):
         related_name='filtros_salvos'
     )
     compartilhado = models.BooleanField(_('compartilhado'), default=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='filtros_salvos_owner',
+        verbose_name=_('proprietário')
+    )
     criado_em = models.DateTimeField(_('criado em'), auto_now_add=True)
     atualizado_em = models.DateTimeField(_('atualizado em'), auto_now=True)
 

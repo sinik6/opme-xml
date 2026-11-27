@@ -218,3 +218,54 @@ class GlosaHistoricoSerializer(serializers.Serializer):
         if user is None:
             return ""
         return user.get_full_name() or getattr(user, "email", "") or getattr(user, "username", "")
+
+
+# ---------------------------------------------------------------------------
+# Serializers de Gestão de Glosas (Feature 013)
+# ---------------------------------------------------------------------------
+
+
+class GestaoKpisSerializer(serializers.Serializer):
+    total_glosado_bruto = serializers.CharField(read_only=True)
+    total_recuperado = serializers.CharField(read_only=True)
+    glosa_liquida = serializers.CharField(read_only=True)
+    qtd_glosas = serializers.IntegerField(read_only=True)
+    qtd_recuperadas = serializers.IntegerField(read_only=True)
+    percentual_recuperacao = serializers.FloatField(read_only=True)
+
+
+class ParetoMotivoSerializer(serializers.Serializer):
+    codigo_motivo = serializers.CharField(read_only=True)
+    descricao_motivo = serializers.CharField(read_only=True)
+    qtd_ocorrencias = serializers.IntegerField(read_only=True)
+    valor_acumulado_glosado = serializers.CharField(read_only=True)
+    valor_acumulado_recuperado = serializers.CharField(read_only=True)
+    representatividade_percentual = serializers.FloatField(read_only=True)
+    indice_recuperabilidade_historica = serializers.FloatField(read_only=True)
+
+
+class ItemContaMotivoSerializer(serializers.Serializer):
+    id = serializers.CharField(read_only=True)
+    codigo_item = serializers.CharField(read_only=True)
+    descricao = serializers.CharField(read_only=True)
+    tipo_item = serializers.CharField(read_only=True)
+    valor_total = serializers.CharField(read_only=True)
+    valor_glosado = serializers.CharField(read_only=True)
+    valor_recuperado = serializers.CharField(read_only=True)
+
+
+class ContaPorMotivoSerializer(serializers.Serializer):
+    id = serializers.CharField(read_only=True)
+    numero_conta = serializers.CharField(read_only=True)
+    numero_guia = serializers.CharField(read_only=True)
+    unidade = serializers.CharField(read_only=True)
+    unidade_nome = serializers.CharField(read_only=True)
+    convenio = serializers.CharField(read_only=True, allow_null=True)
+    convenio_nome = serializers.CharField(read_only=True, allow_null=True)
+    valor_apresentado = serializers.CharField(read_only=True)
+    valor_glosado = serializers.CharField(read_only=True)
+    valor_recuperado = serializers.CharField(read_only=True)
+    valor_pago = serializers.CharField(read_only=True)
+    status_conta = serializers.CharField(read_only=True)
+    competencia = serializers.CharField(read_only=True)
+    itens = ItemContaMotivoSerializer(many=True, read_only=True)

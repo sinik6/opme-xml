@@ -1,11 +1,12 @@
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
 from django.http import Http404
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import serializers, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -49,6 +50,9 @@ from .serializers import (
     ItemContaSerializer,
     ProcedimentoSerializer,
 )
+from .filters import ContaFiltro
+from .services.parser_competencia import competencia_range, normalizar_competencia
+from .services.aggregacao_tiss import agregar_kpis
 
 
 def _parse_decimal_param(raw_value: str, param_name: str) -> Decimal:
@@ -67,24 +71,91 @@ class ContaMedicaViewSet(viewsets.ReadOnlyModelViewSet):
     ).prefetch_related("itens", "procedimentos")
     permission_classes = (IsAuthenticated, IsFaturamentoOuAdminOrReadOnly)
     filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
-    filterset_fields = ("unidade", "convenio", "status_conta", "arquivo_importacao")
+    filterset_class = ContaFiltro
     search_fields = ("numero_conta", "numero_guia", "paciente_ref")
     ordering_fields = ("data_atendimento", "valor_apresentado", "valor_glosado", "criado_em")
     ordering = ("-criado_em", "-id")
 
     def get_serializer_class(self):
+        if self.action == "list" and self.request.query_params.get("numero_conta"):
+            return ContaMedicaSerializer
         if self.action == "list":
             return ContaMedicaListSerializer
         return ContaMedicaSerializer
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        categoria = self.request.query_params.get("categoria")
+        if categoria:
+            context["categoria"] = categoria.strip().lower()
+        return context
+
+    def filter_queryset(self, queryset):
+        # Rejeita o status depreciado 'nao_recebida' (AC-012-06)
+        status = self.request.query_params.get("status")
+        if status and status.strip().lower() == "nao_recebida":
+            raise ValidationError({"status": "Status 'nao_recebida' nao e uma opcao valida."})
+        return super().filter_queryset(queryset)
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+
+        # Agregacao dos KPIs sobre o recorte filtrado (INV-02 / AC-012-02)
+        totais = agregar_kpis(queryset)
+
+        # Retornar TODOS os resultados sem paginacao quando ?all=true (exigencia de
+        # vizualizacao completa: so muda os cards ao pesquisar/filtrar).
+        if request.query_params.get("all", "").strip().lower() in ("1", "true", "sim"):
+            serializer = self.get_serializer(queryset, many=True)
+            return Response(
+                {
+                    "results": serializer.data,
+                    "totais": totais,
+                    "agregado": totais,
+                    "next_cursor": None,
+                    "has_more": False,
+                    "all": True,
+                }
+            )
+
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            response = self.get_paginated_response(serializer.data)
+            response.data["totais"] = totais
+            response.data["agregado"] = totais  # retrocompatibilidade (Feature 015)
+            return response
+
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(
+            {"results": serializer.data, "totais": totais, "agregado": totais}
+        )
 
     def get_queryset(self):
         base_qs = ContaMedica.objects.select_related(
             "unidade", "convenio", "arquivo_importacao"
         )
-        if self.action != "list":
+
+        # Prefetch itens quando deep lookup ou filtro de categoria esta ativo
+        if self.request.query_params.get("numero_conta") or self.request.query_params.get(
+            "categoria"
+        ):
             base_qs = base_qs.prefetch_related("itens__conta", "procedimentos")
 
         qs = filtrar_queryset_por_unidade(base_qs, self.request.user, "unidade")
+
+        unidade_id = self.request.query_params.get("unidade_id")
+        if unidade_id:
+            qs = qs.filter(unidade_id=unidade_id)
+
+        # Filtro de competencia (normaliza MM/AAAA e filtra data_atendimento)
+        competencia = self.request.query_params.get("competencia")
+        if competencia:
+            try:
+                inicio, fim = competencia_range(competencia)
+                qs = qs.filter(data_atendimento__range=(inicio, fim))
+            except ValueError:
+                qs = qs.none()
 
         data_inicio = self.request.query_params.get("data_inicio")
         data_fim = self.request.query_params.get("data_fim")
@@ -163,6 +234,31 @@ class ContaMedicaViewSet(viewsets.ReadOnlyModelViewSet):
             )
 
         return Response(ItemContaSerializer(item).data)
+
+    @action(detail=False, methods=["get"], url_path="parser-competencia")
+    def parser_competencia(self, request):
+        """GET /api/v1/contas/parser-competencia/?texto=... -> {competencia, inicio, fim}."""
+        texto = request.query_params.get("texto")
+        if not texto:
+            return Response(
+                {"detail": "Parametro 'texto' e obrigatorio."},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+        try:
+            competencia = normalizar_competencia(texto)
+            inicio, fim = competencia_range(texto)
+        except ValueError:
+            return Response(
+                {"detail": f"Competencia invalida: {texto}"},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+        return Response(
+            {
+                "competencia": competencia,
+                "inicio": inicio.isoformat(),
+                "fim": fim.isoformat(),
+            }
+        )
 
 
 class ProcedimentoViewSet(viewsets.ReadOnlyModelViewSet):

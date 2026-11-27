@@ -70,6 +70,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
   String? _errorMessage;
   String? _nextCursor;
   bool _hasMore = false;
+  Map<String, dynamic>? _totais;
 
   int? _selectedConvenioId;
   String? _selectedStatus;
@@ -112,6 +113,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
   }
 
   Future<void> _reloadAll() async {
+    _totais = null;
     setState(() {
       _nextCursor = null;
       _hasMore = false;
@@ -136,12 +138,12 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
     try {
       final api = ref.read(apiClientProvider);
       final globalUnidadeId = ref.read(selectedUnidadeIdProvider);
-      final pageSize = ref.read(pageSizeProvider);
       final query = _searchController.text.trim();
 
+      // Carrega TODOS os resultados de uma vez (sem paginacao de 50), para que
+      // a tabela mostre tudo e os cards KPI reflitam o recorte completo.
       final response = await api.getContas(
-        cursor: append ? _nextCursor : null,
-        pageSize: pageSize,
+        all: true,
         unidadeId: globalUnidadeId,
         convenioId: _selectedConvenioId,
         status: _selectedStatus,
@@ -157,13 +159,15 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      final nextCursor = response['next_cursor'] as String?;
+      final totais = response['totais'] as Map<String, dynamic>?;
 
       if (!mounted) return;
       setState(() {
         _contas = append ? <Map<String, dynamic>>[..._contas, ...parsed] : parsed;
-        _nextCursor = nextCursor;
-        _hasMore = nextCursor != null && nextCursor.isNotEmpty;
+        _totais = totais;
+        // Com all=true nao ha paginacao: desabilita "carregar mais".
+        _nextCursor = null;
+        _hasMore = false;
         _isLoading = false;
         _isInitialLoading = false;
       });
@@ -445,16 +449,28 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
       );
     }
 
+    // Usa os totais agregados pelo backend sobre todo o recorte filtrado
+    // (INV-02), nao apenas sobre a pagina carregada. Fallback: recalcula sobre
+    // _contas se nao houver totais disponiveis.
     var totalApresentado = Decimal.zero;
     var totalGlosado = Decimal.zero;
     var totalRecuperado = Decimal.zero;
     var totalPago = Decimal.zero;
+    int qtdContas = _contas.length;
 
-    for (final c in _contas) {
-      totalApresentado += CurrencyFormatter.toDecimal(c['valor_apresentado']);
-      totalGlosado += CurrencyFormatter.toDecimal(c['valor_glosado']);
-      totalRecuperado += CurrencyFormatter.toDecimal(c['valor_recuperado']);
-      totalPago += CurrencyFormatter.toDecimal(c['valor_pago']);
+    if (_totais != null) {
+      totalApresentado = CurrencyFormatter.toDecimal(_totais!['total_apresentado']);
+      totalGlosado = CurrencyFormatter.toDecimal(_totais!['total_glosado']);
+      totalRecuperado = CurrencyFormatter.toDecimal(_totais!['total_recuperado']);
+      totalPago = CurrencyFormatter.toDecimal(_totais!['total_pago']);
+      qtdContas = CurrencyFormatter.toDecimal(_totais!['qtd_contas'] ?? 0).toInt();
+    } else {
+      for (final c in _contas) {
+        totalApresentado += CurrencyFormatter.toDecimal(c['valor_apresentado']);
+        totalGlosado += CurrencyFormatter.toDecimal(c['valor_glosado']);
+        totalRecuperado += CurrencyFormatter.toDecimal(c['valor_recuperado']);
+        totalPago += CurrencyFormatter.toDecimal(c['valor_pago']);
+      }
     }
 
     final totalSaldo =
@@ -479,7 +495,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
         formattedValue: CurrencyFormatter.format(totalApresentado),
         numericValue: totalApresentado.toDouble(),
         isCurrency: true,
-        subtitle: '${NumberFormatter.formatInteger(_contas.length)} conta(s) na página/filtro',
+        subtitle: '${NumberFormatter.formatInteger(qtdContas)} conta(s) no recorte',
         icon: Icons.receipt_long_rounded,
         accentColor: cs.primary,
       ),

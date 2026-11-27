@@ -101,6 +101,14 @@ class Glosa(models.Model):
     anexos = models.JSONField(_("anexos"), default=list, blank=True)
     criado_em = models.DateTimeField(_("criado em"), auto_now_add=True)
     atualizado_em = models.DateTimeField(_("atualizado em"), auto_now=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="glosas_owner",
+        verbose_name=_("proprietário"),
+    )
     history = HistoricalRecords()
 
     class Meta:

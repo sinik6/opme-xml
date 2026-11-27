@@ -55,7 +55,7 @@ class ArquivoImportacao(models.Model):
         related_name="reimportacoes",
         verbose_name=_("reimportação de"),
     )
-    tamanho_bytes = models.PositiveBigIntegerField(_("tamanho (bytes)"))
+    tamanho_bytes = models.PositiveBigIntegerField(_("tamanho (bytes)"), default=0)
     arquivo_original = models.FileField(
         _("arquivo original"), upload_to="importacoes/%Y/%m/", null=True, blank=True
     )
@@ -125,6 +125,16 @@ class ArquivoImportacao(models.Model):
         on_delete=models.PROTECT,
         related_name="importacoes",
         verbose_name=_("usuário"),
+        null=True,
+        blank=True,
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="importacoes_owner",
+        verbose_name=_("proprietário"),
     )
     criado_em = models.DateTimeField(_("criado em"), auto_now_add=True)
     iniciado_em = models.DateTimeField(_("iniciado em"), null=True, blank=True)
@@ -206,6 +216,14 @@ class MapeamentoColuna(models.Model):
     )
     criado_em = models.DateTimeField(_("criado em"), auto_now_add=True)
     atualizado_em = models.DateTimeField(_("atualizado em"), auto_now=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="mapeamentos_owner",
+        verbose_name=_("proprietário"),
+    )
     history = HistoricalRecords()
 
     class Meta:

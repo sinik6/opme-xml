@@ -3,7 +3,13 @@ from typing import Any
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import ContaMedica, ItemConta, Procedimento
+from .models import (
+    ClassificacaoOrigem,
+    ContaMedica,
+    ItemConta,
+    Procedimento,
+    TipoItem,
+)
 
 
 class ProcedimentoSerializer(serializers.ModelSerializer):
@@ -85,6 +91,7 @@ class ItemContaListSerializer(serializers.ModelSerializer):
         source="get_classificacao_origem_display", read_only=True
     )
     glosa_liquida = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
+    eh_opme = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = ItemConta
@@ -107,11 +114,15 @@ class ItemContaListSerializer(serializers.ModelSerializer):
             "valor_glosado",
             "valor_recuperado",
             "glosa_liquida",
+            "eh_opme",
             "data_utilizacao",
             "possivel_duplicidade",
             "registro_anvisa",
         )
-        read_only_fields = ("id", "glosa_liquida")
+        read_only_fields = ("id", "glosa_liquida", "eh_opme")
+
+    def get_eh_opme(self, obj: ItemConta) -> bool:
+        return (obj.tipo_item or "").lower() == TipoItem.OPME
 
 
 class ContaMedicaSerializer(serializers.ModelSerializer):
@@ -129,7 +140,7 @@ class ContaMedicaSerializer(serializers.ModelSerializer):
     )
     status_display = serializers.CharField(source="get_status_conta_display", read_only=True)
     saldo = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
-    itens = ItemContaListSerializer(many=True, read_only=True)
+    itens = serializers.SerializerMethodField(read_only=True)
     procedimentos = ProcedimentoSerializer(many=True, read_only=True)
     total_itens = serializers.SerializerMethodField()
 
@@ -193,6 +204,16 @@ class ContaMedicaSerializer(serializers.ModelSerializer):
         if "itens" in prefetched:
             return len(prefetched["itens"])
         return obj.itens.count()
+
+    def get_itens(self, obj: ContaMedica) -> list[dict]:
+        """Serializa itens, filtrando por categoria quando informada no contexto."""
+        categoria = self.context.get("categoria")
+        itens_qs = obj.itens.all()
+        if categoria == "opme":
+            itens_qs = itens_qs.filter(tipo_item=TipoItem.OPME)
+        elif categoria == "demais":
+            itens_qs = itens_qs.exclude(tipo_item=TipoItem.OPME)
+        return ItemContaListSerializer(itens_qs, many=True, context=self.context).data
 
 
 class ContaMedicaListSerializer(serializers.ModelSerializer):

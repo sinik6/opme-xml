@@ -666,6 +666,7 @@ class ApiClient {
     String? cursor,
     int? page,
     int pageSize = 50,
+    bool all = false,
     Object? unidadeId,
     Object? convenioId,
     String? status,
@@ -678,7 +679,8 @@ class ApiClient {
     final response = await _dio.get<dynamic>(
       '/api/v1/contas/',
       queryParameters: <String, dynamic>{
-        'page_size': pageSize,
+        if (all) 'all': 'true'
+        else 'page_size': pageSize,
         if (_cleanStr(cursor) != null) 'cursor': _cleanStr(cursor),
         if (_cleanId(unidadeId) != null) 'unidade': _cleanId(unidadeId),
         if (_cleanId(convenioId) != null) 'convenio': _cleanId(convenioId),

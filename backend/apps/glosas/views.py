@@ -51,12 +51,16 @@ except ImportError:  # pragma: no cover - fallback defensivo
 from .models import Glosa, MotivoGlosa
 from .serializers import (
     AcaoEmLoteSerializer,
+    ContaPorMotivoSerializer,
+    GestaoKpisSerializer,
     GlosaHistoricoSerializer,
     GlosaListSerializer,
     GlosaSerializer,
     GlosaUpdateSerializer,
     MotivoGlosaSerializer,
+    ParetoMotivoSerializer,
 )
+from .services.gestao_pareto import contas_por_motivo, kpis_gestao, pareto_motivos
 
 
 def _parse_decimal_param(raw_value: str, param_name: str) -> Decimal:
@@ -432,3 +436,104 @@ class GlosaViewSet(viewsets.ModelViewSet):
                 "por_operadora": por_operadora,
             }
         )
+
+    # ------------------------------------------------------------------
+    # Feature 013 — Gestão de Glosas: KPIs + drill-down Pareto
+    # ------------------------------------------------------------------
+
+    def _obter_unidade_id(self) -> str:
+        unidade_id = self.request.query_params.get("unidade_id")
+        if not unidade_id:
+            raise serializers.ValidationError(
+                {"unidade_id": "O parâmetro unidade_id é obrigatório."}
+            )
+        return unidade_id
+
+    @action(detail=False, methods=["get"], url_path="gestao")
+    def gestao(self, request):
+        """GET /api/v1/glosas/gestao/ — KPIs macro de gestão de glosas."""
+        unidade_id = self._obter_unidade_id()
+
+        qs = Glosa.objects.filter(
+            Q(conta__unidade_id=unidade_id) | Q(item__conta__unidade_id=unidade_id)
+        )
+
+        competencia = request.query_params.get("competencia")
+        data_inicio = request.query_params.get("data_inicio")
+        data_fim = request.query_params.get("data_fim")
+        if competencia:
+            from apps.contas.services.parser_competencia import competencia_range
+
+            inicio, fim = competencia_range(competencia)
+            qs = qs.filter(data_glosa__range=(inicio, fim))
+        if data_inicio:
+            qs = qs.filter(data_glosa__gte=data_inicio)
+        if data_fim:
+            qs = qs.filter(data_glosa__lte=data_fim)
+
+        dados = kpis_gestao(qs)
+        serializer = GestaoKpisSerializer(dados)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=["get"], url_path="gestao/pareto")
+    def gestao_pareto(self, request):
+        """GET /api/v1/glosas/gestao/pareto/ — Pareto agrupado por motivo."""
+        unidade_id = self._obter_unidade_id()
+
+        qs = Glosa.objects.filter(
+            Q(conta__unidade_id=unidade_id) | Q(item__conta__unidade_id=unidade_id)
+        )
+
+        competencia = request.query_params.get("competencia")
+        data_inicio = request.query_params.get("data_inicio")
+        data_fim = request.query_params.get("data_fim")
+        if competencia:
+            from apps.contas.services.parser_competencia import competencia_range
+
+            inicio, fim = competencia_range(competencia)
+            qs = qs.filter(data_glosa__range=(inicio, fim))
+        if data_inicio:
+            qs = qs.filter(data_glosa__gte=data_inicio)
+        if data_fim:
+            qs = qs.filter(data_glosa__lte=data_fim)
+
+        dados = pareto_motivos(qs)
+
+        # Paginação compatível com lista Python (PageNumberPagination).
+        from rest_framework.pagination import PageNumberPagination
+
+        paginator = PageNumberPagination()
+        paginator.page_size = int(request.query_params.get("page_size", 50))
+        page = paginator.paginate_queryset(dados, request, view=self)
+        if page is not None:
+            serializer = ParetoMotivoSerializer(page, many=True)
+            return paginator.get_paginated_response(serializer.data)
+
+        serializer = ParetoMotivoSerializer(dados, many=True)
+        return Response(serializer.data)
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"gestao/pareto/(?P<codigo_motivo>[^/.]+)/contas",
+    )
+    def contas_por_motivo(self, request, codigo_motivo=None):
+        """GET /api/v1/glosas/gestao/pareto/{codigo_motivo}/contas/ — drill-down."""
+        unidade_id = self._obter_unidade_id()
+
+        dados = contas_por_motivo(codigo_motivo, unidade_id)
+        contas = dados["contas"]
+
+        # Paginação por cursor (CONST-011) — dados são lista Python,
+        # usa PageNumberPagination compatível com listas.
+        from rest_framework.pagination import PageNumberPagination
+
+        paginator = PageNumberPagination()
+        paginator.page_size = int(request.query_params.get("page_size", 50))
+        page = paginator.paginate_queryset(contas, request, view=self)
+        if page is not None:
+            serializer = ContaPorMotivoSerializer(page, many=True)
+            return paginator.get_paginated_response(serializer.data)
+
+        serializer = ContaPorMotivoSerializer(contas, many=True)
+        return Response(serializer.data)

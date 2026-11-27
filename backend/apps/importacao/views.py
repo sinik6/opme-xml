@@ -32,6 +32,7 @@ try:
         IsActiveAuthenticated,
         IsFaturamentoOuAdminOrReadOnly,
         PodeImportar,
+        OwnerScopedMixin,
         filtrar_queryset_por_unidade,
         validar_acesso_unidade,
     )
@@ -62,6 +63,18 @@ except ImportError:  # pragma: no cover
                 and getattr(user, "ativo", True)
                 and user.pode_importar()
             )
+
+    class OwnerScopedMixin:
+        owner_lookup: str = "owner"
+
+        def get_queryset(self):
+            qs = super().get_queryset()
+            if not is_active_authenticated(self.request.user):
+                return qs.none()
+            return qs.filter(**{self.owner_lookup: self.request.user})
+
+        def perform_create(self, serializer):
+            serializer.save(owner=self.request.user)
 
     def validar_acesso_unidade(user, unidade_or_id):
         unidade_id = getattr(unidade_or_id, "pk", unidade_or_id)
@@ -157,6 +170,7 @@ class ImportacaoUploadView(viewsets.GenericViewSet):
                 tamanho_bytes=file.size,
                 status=StatusImportacao.RECEBIDO,
                 usuario=request.user,
+                owner=request.user,
             )
             importacao.arquivo_original.save(file.name, file, save=True)
             _disparar_task_importacao(tipo_arquivo, str(importacao.id))
@@ -175,7 +189,7 @@ class ImportacaoUploadView(viewsets.GenericViewSet):
         )
 
 
-class ImportacaoViewSet(viewsets.ReadOnlyModelViewSet):
+class ImportacaoViewSet(OwnerScopedMixin, viewsets.ReadOnlyModelViewSet):
     queryset = ArquivoImportacao.objects.select_related("unidade", "convenio", "usuario").all()
     permission_classes = (IsActiveAuthenticated,)
     filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
@@ -188,9 +202,6 @@ class ImportacaoViewSet(viewsets.ReadOnlyModelViewSet):
         if self.action == "list":
             return ArquivoImportacaoListSerializer
         return ArquivoImportacaoSerializer
-
-    def get_queryset(self):
-        return filtrar_queryset_por_unidade(self.queryset, self.request.user, "unidade")
 
     @action(detail=True, methods=["get"])
     def erros(self, request, pk=None):
@@ -212,7 +223,7 @@ class ImportacaoViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data.get("conferencia", {}))
 
 
-class MapeamentoColunaViewSet(viewsets.ModelViewSet):
+class MapeamentoColunaViewSet(OwnerScopedMixin, viewsets.ModelViewSet):
     queryset = MapeamentoColuna.objects.select_related("unidade", "convenio").all()
     serializer_class = MapeamentoColunaSerializer
     permission_classes = (IsActiveAuthenticated, IsFaturamentoOuAdminOrReadOnly)
@@ -221,9 +232,6 @@ class MapeamentoColunaViewSet(viewsets.ModelViewSet):
     search_fields = ("nome",)
     ordering_fields = ("criado_em", "nome")
     ordering = ("-criado_em", "-id")
-
-    def get_queryset(self):
-        return filtrar_queryset_por_unidade(self.queryset, self.request.user, "unidade")
 
     def perform_create(self, serializer):
         unidade = serializer.validated_data["unidade"]
@@ -237,7 +245,7 @@ class MapeamentoColunaViewSet(viewsets.ModelViewSet):
                     tipo_arquivo=serializer.validated_data["tipo_arquivo"],
                     ativo=True,
                 ).update(ativo=False)
-            serializer.save()
+            serializer.save(owner=self.request.user)
 
     def perform_update(self, serializer):
         instance = self.get_object()

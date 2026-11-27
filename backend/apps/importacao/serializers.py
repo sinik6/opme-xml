@@ -17,6 +17,7 @@ class ArquivoImportacaoSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     tipo_arquivo_display = serializers.CharField(source="get_tipo_arquivo_display", read_only=True)
     usuario_nome = serializers.CharField(source="usuario.get_full_name", read_only=True)
+    owner_nome = serializers.CharField(source="owner.get_full_name", read_only=True, default="")
     progresso_percentual = serializers.SerializerMethodField()
     conferencia = serializers.SerializerMethodField()
 
@@ -51,6 +52,8 @@ class ArquivoImportacaoSerializer(serializers.ModelSerializer):
             "linhas_sem_justificativa",
             "usuario",
             "usuario_nome",
+            "owner",
+            "owner_nome",
             "criado_em",
             "iniciado_em",
             "concluido_em",
@@ -77,6 +80,7 @@ class ArquivoImportacaoSerializer(serializers.ModelSerializer):
             "linhas_sem_rrg",
             "linhas_sem_justificativa",
             "usuario",
+            "owner",
             "criado_em",
             "iniciado_em",
             "concluido_em",
@@ -168,6 +172,7 @@ class ArquivoImportacaoListSerializer(serializers.ModelSerializer):
     unidade_nome = serializers.CharField(source="unidade.nome", read_only=True)
     convenio_nome = serializers.CharField(source="convenio.nome", read_only=True, default=None)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
+    owner_nome = serializers.CharField(source="owner.get_full_name", read_only=True, default="")
     progresso_percentual = serializers.SerializerMethodField()
 
     class Meta:
@@ -188,6 +193,8 @@ class ArquivoImportacaoListSerializer(serializers.ModelSerializer):
             "linhas_erro",
             "soma_valor_processado",
             "soma_valor_glosa",
+            "owner",
+            "owner_nome",
             "progresso_percentual",
             "criado_em",
         )
@@ -228,6 +235,7 @@ class MapeamentoColunaSerializer(serializers.ModelSerializer):
     unidade_nome = serializers.CharField(source="unidade.nome", read_only=True)
     convenio_nome = serializers.CharField(source="convenio.nome", read_only=True, default=None)
     tipo_arquivo_display = serializers.CharField(source="get_tipo_arquivo_display", read_only=True)
+    owner_nome = serializers.CharField(source="owner.get_full_name", read_only=True, default="")
 
     class Meta:
         model = MapeamentoColuna
@@ -241,11 +249,13 @@ class MapeamentoColunaSerializer(serializers.ModelSerializer):
             "tipo_arquivo_display",
             "nome",
             "ativo",
+            "owner",
+            "owner_nome",
             "mapeamento",
             "criado_em",
             "atualizado_em",
         )
-        read_only_fields = ("id", "criado_em", "atualizado_em")
+        read_only_fields = ("id", "criado_em", "atualizado_em", "owner")
 
     def validate_mapeamento(self, value):
         """Garante que todos os campos obrigatórios estão mapeados."""
