@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -91,7 +91,7 @@ class FilterChipGroup extends ConsumerWidget {
             return FilterChip(
               avatar: option.icon != null && !isSelected
                   ? monochromeIcon(
-                      icon: option.icon,
+                      icon: option.icon!,
                       context: context,
                       size: 15,
                     )
