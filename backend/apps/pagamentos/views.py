@@ -1,6 +1,5 @@
 from decimal import Decimal
 
-from django.db import transaction
 from django.db.models import Count, Sum
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status, viewsets
@@ -10,9 +9,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.contas.models import ContaMedica
-from apps.pagamentos.services.matriz_competencias import (
-    convenio_padrao_serpram,
-    montar_matriz_competencias,
+from apps.pagamentos.models import RecebimentoConvenio
+from apps.pagamentos.serializers import (
+    MatrizCompetenciasSerializer,
+    RecebimentoConvenioSerializer,
+    RecebimentoConvenioCreateSerializer,
 )
 
 try:
@@ -47,30 +48,14 @@ except ImportError:  # pragma: no cover - fallback defensivo
             raise PermissionDenied("Sem permissão para esta unidade.")
 
 
-from .models import Pagamento, PrevisaoPagamento
-from .serializers import (
-    MatrizCompetenciasSerializer,
-    PagamentoCreateSerializer,
-    PagamentoSerializer,
-    PrevisaoPagamentoSerializer,
-)
-
-
-def _sincronizar_valor_pago_conta(conta_id) -> None:
-    """Recalcula e persiste atomicamente `conta.valor_pago` via agregação SQL `Sum`."""
-    if not conta_id:
-        return
-    conta = ContaMedica.objects.select_for_update().get(pk=conta_id)
-    total_pago = Pagamento.objects.filter(conta_id=conta_id).aggregate(s=Sum("valor_pago"))[
-        "s"
-    ] or Decimal("0.00")
-    conta.valor_pago = total_pago
-    conta.save(update_fields=["valor_pago", "atualizado_em"])
-
-
-class PagamentoViewSet(viewsets.ModelViewSet):
+class RecebimentoConvenioViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Recebimentos do convênio SERVIR - read-only.
+    Não há criação manual - recebimentos derivam da ingestão automatizada de arquivos.
+    Baseado na competência dos dados importados (ex: importei dados do mês 1 -> referência 01/2026).
+    """
     lookup_value_regex = r"[0-9a-fA-F-]{32,36}"
-    queryset = Pagamento.objects.select_related(
+    queryset = RecebimentoConvenio.objects.select_related(
         "conta__unidade", "conta__convenio", "usuario"
     ).all()
     permission_classes = (IsAuthenticated, IsFaturamentoOuAdminOrReadOnly)
@@ -82,13 +67,9 @@ class PagamentoViewSet(viewsets.ModelViewSet):
         "conta__numero_conta",
         "conta__numero_guia",
     )
-    ordering_fields = ("data_pagamento", "valor_pago", "criado_em")
-    ordering = ("-data_pagamento", "-id")
-
-    def get_serializer_class(self):
-        if self.action == "create":
-            return PagamentoCreateSerializer
-        return PagamentoSerializer
+    ordering_fields = ("data_recebimento", "valor_recebido", "criado_em")
+    ordering = ("-data_recebimento", "-id")
+    serializer_class = RecebimentoConvenioSerializer
 
     def get_queryset(self):
         qs = filtrar_queryset_por_unidade(self.queryset, self.request.user, "conta__unidade")
@@ -108,84 +89,44 @@ class PagamentoViewSet(viewsets.ModelViewSet):
         data_inicio = self.request.query_params.get("data_inicio")
         data_fim = self.request.query_params.get("data_fim")
         if data_inicio:
-            qs = qs.filter(data_pagamento__gte=data_inicio)
+            qs = qs.filter(data_recebimento__gte=data_inicio)
         if data_fim:
-            qs = qs.filter(data_pagamento__lte=data_fim)
+            qs = qs.filter(data_recebimento__lte=data_fim)
+
+        competencia = self.request.query_params.get("competencia")
+        if competencia:
+            qs = qs.filter(conta__competencia=competencia)
 
         return qs
-
-    def create(self, request, *args, **kwargs):
-        self.check_permissions(request)
-        conta_id = request.data.get("conta")
-        if conta_id:
-            from apps.contas.models import ContaMedica
-
-            conta = ContaMedica.objects.filter(pk=conta_id).first()
-            if conta:
-                validar_acesso_unidade(request.user, conta.unidade_id)
-        from rest_framework.exceptions import MethodNotAllowed
-
-        raise MethodNotAllowed(
-            "POST",
-            detail="Criação manual de pagamentos descontinuada. Pagamentos devem derivar da ingestão automatizada de arquivos.",
-        )
-
-    def perform_create(self, serializer):
-        conta = serializer.validated_data["conta"]
-        validar_acesso_unidade(self.request.user, conta.unidade_id)
-
-        with transaction.atomic():
-            pagamento = serializer.save(usuario=self.request.user)
-            pagamento._history_user = self.request.user
-            _sincronizar_valor_pago_conta(conta.id)
-
-    def perform_update(self, serializer):
-        old_conta = serializer.instance.conta
-        validar_acesso_unidade(self.request.user, old_conta.unidade_id)
-
-        new_conta = serializer.validated_data.get("conta", old_conta)
-        if new_conta.id != old_conta.id:
-            validar_acesso_unidade(self.request.user, new_conta.unidade_id)
-
-        with transaction.atomic():
-            serializer.instance._history_user = self.request.user
-            serializer.save()
-            _sincronizar_valor_pago_conta(new_conta.id)
-            if new_conta.id != old_conta.id:
-                _sincronizar_valor_pago_conta(old_conta.id)
-
-    def perform_destroy(self, instance: Pagamento):
-        conta_id = instance.conta_id
-        validar_acesso_unidade(self.request.user, instance.conta.unidade_id)
-
-        with transaction.atomic():
-            instance._history_user = self.request.user
-            instance.delete()
-            _sincronizar_valor_pago_conta(conta_id)
 
     @action(detail=False, methods=["get"])
     def resumo(self, request):
         qs = self.get_queryset()
         return Response(
             {
-                "total_pagamentos": qs.count(),
-                "valor_total": str(qs.aggregate(s=Sum("valor_pago"))["s"] or Decimal("0.00")),
+                "total_recebimentos": qs.count(),
+                "valor_total": str(qs.aggregate(s=Sum("valor_recebido"))["s"] or Decimal("0.00")),
                 "por_unidade": list(
                     qs.values("conta__unidade__nome").annotate(
-                        total=Sum("valor_pago"), count=Count("id")
+                        total=Sum("valor_recebido"), count=Count("id")
                     )
+                ),
+                "por_competencia": list(
+                    qs.values("conta__competencia").annotate(
+                        total=Sum("valor_recebido"), count=Count("id")
+                    ).order_by("-conta__competencia")
                 ),
             }
         )
 
     @action(detail=False, methods=["get"], url_path="matriz-competencias")
     def matriz_competencias(self, request):
-        """Matriz de competências do convênio Serpram (Feature 017).
+        """
+        Matriz de competências do convênio SERVIR.
 
-        GET /api/v1/pagamentos/matriz-competencias/?convenio=serpram&unidade_id=<uuid>
+        GET /api/v1/recebimentos/matriz-competencias/?unidade_id=<uuid>
 
         Query params:
-          - convenio (opcional): nome do convênio; default Serpram.
           - unidade_id (obrigatório, CONST-012): unidade de isolamento.
         Sem unidade_id -> 400 UNIDADE_OBRIGATORIA.
         """
@@ -196,77 +137,37 @@ class PagamentoViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        convenio = request.query_params.get("convenio") or convenio_padrao_serpram()
-        dados = montar_matriz_competencias(unidade_id=unidade_id, convenio=convenio)
-        serializer = MatrizCompetenciasSerializer(dados, many=True)
-        return Response(serializer.data)
+        # Agrupar por competência dos dados importados
+        from django.db.models import Sum, Count
+        qs = self.get_queryset().filter(conta__unidade_id=unidade_id)
 
+        dados = qs.values("conta__competencia").annotate(
+            contas_importadas=Count("conta", distinct=True),
+            valor_apresentado_total=Sum("conta__valor_apresentado"),
+            valor_recebido_total=Sum("valor_recebido"),
+            recebimentos_count=Count("id"),
+        ).order_by("-conta__competencia")
 
-class PrevisaoPagamentoViewSet(viewsets.ModelViewSet):
-    lookup_value_regex = r"[0-9a-fA-F-]{32,36}"
-    queryset = PrevisaoPagamento.objects.select_related(
-        "conta__unidade", "conta__convenio", "pagamento_realizado"
-    ).all()
-    serializer_class = PrevisaoPagamentoSerializer
-    permission_classes = (IsAuthenticated, IsFaturamentoOuAdminOrReadOnly)
-    filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
-    filterset_fields = ("conta", "conta__unidade", "conta__convenio", "realizada")
-    search_fields = ("descricao", "conta__numero_conta", "conta__numero_guia")
-    ordering_fields = ("data_prevista", "valor_previsto", "criado_em")
-    ordering = ("data_prevista", "-id")
-
-    def get_queryset(self):
-        qs = filtrar_queryset_por_unidade(self.queryset, self.request.user, "conta__unidade")
-
-        unidade = self.request.query_params.get("unidade")
-        if unidade:
-            qs = qs.filter(conta__unidade_id=unidade)
-
-        convenio = self.request.query_params.get("convenio")
-        if convenio:
-            qs = qs.filter(conta__convenio_id=convenio)
-
-        conta = self.request.query_params.get("conta")
-        if conta:
-            qs = qs.filter(conta_id=conta)
-
-        return qs
-
-    def _validar_pagamento_realizado(self, conta, pagamento_realizado) -> None:
-        if pagamento_realizado is None:
-            return
-        validar_acesso_unidade(self.request.user, pagamento_realizado.conta.unidade_id)
-        if pagamento_realizado.conta_id != conta.id:
-            raise serializers.ValidationError(
-                {"pagamento_realizado": ["O pagamento informado não pertence à conta selecionada."]}
+        resultado = []
+        for item in dados:
+            competencia = item["conta__competencia"] or "Não informada"
+            valor_apresentado = item["valor_apresentado_total"] or Decimal("0.00")
+            valor_recebido = item["valor_recebido_total"] or Decimal("0.00")
+            pendente = valor_apresentado - valor_recebido
+            pct_recebido = (
+                round(float(valor_recebido / valor_apresentado * 100), 2)
+                if valor_apresentado > Decimal("0.00")
+                else 0.0
             )
+            resultado.append({
+                "competencia": competencia,
+                "contas_importadas": item["contas_importadas"],
+                "valor_apresentado": str(valor_apresentado),
+                "valor_recebido": str(valor_recebido),
+                "valor_pendente": str(pendente),
+                "percentual_recebido": pct_recebido,
+                "recebimentos_count": item["recebimentos_count"],
+            })
 
-    def perform_create(self, serializer):
-        conta = serializer.validated_data["conta"]
-        validar_acesso_unidade(self.request.user, conta.unidade_id)
-        self._validar_pagamento_realizado(
-            conta, serializer.validated_data.get("pagamento_realizado")
-        )
-        with transaction.atomic():
-            serializer.save()
-
-    def perform_update(self, serializer):
-        old_conta = serializer.instance.conta
-        validar_acesso_unidade(self.request.user, old_conta.unidade_id)
-
-        new_conta = serializer.validated_data.get("conta", old_conta)
-        if new_conta.id != old_conta.id:
-            validar_acesso_unidade(self.request.user, new_conta.unidade_id)
-
-        pagamento_realizado = serializer.validated_data.get(
-            "pagamento_realizado", serializer.instance.pagamento_realizado
-        )
-        self._validar_pagamento_realizado(new_conta, pagamento_realizado)
-
-        with transaction.atomic():
-            serializer.save()
-
-    def perform_destroy(self, instance: PrevisaoPagamento):
-        validar_acesso_unidade(self.request.user, instance.conta.unidade_id)
-        with transaction.atomic():
-            instance.delete()
+        serializer = MatrizCompetenciasSerializer(resultado, many=True)
+        return Response(serializer.data)

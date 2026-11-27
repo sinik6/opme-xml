@@ -71,6 +71,9 @@ class ContaMedica(models.Model):
     data_alta = models.DateField(_('data de alta'), null=True, blank=True)
     data_envio = models.DateField(_('data de envio'), null=True, blank=True)
     competencia = models.CharField(_('competência (MM/AAAA)'), max_length=7, blank=True, db_index=True)
+    referencia_recebimento = models.CharField(
+        _('referência de recebimento (MM/AAAA)'), max_length=7, blank=True, null=True, db_index=True
+    )
     status_conta = models.CharField(
         _('status da conta'),
         max_length=20,

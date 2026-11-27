@@ -3,7 +3,7 @@ from typing import Any
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import AnexosGlosa, Glosa, MotivoGlosa, StatusGlosa
+from .models import Glosa, MotivoGlosa, StatusGlosa
 
 
 class MotivoGlosaSerializer(serializers.ModelSerializer):
@@ -25,14 +25,11 @@ class MotivoGlosaSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "criado_em", "atualizado_em")
 
 
-class AnexosGlosaSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = AnexosGlosa
-        fields = ("id", "arquivo", "nome_original", "tipo", "enviado_por", "criado_em")
-        read_only_fields = ("id", "criado_em")
-
-
 class GlosaSerializer(serializers.ModelSerializer):
+    """
+    Glosa read-only - sem campos de ação (justificativa, recurso, anexos, usuario_responsavel).
+    Apenas para consulta e relatórios (INV-01).
+    """
     item_codigo = serializers.CharField(source="item.codigo_item", read_only=True, default="")
     item_descricao = serializers.CharField(source="item.descricao", read_only=True, default="")
     conta_numero = serializers.CharField(source="conta.numero_conta", read_only=True, default="")
@@ -45,11 +42,6 @@ class GlosaSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     glosa_liquida = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
     percentual_recuperacao = serializers.FloatField(read_only=True)
-    anexos = serializers.SerializerMethodField()
-    anexos_arquivos = AnexosGlosaSerializer(many=True, read_only=True)
-    usuario_responsavel_nome = serializers.CharField(
-        source="usuario_responsavel.get_full_name", read_only=True, default=""
-    )
 
     class Meta:
         model = Glosa
@@ -71,36 +63,19 @@ class GlosaSerializer(serializers.ModelSerializer):
             "descricao_motivo",
             "status",
             "status_display",
-            "justificativa",
-            "justificativa_operadora",
             "valor_recuperado",
             "glosa_liquida",
             "percentual_recuperacao",
-            "data_recurso",
-            "data_resposta",
-            "usuario_responsavel",
-            "usuario_responsavel_nome",
-            "anexos",
-            "anexos_arquivos",
             "criado_em",
             "atualizado_em",
         )
         read_only_fields = (
             "id",
-            "anexos",
-            "anexos_arquivos",
             "criado_em",
             "atualizado_em",
             "glosa_liquida",
             "percentual_recuperacao",
         )
-
-    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
-    def get_anexos(self, obj: Glosa) -> list[Any]:
-        arquivos = list(obj.anexos_arquivos.all())
-        if arquivos:
-            return list(AnexosGlosaSerializer(arquivos, many=True, context=self.context).data)
-        return obj.anexos if isinstance(obj.anexos, list) else []
 
 
 class GlosaListSerializer(serializers.ModelSerializer):
@@ -132,72 +107,15 @@ class GlosaListSerializer(serializers.ModelSerializer):
             "descricao_motivo",
             "status",
             "status_display",
-            "justificativa",
             "valor_recuperado",
             "glosa_liquida",
-            "data_recurso",
-            "data_resposta",
-            "usuario_responsavel",
             "criado_em",
         )
         read_only_fields = ("id", "glosa_liquida", "criado_em")
 
 
-class GlosaUpdateSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Glosa
-        fields = (
-            "status",
-            "justificativa",
-            "valor_recuperado",
-            "data_recurso",
-            "data_resposta",
-            "usuario_responsavel",
-            "anexos",
-        )
-
-    def validate(self, data):
-        novo_status = data.get("status")
-        justificativa = data.get(
-            "justificativa",
-            self.instance.justificativa if self.instance is not None else "",
-        )
-        if (
-            novo_status in [StatusGlosa.NAO_ACEITA, StatusGlosa.EM_RECURSO]
-            and not (justificativa or "").strip()
-        ):
-            raise serializers.ValidationError(
-                {
-                    "justificativa": 'Justificativa é obrigatória para status "Não Aceita" ou "Em Recurso".'
-                }
-            )
-        if novo_status in [StatusGlosa.ACEITA] and not (justificativa or "").strip():
-            raise serializers.ValidationError(
-                {"justificativa": "Justificativa é obrigatória ao aceitar a glosa."}
-            )
-        return data
-
-
-class AcaoEmLoteSerializer(serializers.Serializer):
-    ids = serializers.ListField(child=serializers.UUIDField(), min_length=1)
-    status = serializers.ChoiceField(choices=StatusGlosa.choices)
-    justificativa = serializers.CharField(required=False, allow_blank=True, default="")
-    usuario_responsavel = serializers.IntegerField(required=False, allow_null=True)
-
-    def validate(self, data):
-        if (
-            data["status"]
-            in [
-                StatusGlosa.NAO_ACEITA,
-                StatusGlosa.EM_RECURSO,
-                StatusGlosa.ACEITA,
-            ]
-            and not (data.get("justificativa") or "").strip()
-        ):
-            raise serializers.ValidationError(
-                {"justificativa": "Justificativa é obrigatória para este status."}
-            )
-        return data
+# GlosaUpdateSerializer, AcaoEmLoteSerializer REMOVIDOS - Glosa é read-only (INV-01)
+# Não há endpoints para atualizar status, justificativa, valor_recuperado manualmente
 
 
 class GlosaHistoricoSerializer(serializers.Serializer):
@@ -210,7 +128,6 @@ class GlosaHistoricoSerializer(serializers.Serializer):
     history_user_nome = serializers.SerializerMethodField()
     status = serializers.CharField(read_only=True)
     valor_recuperado = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
-    justificativa = serializers.CharField(read_only=True, default="")
 
     @extend_schema_field(serializers.CharField())
     def get_history_user_nome(self, obj: Any) -> str:
@@ -221,7 +138,7 @@ class GlosaHistoricoSerializer(serializers.Serializer):
 
 
 # ---------------------------------------------------------------------------
-# Serializers de Gestão de Glosas (Feature 013)
+# Serializers de Gestão de Glosas (Feature 013) - APENAS CONSULTA
 # ---------------------------------------------------------------------------
 
 

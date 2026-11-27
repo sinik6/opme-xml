@@ -52,7 +52,7 @@ class ItemContaSerializer(serializers.ModelSerializer):
             "tipo_item_display",
             "classificacao_origem",
             "classificacao_origem_display",
-            "classificacao_score",
+            # "classificacao_score" REMOVIDO - apenas info interna backend/logs (INV-09)
             "classificacao_motivo",
             "registro_anvisa",
             "lote",
@@ -106,7 +106,7 @@ class ItemContaListSerializer(serializers.ModelSerializer):
             "tipo_item_display",
             "classificacao_origem",
             "classificacao_origem_display",
-            "classificacao_score",
+            # "classificacao_score" REMOVIDO - apenas info interna backend/logs (INV-09)
             "classificacao_motivo",
             "quantidade",
             "valor_total",

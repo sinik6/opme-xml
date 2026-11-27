@@ -52,6 +52,12 @@ class MotivoGlosa(models.Model):
 
 
 class Glosa(models.Model):
+    """
+    Glosa read-only pós-importação.
+    Não há endpoints para criar/editar manualmente - apenas consulta e relatórios.
+    Campos de ação (justificativa, recurso, anexos) não editáveis via API - INV-01.
+    Mantidos no modelo para histórico (simple-history) mas não editáveis via API.
+    """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     item = models.ForeignKey(
         "contas.ItemConta",
@@ -83,13 +89,14 @@ class Glosa(models.Model):
         default=StatusGlosa.APLICADA,
         db_index=True,
     )
-    justificativa = models.TextField(_("justificativa do hospital"), blank=True)
-    justificativa_operadora = models.TextField(_("justificativa da operadora"), blank=True)
+    # Campos de ação - mantidos para histórico (simple-history) mas não editáveis via API (INV-01)
+    justificativa = models.TextField(_("justificativa do hospital"), blank=True, editable=False)
+    justificativa_operadora = models.TextField(_("justificativa da operadora"), blank=True, editable=False)
     valor_recuperado = models.DecimalField(
         _("valor recuperado"), max_digits=18, decimal_places=2, default=0
     )
-    data_recurso = models.DateField(_("data do recurso"), null=True, blank=True)
-    data_resposta = models.DateField(_("data da resposta"), null=True, blank=True)
+    data_recurso = models.DateField(_("data do recurso"), null=True, blank=True, editable=False)
+    data_resposta = models.DateField(_("data da resposta"), null=True, blank=True, editable=False)
     usuario_responsavel = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -97,8 +104,9 @@ class Glosa(models.Model):
         blank=True,
         related_name="glosas_responsavel",
         verbose_name=_("usuário responsável"),
+        editable=False,
     )
-    anexos = models.JSONField(_("anexos"), default=list, blank=True)
+    anexos = models.JSONField(_("anexos"), default=list, blank=True, editable=False)
     criado_em = models.DateTimeField(_("criado em"), auto_now_add=True)
     atualizado_em = models.DateTimeField(_("atualizado em"), auto_now=True)
     owner = models.ForeignKey(

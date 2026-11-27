@@ -1,6 +1,5 @@
 from decimal import Decimal, InvalidOperation
 
-from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import Http404
@@ -10,6 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.pagination import PageNumberPagination
 
 try:
     from config.permissions import (
@@ -50,13 +50,10 @@ except ImportError:  # pragma: no cover - fallback defensivo
 
 from .models import Glosa, MotivoGlosa
 from .serializers import (
-    AcaoEmLoteSerializer,
     ContaPorMotivoSerializer,
     GestaoKpisSerializer,
-    GlosaHistoricoSerializer,
     GlosaListSerializer,
     GlosaSerializer,
-    GlosaUpdateSerializer,
     MotivoGlosaSerializer,
     ParetoMotivoSerializer,
 )
@@ -70,21 +67,6 @@ def _parse_decimal_param(raw_value: str, param_name: str) -> Decimal:
         raise serializers.ValidationError({param_name: "Valor decimal inválido."}) from exc
 
 
-def _sincronizar_recuperacao_glosa(glosa: Glosa) -> None:
-    """Sincroniza `ItemConta.valor_recuperado` e `ContaMedica.recalcular_totais()`."""
-    conta_obj = glosa.conta or (glosa.item.conta if glosa.item is not None else None)
-    if glosa.item is not None:
-        total_item_recuperado = glosa.item.glosas.aggregate(s=Sum("valor_recuperado"))[
-            "s"
-        ] or Decimal("0.00")
-        if glosa.item.valor_recuperado != total_item_recuperado:
-            glosa.item.valor_recuperado = total_item_recuperado
-            glosa.item.save(update_fields=["valor_recuperado", "atualizado_em"])
-
-    if conta_obj is not None:
-        conta_obj.recalcular_totais()
-
-
 class MotivoGlosaViewSet(viewsets.ModelViewSet):
     queryset = MotivoGlosa.objects.all()
     serializer_class = MotivoGlosaSerializer
@@ -96,7 +78,11 @@ class MotivoGlosaViewSet(viewsets.ModelViewSet):
     ordering = ("codigo", "-id")
 
 
-class GlosaViewSet(viewsets.ModelViewSet):
+class GlosaViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Glosa read-only - apenas consulta e relatórios (INV-01).
+    Não há endpoints para criar/atualizar/deletar glosas manualmente.
+    """
     lookup_value_regex = r"[0-9a-fA-F-]{32,36}"
     queryset = (
         Glosa.objects.select_related(
@@ -105,9 +91,7 @@ class GlosaViewSet(viewsets.ModelViewSet):
             "item__conta__unidade",
             "item__conta__convenio",
             "motivo",
-            "usuario_responsavel",
         )
-        .prefetch_related("anexos_arquivos")
         .all()
     )
     permission_classes = (IsAuthenticated, IsFaturamentoOuAdminOrReadOnly)
@@ -127,7 +111,6 @@ class GlosaViewSet(viewsets.ModelViewSet):
         "conta__numero_conta",
         "codigo_motivo",
         "descricao_motivo",
-        "justificativa",
     )
     ordering_fields = ("data_glosa", "valor_glosado", "valor_recuperado", "criado_em")
     ordering = ("-criado_em", "-id")
@@ -135,12 +118,6 @@ class GlosaViewSet(viewsets.ModelViewSet):
     def get_serializer_class(self):
         if self.action == "list":
             return GlosaListSerializer
-        if self.action in ["update", "partial_update"]:
-            return GlosaUpdateSerializer
-        if self.action == "historico":
-            return GlosaHistoricoSerializer
-        if self.action in ["acao_em_lote", "acao_em_lote_alias"]:
-            return AcaoEmLoteSerializer
         return GlosaSerializer
 
     def get_queryset(self):
@@ -187,258 +164,8 @@ class GlosaViewSet(viewsets.ModelViewSet):
 
         return qs
 
-    def perform_create(self, serializer):
-        conta = serializer.validated_data.get("conta")
-        item = serializer.validated_data.get("item")
-        if conta is not None:
-            validar_acesso_unidade(self.request.user, conta.unidade_id)
-        if item is not None:
-            validar_acesso_unidade(self.request.user, item.conta.unidade_id)
-        if conta is None and item is None:
-            validar_acesso_unidade(self.request.user, None)
-            raise serializers.ValidationError({"conta": "Informe a conta ou o item da glosa."})
-        if conta is not None and item is not None and item.conta_id != conta.id:
-            raise serializers.ValidationError(
-                {"item": "O item informado não pertence à conta informada."}
-            )
-
-        conta_obj = conta or item.conta
-
-        with transaction.atomic():
-            extra_kwargs = {}
-            if conta is None and conta_obj is not None:
-                extra_kwargs["conta"] = conta_obj
-            glosa = serializer.save(**extra_kwargs)
-            if glosa.valor_recuperado and glosa.valor_recuperado > Decimal("0.00"):
-                _sincronizar_recuperacao_glosa(glosa)
-            elif conta_obj is not None:
-                conta_obj.recalcular_totais()
-
-    def perform_update(self, serializer):
-        instance: Glosa = serializer.instance
-        if instance.conta_id is not None:
-            validar_acesso_unidade(self.request.user, instance.conta.unidade_id)
-        if instance.item_id is not None:
-            validar_acesso_unidade(self.request.user, instance.item.conta.unidade_id)
-        if instance.conta_id is None and instance.item_id is None:
-            validar_acesso_unidade(self.request.user, None)
-
-        valor_recuperado_anterior = instance.valor_recuperado
-        with transaction.atomic():
-            instance._history_user = self.request.user
-            glosa = serializer.save()
-            if (
-                "valor_recuperado" in serializer.validated_data
-                and glosa.valor_recuperado != valor_recuperado_anterior
-            ):
-                _sincronizar_recuperacao_glosa(glosa)
-
-    def perform_destroy(self, instance: Glosa):
-        if instance.conta_id is not None:
-            validar_acesso_unidade(self.request.user, instance.conta.unidade_id)
-        if instance.item_id is not None:
-            validar_acesso_unidade(self.request.user, instance.item.conta.unidade_id)
-        if instance.conta_id is None and instance.item_id is None:
-            validar_acesso_unidade(self.request.user, None)
-        conta_obj = instance.conta or (
-            instance.item.conta if instance.item_id is not None else None
-        )
-        with transaction.atomic():
-            instance._history_user = self.request.user
-            instance.delete()
-            if conta_obj is not None:
-                conta_obj.recalcular_totais()
-
-    def _executar_acao_em_lote(self, request):
-        serializer = AcaoEmLoteSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        unique_ids = list(dict.fromkeys(serializer.validated_data["ids"]))
-        novo_status = serializer.validated_data["status"]
-        justificativa = serializer.validated_data.get("justificativa", "")
-        usuario_id = serializer.validated_data.get("usuario_responsavel")
-
-        usuario = None
-        if usuario_id is not None:
-            UsuarioModel = get_user_model()
-            try:
-                usuario = UsuarioModel.objects.get(id=usuario_id)
-            except UsuarioModel.DoesNotExist as exc:
-                raise serializers.ValidationError(
-                    {"usuario_responsavel": "Usuário responsável não encontrado."}
-                ) from exc
-
-        with transaction.atomic():
-            glosas_locked = list(
-                Glosa.objects.select_for_update(of=("self",))
-                .select_related("conta", "item__conta")
-                .filter(id__in=unique_ids)
-            )
-            if len(glosas_locked) != len(unique_ids):
-                raise Http404("Uma ou mais glosas não foram encontradas.")
-
-            for glosa in glosas_locked:
-                if glosa.conta_id is not None:
-                    validar_acesso_unidade(request.user, glosa.conta.unidade_id)
-                if glosa.item_id is not None:
-                    validar_acesso_unidade(request.user, glosa.item.conta.unidade_id)
-                if glosa.conta_id is None and glosa.item_id is None:
-                    validar_acesso_unidade(request.user, None)
-
-            valor_total = Decimal("0.00")
-            for glosa in glosas_locked:
-                valor_total += glosa.valor_glosado or Decimal("0.00")
-                glosa.status = novo_status
-                update_fields = ["status", "atualizado_em"]
-                if justificativa:
-                    glosa.justificativa = justificativa
-                    update_fields.append("justificativa")
-                if usuario is not None:
-                    glosa.usuario_responsavel = usuario
-                    update_fields.append("usuario_responsavel")
-                glosa._history_user = request.user
-                glosa.save(update_fields=update_fields)
-
-        count = len(glosas_locked)
-        return Response(
-            {
-                "message": f'{count} glosas atualizadas para "{novo_status}"',
-                "quantidade": count,
-                "valor_total": str(valor_total),
-            }
-        )
-
-    @action(detail=False, methods=["post"])
-    def acao_em_lote(self, request):
-        return self._executar_acao_em_lote(request)
-
-    @action(
-        detail=False,
-        methods=["post"],
-        url_path="acao-em-lote",
-        url_name="acao-em-lote-hyphen",
-    )
-    def acao_em_lote_alias(self, request):
-        return self._executar_acao_em_lote(request)
-
-    @action(detail=True, methods=["get"])
-    def historico(self, request, pk=None):
-        glosa = self.get_object()
-        registros = glosa.history.select_related("history_user").order_by(
-            "-history_date", "-history_id"
-        )[:200]
-        serializer = GlosaHistoricoSerializer(registros, many=True)
-        return Response(serializer.data)
-
-    @action(detail=False, methods=["get"])
-    def resumo(self, request):
-        qs = self.get_queryset()
-
-        por_status = qs.values("status").annotate(
-            count=Count("id"),
-            valor_total=Sum("valor_glosado"),
-            valor_recuperado=Sum("valor_recuperado"),
-        )
-
-        por_motivo = (
-            qs.values("motivo__codigo", "motivo__descricao")
-            .annotate(
-                count=Count("id"),
-                valor_total=Sum("valor_glosado"),
-                valor_recuperado=Sum("valor_recuperado"),
-            )
-            .order_by("-valor_total")[:20]
-        )
-
-        por_unidade = qs.values("conta__unidade__nome").annotate(
-            count=Count("id"),
-            valor_total=Sum("valor_glosado"),
-            valor_recuperado=Sum("valor_recuperado"),
-        )
-
-        totais = qs.aggregate(
-            total_glosado=Sum("valor_glosado"),
-            total_recuperado=Sum("valor_recuperado"),
-        )
-
-        return Response(
-            {
-                "total_glosas": qs.count(),
-                "valor_total_glosado": str(totais["total_glosado"] or Decimal("0.00")),
-                "valor_total_recuperado": str(totais["total_recuperado"] or Decimal("0.00")),
-                "por_status": list(por_status),
-                "por_motivo": list(por_motivo),
-                "por_unidade": list(por_unidade),
-            }
-        )
-
-    @action(detail=False, methods=["get"])
-    def analytics(self, request):
-        qs = self.get_queryset()
-
-        totais = qs.aggregate(
-            total_glosado=Sum("valor_glosado"),
-            total_recuperado=Sum("valor_recuperado"),
-        )
-        total_glosado = totais["total_glosado"] or Decimal("0.00")
-        total_recuperado = totais["total_recuperado"] or Decimal("0.00")
-        perda_liquida = total_glosado - total_recuperado
-        taxa_recuperacao = (
-            round(float(total_recuperado / total_glosado * 100), 2)
-            if total_glosado > Decimal("0.00")
-            else 0.0
-        )
-
-        motivos_pareto = list(
-            qs.values("codigo_motivo", "descricao_motivo")
-            .annotate(
-                total_glosado=Sum("valor_glosado"),
-                total_recuperado=Sum("valor_recuperado"),
-                ocorrencias=Count("id"),
-            )
-            .order_by("-total_glosado")[:15]
-        )
-
-        opme_ranking = list(
-            qs.filter(item__tipo_item="opme")
-            .values("item__codigo_item", "item__descricao")
-            .annotate(
-                total_glosado=Sum("valor_glosado"),
-                ocorrencias=Count("id"),
-            )
-            .order_by("-total_glosado")[:15]
-        )
-        for r in opme_ranking:
-            r["codigo_item"] = r.pop("item__codigo_item")
-            r["descricao"] = r.pop("item__descricao")
-
-        por_operadora = list(
-            qs.values("conta__convenio__nome", "conta__convenio__registro_ans")
-            .annotate(
-                total_glosado=Sum("valor_glosado"),
-                total_recuperado=Sum("valor_recuperado"),
-                ocorrencias=Count("id"),
-            )
-            .order_by("-total_glosado")[:15]
-        )
-
-        return Response(
-            {
-                "kpis": {
-                    "total_glosado": str(total_glosado),
-                    "total_recuperado": str(total_recuperado),
-                    "perda_liquida": str(perda_liquida),
-                    "taxa_recuperacao_percentual": taxa_recuperacao,
-                    "total_glosas": qs.count(),
-                },
-                "motivos_pareto": motivos_pareto,
-                "opme_ranking": opme_ranking,
-                "por_operadora": por_operadora,
-            }
-        )
-
     # ------------------------------------------------------------------
-    # Feature 013 — Gestão de Glosas: KPIs + drill-down Pareto
+    # Feature 013 — Gestão de Glosas: KPIs + drill-down Pareto (read-only)
     # ------------------------------------------------------------------
 
     def _obter_unidade_id(self) -> str:
@@ -499,9 +226,6 @@ class GlosaViewSet(viewsets.ModelViewSet):
 
         dados = pareto_motivos(qs)
 
-        # Paginação compatível com lista Python (PageNumberPagination).
-        from rest_framework.pagination import PageNumberPagination
-
         paginator = PageNumberPagination()
         paginator.page_size = int(request.query_params.get("page_size", 50))
         page = paginator.paginate_queryset(dados, request, view=self)
@@ -524,10 +248,6 @@ class GlosaViewSet(viewsets.ModelViewSet):
         dados = contas_por_motivo(codigo_motivo, unidade_id)
         contas = dados["contas"]
 
-        # Paginação por cursor (CONST-011) — dados são lista Python,
-        # usa PageNumberPagination compatível com listas.
-        from rest_framework.pagination import PageNumberPagination
-
         paginator = PageNumberPagination()
         paginator.page_size = int(request.query_params.get("page_size", 50))
         page = paginator.paginate_queryset(contas, request, view=self)
@@ -537,3 +257,141 @@ class GlosaViewSet(viewsets.ModelViewSet):
 
         serializer = ContaPorMotivoSerializer(contas, many=True)
         return Response(serializer.data)
+
+    @action(detail=False, methods=["get"], url_path="itens-mais-glosados")
+    def itens_mais_glosados(self, request):
+        """
+        GET /api/v1/glosas/itens-mais-glosados/
+        Agrupa glosas por codigo_item + descricao, retorna totais por item.
+        Query params: competencia (obrigatório), unidade_id, tipo_item, ordering, page_size, cursor
+        """
+        unidade_id = self._obter_unidade_id()
+        competencia = request.query_params.get("competencia")
+        if not competencia:
+            raise serializers.ValidationError(
+                {"competencia": "O parâmetro competencia (MM/AAAA) é obrigatório."}
+            )
+
+        from apps.contas.services.parser_competencia import competencia_range
+        inicio, fim = competencia_range(competencia)
+
+        qs = Glosa.objects.filter(
+            Q(conta__unidade_id=unidade_id) | Q(item__conta__unidade_id=unidade_id),
+            data_glosa__range=(inicio, fim),
+        )
+
+        tipo_item = request.query_params.get("tipo_item")
+        if tipo_item:
+            qs = qs.filter(item__tipo_item=tipo_item)
+
+        # Agrupar por item
+        from django.db.models import Sum, Count
+        itens = qs.values(
+            "item__codigo_item",
+            "item__descricao",
+            "item__tipo_item",
+            "item__registro_anvisa",
+        ).annotate(
+            qtd_ocorrencias=Count("id"),
+            valor_glosado_total=Sum("valor_glosado"),
+            valor_recuperado_total=Sum("valor_recuperado"),
+        ).order_by("-valor_glosado_total")
+
+        # Contar contas relacionadas distintas
+        for item in itens:
+            contas_count = qs.filter(
+                item__codigo_item=item["item__codigo_item"]
+            ).values("conta").distinct().count()
+            item["contas_relacionadas_count"] = contas_count
+            item["glosa_liquida_total"] = (
+                (item["valor_glosado_total"] or Decimal("0.00")) -
+                (item["valor_recuperado_total"] or Decimal("0.00"))
+            )
+
+        # Paginação
+        page_size = int(request.query_params.get("page_size", 50))
+        paginator = PageNumberPagination()
+        paginator.page_size = page_size
+        page = paginator.paginate_queryset(list(itens), request, view=self)
+        if page is not None:
+            return paginator.get_paginated_response(page)
+
+        return Response({
+            "results": list(itens),
+            "totais": {
+                "total_itens_unicos": len(itens),
+                "total_ocorrencias": sum(i["qtd_ocorrencias"] for i in itens),
+                "valor_glosado_total": str(sum(i["valor_glosado_total"] or Decimal("0.00") for i in itens)),
+                "valor_recuperado_total": str(sum(i["valor_recuperado_total"] or Decimal("0.00") for i in itens)),
+                "glosa_liquida_total": str(sum(i["glosa_liquida_total"] or Decimal("0.00") for i in itens)),
+            }
+        })
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"itens-mais-glosados/(?P<codigo_item>[^/.]+)/contas",
+    )
+    def contas_por_item_glosado(self, request, codigo_item=None):
+        """
+        GET /api/v1/glosas/itens-mais-glosados/{codigo_item}/contas/
+        Lista contas onde aquele item foi glosado.
+        Query params: competencia (obrigatório), unidade_id, page_size, cursor
+        """
+        unidade_id = self._obter_unidade_id()
+        competencia = request.query_params.get("competencia")
+        if not competencia:
+            raise serializers.ValidationError(
+                {"competencia": "O parâmetro competencia (MM/AAAA) é obrigatório."}
+            )
+
+        from apps.contas.services.parser_competencia import competencia_range
+        inicio, fim = competencia_range(competencia)
+
+        qs = Glosa.objects.filter(
+            Q(conta__unidade_id=unidade_id) | Q(item__conta__unidade_id=unidade_id),
+            item__codigo_item=codigo_item,
+            data_glosa__range=(inicio, fim),
+        ).select_related(
+            "conta__unidade",
+            "conta__convenio",
+            "motivo",
+        )
+
+        # Agrupar por conta
+        from django.db.models import Sum, Count, F
+        contas_agrupadas = qs.values(
+            "conta_id",
+            "conta__numero_conta",
+            "conta__numero_guia",
+            "conta__paciente_ref",
+            "conta__unidade__nome",
+            "conta__convenio__nome",
+            "conta__competencia",
+        ).annotate(
+            valor_glosado_total=Sum("valor_glosado"),
+            valor_recuperado_total=Sum("valor_recuperado"),
+            qtd_ocorrencias=Count("id"),
+        ).order_by("-valor_glosado_total")
+
+        for conta in contas_agrupadas:
+            conta["glosa_liquida_total"] = (
+                (conta["valor_glosado_total"] or Decimal("0.00")) -
+                (conta["valor_recuperado_total"] or Decimal("0.00"))
+            )
+
+        paginator = PageNumberPagination()
+        paginator.page_size = int(request.query_params.get("page_size", 50))
+        page = paginator.paginate_queryset(list(contas_agrupadas), request, view=self)
+        if page is not None:
+            return paginator.get_paginated_response(page)
+
+        return Response({
+            "codigo_item": codigo_item,
+            "results": list(contas_agrupadas),
+            "totais": {
+                "total_contas": len(contas_agrupadas),
+                "valor_glosado_total": str(sum(c["valor_glosado_total"] or Decimal("0.00") for c in contas_agrupadas)),
+                "valor_recuperado_total": str(sum(c["valor_recuperado_total"] or Decimal("0.00") for c in contas_agrupadas)),
+            }
+        })

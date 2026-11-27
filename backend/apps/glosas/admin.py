@@ -2,14 +2,7 @@ from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .models import AnexosGlosa, Glosa, MotivoGlosa
-
-
-class AnexosGlosaInline(admin.TabularInline):
-    model = AnexosGlosa
-    extra = 0
-    readonly_fields = ("id", "criado_em")
-    fields = ("nome_original", "tipo", "arquivo", "enviado_por", "criado_em")
+from .models import Glosa, MotivoGlosa
 
 
 @admin.register(MotivoGlosa)
@@ -24,6 +17,10 @@ class MotivoGlosaAdmin(admin.ModelAdmin):
 
 @admin.register(Glosa)
 class GlosaAdmin(admin.ModelAdmin):
+    """
+    Glosa read-only - sem campos de ação (justificativa, recurso, anexos).
+    Apenas para consulta e relatórios (INV-01).
+    """
     list_display = (
         "id",
         "item",
@@ -34,9 +31,6 @@ class GlosaAdmin(admin.ModelAdmin):
         "valor_recuperado",
         "glosa_liquida",
         "data_glosa",
-        "data_recurso",
-        "data_resposta",
-        "usuario_responsavel",
         "criado_em",
     )
     list_filter = (
@@ -51,8 +45,6 @@ class GlosaAdmin(admin.ModelAdmin):
     search_fields = (
         "motivo__codigo",
         "motivo__descricao",
-        "justificativa",
-        "justificativa_operadora",
         "item__codigo_item",
         "item__descricao",
         "item__conta__numero_conta",
@@ -65,34 +57,14 @@ class GlosaAdmin(admin.ModelAdmin):
         "item__conta",
         "item__conta__unidade",
         "item__conta__convenio",
-        "usuario_responsavel",
     )
     date_hierarchy = "data_glosa"
-    inlines = (AnexosGlosaInline,)
     readonly_fields = ("id", "glosa_liquida", "criado_em", "atualizado_em")
 
     fieldsets = (
         ("Identificação", {"fields": ("id", "conta", "item", "motivo", "data_glosa")}),
         ("Valores", {"fields": ("valor_glosado", "valor_recuperado", "glosa_liquida")}),
-        (
-            "Status e Justificativa",
-            {
-                "fields": (
-                    "status",
-                    "justificativa",
-                    "justificativa_operadora",
-                    "usuario_responsavel",
-                )
-            },
-        ),
-        ("Datas do Processo", {"fields": ("data_recurso", "data_resposta")}),
-        (
-            "Anexos JSON",
-            {
-                "fields": ("anexos",),
-                "classes": ("collapse",),
-            },
-        ),
+        ("Status", {"fields": ("status",)}),
         (
             "Auditoria",
             {
@@ -109,3 +81,15 @@ class GlosaAdmin(admin.ModelAdmin):
             return "-"
         url = reverse("admin:contas_contamedica_change", args=[conta.id])
         return format_html('<a href="{}">{}</a>', url, conta.numero_conta)
+
+    def has_add_permission(self, request):
+        """Glosa é read-only - não permite criação manual (INV-01)."""
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        """Glosa é read-only - não permite edição manual (INV-01)."""
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        """Não permite exclusão de glosas."""
+        return False
