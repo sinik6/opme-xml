@@ -77,7 +77,7 @@ def aplicar_regras_dicionario(queryset):
 
     Retorna a quantidade de itens atualizados.
     """
-    from apps.catalogo.models import RegraClassificacao
+    from apps.catalogo.models import RegraClassificacao, TipoRegra
 
     regras = (
         RegraClassificacao.objects.filter(
