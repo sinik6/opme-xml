@@ -1,0 +1,249 @@
+"""Management command: importa o catálogo Servir (CSV) para a classificação OPME.
+
+Popula as Camadas 2 e 3 do motor híbrido:
+  - Camada 2: RegraClassificacao (dicionário dinâmico, match exato por código TUSS)
+  - Camada 3: CatalogoOPME (similarity engine, match fuzzy por descrição)
+
+Uso:
+    python manage.py import_servir_catalogo servir.csv \
+        --codigo-col codigo --desc-col descricao --tipo-col tipo --valor-col valor
+
+SPEC: .specs/import-servir-catalogo/SPEC.md
+"""
+
+import csv
+import io
+import time
+from datetime import date, datetime, timezone
+from decimal import Decimal, InvalidOperation
+from typing import Optional
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from apps.catalogo.models import CatalogoOPME, RegraClassificacao
+from apps.contas.models import TipoItem
+
+# Tipos suportados pela tabela CatalogoOPME.tipo (models.py)
+_CATALOGO_TIPOS_SUPORTADOS = {"opme", "material_comum", "material", "medicamento"}
+
+# Mapeamento CSV tipo -> TipoItem (usado em RegraClassificacao.tipo_resultado)
+_TIPO_MAP = {
+    "opme": TipoItem.OPME.value,
+    "material_comum": TipoItem.MATERIAL_COMUM.value,
+    "material": TipoItem.MATERIAL_COMUM.value,
+    "medicamento": TipoItem.MEDICAMENTO.value,
+    "med": TipoItem.MEDICAMENTO.value,
+    "taxa_diaria": TipoItem.TAXA_DIARIA.value,
+    "taxa": TipoItem.TAXA_DIARIA.value,
+    "agregado_mat_med_opme": TipoItem.AGREGADO_MAT_MED_OPME.value,
+}
+
+
+def _detect_encoding(raw: bytes) -> str:
+    """Detecta encoding do CSV via chardet, com fallback utf-8 -> latin-1."""
+    try:
+        import chardet  # type: ignore
+
+        result = chardet.detect(raw[:8192])
+        if result and result.get("encoding"):
+            return result["encoding"]
+    except Exception:  # pragma: no cover - fallback defensivo
+        pass
+    for enc in ("utf-8", "latin-1"):
+        try:
+            raw.decode(enc)
+            return enc
+        except UnicodeDecodeError:
+            continue
+    return "utf-8"
+
+
+def _parse_decimal_br(valor: str) -> Decimal:
+    """Converte valor monetário pt-BR ('1.234,56') ou ISO ('1234.56') para Decimal."""
+    if not valor:
+        return Decimal("0.00")
+    v = valor.strip().replace("R$", "").strip()
+    if "," in v:
+        v = v.replace(".", "").replace(",", ".")
+    return Decimal(v)
+
+
+def _tipo_catalogo(tipo_item: str) -> Optional[str]:
+    """Converte TipoItem para CatalogoOPME.tipo suportado; None se não suportado."""
+    if tipo_item == TipoItem.OPME.value:
+        return "opme"
+    if tipo_item == TipoItem.MATERIAL_COMUM.value:
+        return "material_comum"
+    if tipo_item == TipoItem.MEDICAMENTO.value:
+        return "medicamento"
+    return None
+
+
+class Command(BaseCommand):
+    help = "Importa o catálogo Servir (CSV) para RegraClassificacao e CatalogoOPME."
+
+    def add_arguments(self, parser):
+        parser.add_argument("arquivo", help="Caminho do arquivo CSV do catálogo Servir.")
+        parser.add_argument("--codigo-col", required=True, help="Coluna do código TUSS.")
+        parser.add_argument("--desc-col", required=True, help="Coluna da descrição.")
+        parser.add_argument("--tipo-col", required=True, help="Coluna do tipo.")
+        parser.add_argument("--valor-col", default=None, help="Coluna do valor (opcional).")
+        parser.add_argument("--batch-size", type=int, default=1000, help="Tamanho do lote (default 1000).")
+        parser.add_argument("--dry-run", action="store_true", help="Apenas reporta contadores, não persiste.")
+
+    def handle(self, *args, **options):
+        arquivo = options["arquivo"]
+        codigo_col = options["codigo_col"]
+        desc_col = options["desc_col"]
+        tipo_col = options["tipo_col"]
+        valor_col = options["valor_col"]
+        batch_size = max(1, options["batch_size"])
+        dry_run = options["dry_run"]
+
+        try:
+            with open(arquivo, "rb") as fh:
+                raw = fh.read()
+        except OSError as exc:
+            raise CommandError(f"Não foi possível ler o arquivo: {arquivo} ({exc})")
+
+        encoding = _detect_encoding(raw)
+        texto = raw.decode(encoding)
+        reader = csv.DictReader(io.StringIO(texto))
+
+        if codigo_col not in (reader.fieldnames or []):
+            raise CommandError(f"Coluna de código '{codigo_col}' não encontrada no CSV.")
+        if desc_col not in (reader.fieldnames or []):
+            raise CommandError(f"Coluna de descrição '{desc_col}' não encontrada no CSV.")
+        if tipo_col not in (reader.fieldnames or []):
+            raise CommandError(f"Coluna de tipo '{tipo_col}' não encontrada no CSV.")
+
+        inicio = time.monotonic()
+        agora = datetime.now(timezone.utc)
+        contadores = {
+            "linhas_lidas": 0, "linhas_ok": 0, "linhas_erro": 0,
+            "regras_criadas": 0, "regras_atualizadas": 0,
+            "catalogo_criados": 0, "catalogo_atualizados": 0,
+            "skipped_sem_codigo": 0, "skipped_tipo_nao_suportado_catalogo": 0,
+        }
+
+        linhas = list(reader)
+        total = len(linhas)
+        for inicio_lote in range(0, total, batch_size):
+            lote = linhas[inicio_lote:inicio_lote + batch_size]
+            regras_para_criar = []
+            regras_para_atualizar = []
+            catalogo_para_criar = []
+            catalogo_para_atualizar = []
+
+            for linha in lote:
+                contadores["linhas_lidas"] += 1
+                codigo = (linha.get(codigo_col) or "").strip()
+                descricao = (linha.get(desc_col) or "").strip()
+                tipo_csv = (linha.get(tipo_col) or "").strip().lower()
+
+                if valor_col:
+                    try:
+                        _parse_decimal_br(linha.get(valor_col) or "")
+                    except (InvalidOperation, ValueError):
+                        contadores["linhas_erro"] += 1
+                        self.stderr.write(f"  valor inválido na linha com código '{codigo}': {linha.get(valor_col)}")
+
+                if not codigo:
+                    contadores["skipped_sem_codigo"] += 1
+                    continue
+
+                tipo_item = _TIPO_MAP.get(tipo_csv, TipoItem.OUTRO.value)
+                regra = RegraClassificacao(
+                    padrao=codigo,
+                    tipo_regra="codigo_exato",
+                    tipo_resultado=tipo_item,
+                    prioridade=100,
+                    ativo=True,
+                    dicionario_dinamico=True,
+                    origem_regra="dicionario_usuario",
+                    descricao=descricao,
+                    criado_em=agora,
+                    atualizado_em=agora,
+                )
+                # Upsert por (padrao, tipo_regra, origem_regra, dicionario_dinamico)
+                existente = (
+                    RegraClassificacao.objects.filter(
+                        padrao=codigo,
+                        tipo_regra="codigo_exato",
+                        origem_regra="dicionario_usuario",
+                        dicionario_dinamico=True,
+                    ).first()
+                )
+                if existente:
+                    regra.id = existente.id
+                    regras_para_atualizar.append(regra)
+                else:
+                    regras_para_criar.append(regra)
+
+                # CatalogoOPME: apenas tipos suportados
+                tipo_cat = _tipo_catalogo(tipo_item)
+                if tipo_cat is None:
+                    contadores["skipped_tipo_nao_suportado_catalogo"] += 1
+                    continue
+
+                entry = CatalogoOPME(
+                    codigo_tuss=codigo,
+                    descricao=descricao,
+                    tipo=tipo_cat,
+                    ativo=True,
+                    vigencia_inicio=date.today(),
+                    palavras_chave=[],
+                    criado_em=agora,
+                    atualizado_em=agora,
+                )
+                cat_existente = CatalogoOPME.objects.filter(codigo_tuss=codigo).first()
+                if cat_existente:
+                    entry.id = cat_existente.id
+                    catalogo_para_atualizar.append(entry)
+                else:
+                    catalogo_para_criar.append(entry)
+
+            if not dry_run:
+                with transaction.atomic():
+                    if regras_para_criar:
+                        RegraClassificacao.objects.bulk_create(regras_para_criar, batch_size=batch_size)
+                    if regras_para_atualizar:
+                        RegraClassificacao.objects.bulk_update(
+                            regras_para_atualizar,
+                            ["tipo_resultado", "prioridade", "ativo", "dicionario_dinamico",
+                             "origem_regra", "descricao", "atualizado_em"],
+                            batch_size=batch_size,
+                        )
+                    if catalogo_para_criar:
+                        CatalogoOPME.objects.bulk_create(catalogo_para_criar, batch_size=batch_size)
+                    if catalogo_para_atualizar:
+                        CatalogoOPME.objects.bulk_update(
+                            catalogo_para_atualizar,
+                            ["descricao", "tipo", "ativo", "vigencia_inicio", "palavras_chave", "atualizado_em"],
+                            batch_size=batch_size,
+                        )
+
+            contadores["regras_criadas"] += len(regras_para_criar)
+            contadores["regras_atualizadas"] += len(regras_para_atualizar)
+            contadores["catalogo_criados"] += len(catalogo_para_criar)
+            contadores["catalogo_atualizados"] += len(catalogo_para_atualizar)
+            contadores["linhas_ok"] += len(lote) - (contadores["skipped_sem_codigo"])
+
+        contadores["tempo_segundos"] = round(time.monotonic() - inicio, 2)
+
+        if not dry_run:
+            try:
+                from apps.catalogo.services.similarity_engine import SimilarityEngine
+
+                SimilarityEngine().invalidate_cache()
+            except Exception:  # pragma: no cover - não deve interromper
+                pass
+
+        self.stdout.write(f"Encoding detectado: {encoding}")
+        for chave, valor in contadores.items():
+            self.stdout.write(f"  {chave}: {valor}")
+        if dry_run:
+            self.stdout.write(self.style.WARNING("dry-run: nenhum dado foi persistido."))
+        else:
+            self.stdout.write(self.style.SUCCESS("Importação concluída com sucesso."))
