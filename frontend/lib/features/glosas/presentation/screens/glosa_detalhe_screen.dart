@@ -321,17 +321,11 @@ class _GlosaDetalheScreenState extends ConsumerState<GlosaDetalheScreen> {
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacingLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: StaggeredEntrance(
           children: [
-            FadeSlideIn(
-              child: _buildHeaderCard(context, g, safeStatus),
-            ),
+            _buildHeaderCard(context, g, safeStatus),
             const SizedBox(height: AppSpacingMd),
-            FadeSlideIn(
-              delay: const Duration(milliseconds: 50),
-              child: _buildKpiRow(context, g),
-            ),
+            _buildKpiRow(context, g),
             const SizedBox(height: AppSpacingLg),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -339,29 +333,17 @@ class _GlosaDetalheScreenState extends ConsumerState<GlosaDetalheScreen> {
                 final leftColumn = Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    FadeSlideIn(
-                      delay: const Duration(milliseconds: 90),
-                      child: _buildMotivoOperadoraCard(context, g),
-                    ),
+                    _buildMotivoOperadoraCard(context, g),
                     if (anexosList.isNotEmpty) ...[
                       const SizedBox(height: AppSpacingLg),
-                      FadeSlideIn(
-                        delay: const Duration(milliseconds: 120),
-                        child: _buildAnexosCard(context, anexosList),
-                      ),
+                      _buildAnexosCard(context, anexosList),
                     ],
                     const SizedBox(height: AppSpacingLg),
-                    FadeSlideIn(
-                      delay: const Duration(milliseconds: 140),
-                      child: _buildTratativaFormCard(context, authState),
-                    ),
+                    _buildTratativaFormCard(context, authState),
                   ],
                 );
 
-                final rightColumn = FadeSlideIn(
-                  delay: const Duration(milliseconds: 160),
-                  child: _buildHistoricoCard(context),
-                );
+                final rightColumn = _buildHistoricoCard(context);
 
                 if (isWide) {
                   return Row(

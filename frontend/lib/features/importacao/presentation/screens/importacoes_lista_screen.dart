@@ -175,6 +175,12 @@ class _ImportacoesListaScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Entrada suave das seções superiores (AC-02) — a tabela entra via
+            // linhas animadas do PaginatedTable.
+            FadeSlideIn(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
             // Cabeçalho interno
             Wrap(
               spacing: AppSpacingMd,
@@ -421,6 +427,9 @@ class _ImportacoesListaScreenState
                 ),
               ),
             ],
+              ],
+              ),
+            ),
 
             const SizedBox(height: AppSpacingMd),
 

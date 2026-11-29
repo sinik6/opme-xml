@@ -303,6 +303,12 @@ class _MapeamentosScreenState extends ConsumerState<MapeamentosScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Entrada suave das seções superiores (AC-02) — a tabela entra via
+            // linhas animadas do PaginatedTable.
+            FadeSlideIn(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
             Wrap(
               spacing: AppSpacingMd,
               runSpacing: AppSpacingSm,
@@ -460,6 +466,9 @@ class _MapeamentosScreenState extends ConsumerState<MapeamentosScreen> {
                 ),
               ),
             ],
+              ],
+              ),
+            ),
 
             const SizedBox(height: AppSpacingMd),
 

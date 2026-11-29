@@ -455,17 +455,11 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacingLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: StaggeredEntrance(
           children: [
-            FadeSlideIn(
-              child: _buildHeaderCard(context, c),
-            ),
+            _buildHeaderCard(context, c),
             const SizedBox(height: AppSpacingMd),
-            FadeSlideIn(
-              delay: const Duration(milliseconds: 45),
-              child: _buildTabNavigationCard(context, totalItensCount),
-            ),
+            _buildTabNavigationCard(context, totalItensCount),
             const SizedBox(height: AppSpacingMd),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),

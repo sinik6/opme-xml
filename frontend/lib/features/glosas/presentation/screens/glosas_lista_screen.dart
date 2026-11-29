@@ -423,33 +423,22 @@ class _GlosasListaScreenState extends ConsumerState<GlosasListaScreen> {
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacingLg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: StaggeredEntrance(
             children: [
               _buildHeaderToolbar(context),
               const SizedBox(height: AppSpacingMd),
-              FadeSlideIn(
-                child: _buildKpiSection(context),
-              ),
+              _buildKpiSection(context),
               const SizedBox(height: AppSpacingMd),
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 60),
-                child: _buildFilterBar(context),
-              ),
+              _buildFilterBar(context),
               if (canEdit && _selectedIds.isNotEmpty) ...[
                 const SizedBox(height: AppSpacingMd),
-                FadeSlideIn(
-                  child: _buildBulkActionBar(context, authState),
-                ),
+                _buildBulkActionBar(context, authState),
               ],
               const SizedBox(height: AppSpacingMd),
               if (_errorMessage != null && _glosas.isEmpty && !_isLoadingGlosas)
                 _buildErrorState(context, cs)
               else
-                FadeSlideIn(
-                  delay: const Duration(milliseconds: 110),
-                  child: _buildGlosasTable(context, canEdit: canEdit),
-                ),
+                _buildGlosasTable(context, canEdit: canEdit),
             ],
           ),
         ),

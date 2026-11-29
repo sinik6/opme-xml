@@ -261,13 +261,26 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
                         ? baseRow.cells.map((cell) {
                             if (cell.onTap != null) return cell;
                             return DataCell(
-                              cell.child,
+                              PaginatedRowEntrance(
+                                index: index,
+                                child: cell.child,
+                              ),
                               placeholder: cell.placeholder,
                               showEditIcon: cell.showEditIcon,
                               onTap: () => widget.onRowTap!(item),
                             );
                           }).toList()
-                        : baseRow.cells;
+                        : baseRow.cells.map((cell) {
+                            return DataCell(
+                              PaginatedRowEntrance(
+                                index: index,
+                                child: cell.child,
+                              ),
+                              placeholder: cell.placeholder,
+                              showEditIcon: cell.showEditIcon,
+                              onTap: cell.onTap,
+                            );
+                          }).toList();
 
                     return DataRow(
                       key: baseRow.key,
@@ -375,18 +388,20 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
         final row = widget.rowBuilder(item, index);
         final isSelected = row.selected || widget.selectedItems.contains(item);
 
-        return Card(
-          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadiusLg),
-            side: BorderSide(
-              color: isSelected ? cs.primary : cs.outlineVariant,
-              width: isSelected ? 1.8 : 1,
+        return PaginatedRowEntrance(
+          index: index,
+          child: Card(
+            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadiusLg),
+              side: BorderSide(
+                color: isSelected ? cs.primary : cs.outlineVariant,
+                width: isSelected ? 1.8 : 1,
+              ),
             ),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadiusLg),
-            onTap: widget.onRowTap != null
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadiusLg),
+              onTap: widget.onRowTap != null
                 ? () => widget.onRowTap!(item)
                 : (row.onSelectChanged != null
                     ? () => row.onSelectChanged!(!isSelected)
@@ -438,7 +453,8 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
               ),
             ),
           ),
-        );
+        ),
+      );
       },
     );
   }

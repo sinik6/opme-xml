@@ -443,34 +443,22 @@ class _ItensBuscaScreenState extends ConsumerState<ItensBuscaScreen> {
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacingLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: StaggeredEntrance(
           children: [
             _buildHeader(context),
             const SizedBox(height: AppSpacingMd),
-            FadeSlideIn(
-              child: _buildSearchAndChipsPanel(context),
-            ),
-            const SizedBox(height: AppSpacingMd),
+            _buildSearchAndChipsPanel(context),
             if (_hasSearched && (_results.isNotEmpty || _tipoBusca != null))
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacingMd),
-                child: FadeSlideIn(
-                  child: _buildSearchMetaBanner(context),
-                ),
+                child: _buildSearchMetaBanner(context),
               ),
             if (queryTrimmed.length < 2 && !_isLoading)
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 60),
-                child: _buildInitialPromptState(context),
-              )
+              _buildInitialPromptState(context)
             else if (_errorMessage != null && _results.isEmpty && !_isLoading)
               _buildErrorState(context, cs)
             else
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 70),
-                child: _buildResultsTable(context),
-              ),
+              _buildResultsTable(context),
           ],
         ),
       ),

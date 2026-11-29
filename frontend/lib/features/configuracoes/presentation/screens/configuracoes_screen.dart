@@ -429,28 +429,22 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacingLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: StaggeredEntrance(
           children: [
             _buildPageHeader(context, authState),
             const SizedBox(height: AppSpacingLg),
             LayoutBuilder(
               builder: (context, constraints) {
                 final twoColumns = constraints.maxWidth >= 1040;
-                final aparenciaCard = FadeSlideIn(
-                  child: _buildAparenciaCard(
-                    context,
-                    themeMode: themeMode,
-                    compactMode: compactMode,
-                    pageSize: pageSize,
-                  ),
+                final aparenciaCard = _buildAparenciaCard(
+                  context,
+                  themeMode: themeMode,
+                  compactMode: compactMode,
+                  pageSize: pageSize,
                 );
-                final conexaoCard = FadeSlideIn(
-                  delay: const Duration(milliseconds: 50),
-                  child: _buildConexaoSaudeCard(
-                    context,
-                    apiUrlOverride: apiUrlOverride,
-                  ),
+                final conexaoCard = _buildConexaoSaudeCard(
+                  context,
+                  apiUrlOverride: apiUrlOverride,
                 );
 
                 if (twoColumns) {
@@ -475,16 +469,10 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
               },
             ),
             const SizedBox(height: AppSpacingLg),
-            FadeSlideIn(
-              delay: const Duration(milliseconds: 100),
-              child: _buildSegurancaContaCard(context, authState),
-            ),
+            _buildSegurancaContaCard(context, authState),
             if (authState.isAdmin) ...[
               const SizedBox(height: AppSpacingLg),
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 140),
-                child: _buildGestaoUsuariosCard(context, authState),
-              ),
+              _buildGestaoUsuariosCard(context, authState),
             ],
           ],
         ),

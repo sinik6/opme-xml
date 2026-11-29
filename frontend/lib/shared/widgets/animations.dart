@@ -39,9 +39,45 @@ CustomTransitionPage<T> buildSmoothTransitionPage<T>({
   );
 }
 
+/// Padrões de duração centralizados do sistema de animação (`SPEC.md` 3.3).
+///
+/// Harmoniza o timing em todo o app para evitar sobreposição de camadas:
+/// rota/entrada de tela `220ms`, cards/seções `180ms`, stagger `60ms`,
+/// interpolação KPI `300ms`, hover `180ms` e shimmer skeleton `1800ms`.
+abstract final class AnimTiming {
+  /// Transição de rota global (fade + slide `220ms`).
+  static const Duration route = Duration(milliseconds: 220);
+  /// Reverso da transição de rota.
+  static const Duration routeReverse = Duration(milliseconds: 160);
+  /// Entrada de card/seção única.
+  static const Duration card = Duration(milliseconds: 180);
+  /// Passo de escalonamento entre itens de `StaggeredEntrance`.
+  static const Duration staggerStep = Duration(milliseconds: 60);
+  /// Teto de delay acumulado do stagger.
+  static const Duration staggerCap = Duration(milliseconds: 300);
+  /// Interpolação de valor numérico/monetário KPI.
+  static const Duration kpi = Duration(milliseconds: 300);
+  /// Hover/press de cartões interativos.
+  static const Duration hover = Duration(milliseconds: 180);
+  /// Loop de shimmer dos skeletons.
+  static const Duration skeleton = Duration(milliseconds: 1800);
+}
+
+/// Respeita a preferência de movimento reduzido do usuário (`UX-04`).
+///
+/// Retorna `true` quando `MediaQuery.disableAnimations` está ativo (Web
+/// `prefers-reduced-motion`/`reduceMotion`), reduzindo o movimento a um fade
+/// curto sem slide para fins de acessibilidade.
+bool _prefersReducedMotion(BuildContext context) {
+  final mq = MediaQuery.maybeOf(context);
+  if (mq == null) return false;
+  return mq.disableAnimations;
+}
+
 /// Animação de entrada reutilizável com fade + slide sutil e suporte a delay cancelável.
 ///
 /// Usa `Curves.easeOutCubic` (180ms) consistente com o design system.
+/// Sob `prefersReducedMotion`, aplica apenas fade (sem slide) (`UX-04`).
 class FadeSlideIn extends StatefulWidget {
   final Widget child;
   final Duration duration;
@@ -98,12 +134,179 @@ class _FadeSlideInState extends State<FadeSlideIn>
 
   @override
   Widget build(BuildContext context) {
+    // `UX-04`: respeita reduceMotion — apenas fade curto, sem slide.
+    if (_prefersReducedMotion(context)) {
+      return FadeTransition(opacity: _opacity, child: widget.child);
+    }
     return FadeTransition(
       opacity: _opacity,
       child: SlideTransition(
         position: _slide,
         child: widget.child,
       ),
+    );
+  }
+}
+
+/// Anima uma lista de filhos em sequência com UM único `AnimationController`,
+/// eliminando `FadeSlideIn` aninhados e a competição de múltiplas camadas de
+/// entrada na carga inicial (`UX-01`, `UX-02`, `UX-03`).
+///
+/// A duração total é escalonada: passo `60ms` entre itens, com teto de `300ms`
+/// (`AnimTiming.staggerCap`). Sob `reduceMotion`, apenas um fade curto é
+/// aplicado (sem slide).
+class StaggeredEntrance extends StatefulWidget {
+  final List<Widget> children;
+  final Duration duration;
+  final Duration step;
+  final Duration maxDelay;
+  final Offset beginOffset;
+  final Curve curve;
+
+  const StaggeredEntrance({
+    super.key,
+    required this.children,
+    this.duration = AnimTiming.card,
+    this.step = AnimTiming.staggerStep,
+    this.maxDelay = AnimTiming.staggerCap,
+    this.beginOffset = const Offset(0, 0.015),
+    this.curve = Curves.easeOutCubic,
+  });
+
+  @override
+  State<StaggeredEntrance> createState() => _StaggeredEntranceState();
+}
+
+class _StaggeredEntranceState extends State<StaggeredEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final total = widget.maxDelay + widget.duration;
+    _controller = AnimationController(vsync: this, duration: total)
+      ..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  double _totalMs() {
+    return (widget.maxDelay.inMilliseconds + widget.duration.inMilliseconds)
+        .toDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.children.length;
+    final totalMs = _totalMs();
+
+    if (count == 0) {
+      return const SizedBox.shrink();
+    }
+
+    if (_prefersReducedMotion(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: widget.children,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(count, (i) {
+        final startMs = i * widget.step.inMilliseconds;
+        final beginFrac = (startMs / totalMs).clamp(0.0, 1.0);
+        final endFrac = ((startMs + widget.duration.inMilliseconds) / totalMs)
+            .clamp(0.0, 1.0);
+        final safeEnd = endFrac < beginFrac ? beginFrac : endFrac;
+        final interval = Interval(beginFrac, safeEnd, curve: widget.curve);
+        return AnimatedBuilder(
+          key: ValueKey('staggered_child_$i'),
+          animation: _controller,
+          builder: (context, child) {
+            final t = interval.transform(_controller.value);
+            return Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(0, widget.beginOffset.dy * (1 - t)),
+                child: child,
+              ),
+            );
+          },
+          child: widget.children[i],
+        );
+      }),
+    );
+  }
+}
+
+/// Animação de entrada por linha de tabela (`AC-03` / `EC-02`).
+///
+/// Fade/slide sutil e escalonado (`passo 60ms`, teto `300ms`) aplicado por
+/// linha, sem interferir na rolagem horizontal/vertical (não reordena viewport;
+/// apenas opacidade/translação local). Sob `reduceMotion`, apenas fade curto.
+class PaginatedRowEntrance extends StatefulWidget {
+  final Widget child;
+  final int index;
+
+  const PaginatedRowEntrance({
+    super.key,
+    required this.child,
+    required this.index,
+  });
+
+  @override
+  State<PaginatedRowEntrance> createState() => _PaginatedRowEntranceState();
+}
+
+class _PaginatedRowEntranceState extends State<PaginatedRowEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    final delayMs =
+        (widget.index * AnimTiming.staggerStep.inMilliseconds)
+            .clamp(0, AnimTiming.staggerCap.inMilliseconds);
+    _controller = AnimationController(vsync: this, duration: AnimTiming.card);
+    final curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    _opacity = Tween<double>(begin: 0, end: 1).animate(curved);
+    _slide = Tween<Offset>(begin: const Offset(0, 0.012), end: Offset.zero)
+        .animate(curved);
+    if (delayMs == 0) {
+      _controller.forward();
+    } else {
+      Future<void>.delayed(Duration(milliseconds: delayMs), () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // `UX-04`: sob reduceMotion, apenas fade curto, sem slide.
+    if (_prefersReducedMotion(context)) {
+      return FadeTransition(opacity: _opacity, child: widget.child);
+    }
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(position: _slide, child: widget.child),
     );
   }
 }

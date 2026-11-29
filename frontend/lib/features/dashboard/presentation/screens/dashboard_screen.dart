@@ -516,10 +516,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             mainAxisSpacing: AppSpacingMd,
             mainAxisExtent: 152,
           ),
-          itemBuilder: (context, idx) => FadeSlideIn(
-            delay: Duration(milliseconds: 35 * idx),
-            child: cards[idx],
-          ),
+          itemBuilder: (context, idx) => cards[idx],
         );
       },
     );

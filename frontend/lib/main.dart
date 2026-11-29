@@ -32,7 +32,7 @@ class OpmeApp extends ConsumerWidget {
       theme: effectiveLightTheme,
       darkTheme: effectiveDarkTheme,
       themeMode: themeMode,
-      themeAnimationDuration: const Duration(milliseconds: 220),
+      themeAnimationDuration: const Duration(milliseconds: 250),
       themeAnimationCurve: Curves.easeOutCubic,
       routerConfig: router,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -42,7 +42,7 @@ class OpmeApp extends ConsumerWidget {
       ],
       builder: (context, child) {
         final mq = MediaQuery.of(context);
-        final clampedScale = mq.textScaler.scale(1.0).clamp(0.85, 1.3);
+        final clampedScale = mq.textScaler.scale(1.0).clamp(0.90, 1.3);
         return MediaQuery(
           data: mq.copyWith(
             textScaler: TextScaler.linear(clampedScale),

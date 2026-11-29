@@ -348,27 +348,18 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacingLg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: StaggeredEntrance(
             children: [
               _buildHeaderToolbar(context),
               const SizedBox(height: AppSpacingMd),
-              FadeSlideIn(
-                child: _buildKpiSection(context),
-              ),
+              _buildKpiSection(context),
               const SizedBox(height: AppSpacingMd),
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 50),
-                child: _buildSearchAndFilters(context),
-              ),
+              _buildSearchAndFilters(context),
               const SizedBox(height: AppSpacingMd),
               if (_errorMessage != null && _contas.isEmpty && !_isLoading)
                 _buildErrorState(context, cs)
               else
-                FadeSlideIn(
-                  delay: const Duration(milliseconds: 100),
-                  child: _buildContasTable(context),
-                ),
+                _buildContasTable(context),
             ],
           ),
         ),
