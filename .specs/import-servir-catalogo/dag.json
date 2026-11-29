@@ -1,0 +1,53 @@
+{
+  "slug": "import-servir-catalogo",
+  "title": "Importação de Catálogo Servir (126k) para Classificação OPME",
+  "stack": ["backend"],
+  "spec_path": ".specs/import-servir-catalogo/SPEC.md",
+  "test_commands": [
+    "cd backend && python -m pytest apps/catalogo/tests/test_import_servir_catalogo.py -q",
+    "cd backend && python -m pytest apps/catalogo/ -q"
+  ],
+  "tasks": [
+    {
+      "id": "TDD-RED-01",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Criar suíte TDD RED em backend/apps/catalogo/tests/test_import_servir_catalogo.py cobrindo AC-01 (importação completa e mapeamento de tipos), AC-02 (match exato Camada 2), AC-03 (match fuzzy Camada 3), AC-04 (dry-run não persiste) e AC-05 (idempotência/upsert)",
+      "depends_on": [],
+      "owned_files": [
+        "backend/apps/catalogo/tests/test_import_servir_catalogo.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+    },
+    {
+      "id": "BUILD-BE-IMPORT",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Adicionar chardet ao requirements.txt e implementar management command import_servir_catalogo (argumentos codigo-col/desc-col/tipo-col/valor-col/batch-size/dry-run, encoding auto-detect, mapeamento de tipos, upsert bulk de RegraClassificacao e CatalogoOPME em lotes atômicos, invalidação de cache do SimilarityEngine)",
+      "depends_on": ["TDD-RED-01"],
+      "owned_files": [
+        "backend/requirements.txt",
+        "backend/apps/catalogo/management/commands/import_servir_catalogo.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+    },
+    {
+      "id": "TDD-GREEN-01",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-green",
+      "summary": "Executar pytest apps/catalogo/tests/test_import_servir_catalogo.py até verde e a suíte de apps/catalogo completa sem novas falhas",
+      "depends_on": ["BUILD-BE-IMPORT"],
+      "owned_files": [],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+    },
+    {
+      "id": "AUDIT-SEC-LGPD",
+      "agent": "04-sec-lgpd-auditor",
+      "phase": "audit",
+      "summary": "Auditoria Zero-Trust: confirmar PII:NONE (catálogo sem dados pessoais), ausência de crash/SSRF no parse de arquivo local e atomicidade por lote sem expor valores sensíveis em logs",
+      "depends_on": ["TDD-GREEN-01"],
+      "owned_files": [],
+      "acceptance_refs": ["AC-01", "AC-04", "AC-05"]
+    }
+  ]
+}
