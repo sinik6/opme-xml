@@ -118,6 +118,28 @@ class GlosaListSerializer(serializers.ModelSerializer):
 # Não há endpoints para atualizar status, justificativa, valor_recuperado manualmente
 
 
+# ---------------------------------------------------------------------------
+# Controle Passivo de Materiais & Glosas - contrato estrito de 5 campos
+# (SPEC controle-passivo-materiais-glosas) - APENAS CONSULTA
+# ---------------------------------------------------------------------------
+
+
+class MaterialGlosaSerializer(serializers.Serializer):
+    """Contrato estrito de 5 campos por item, sem campos de auditoria."""
+
+    codigo_item = serializers.CharField(read_only=True)
+    nome_item = serializers.CharField(read_only=True)
+    valor = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
+    codigo_glosa = serializers.CharField(read_only=True, allow_null=True)
+    valor_glosa = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
+
+
+class MateriaisTotaisSerializer(serializers.Serializer):
+    valor = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
+    valor_glosa = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
+    valor_liquido = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
+
+
 class GlosaHistoricoSerializer(serializers.Serializer):
     history_id = serializers.IntegerField(read_only=True)
     history_date = serializers.DateTimeField(read_only=True)

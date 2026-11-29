@@ -1,8 +1,13 @@
 from decimal import Decimal, InvalidOperation
+import csv
+import io
+
+import openpyxl
 
 from django.db import transaction
-from django.db.models import Count, Q, Sum
-from django.http import Http404
+from django.db.models import Count, Q, Sum, Value, F, OuterRef, Subquery
+from django.db.models.functions import Coalesce
+from django.http import Http404, HttpResponse
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
@@ -54,10 +59,13 @@ from .serializers import (
     GestaoKpisSerializer,
     GlosaListSerializer,
     GlosaSerializer,
+    MaterialGlosaSerializer,
+    MateriaisTotaisSerializer,
     MotivoGlosaSerializer,
     ParetoMotivoSerializer,
 )
 from .services.gestao_pareto import contas_por_motivo, kpis_gestao, pareto_motivos
+from apps.contas.models import ItemConta
 
 
 def _parse_decimal_param(raw_value: str, param_name: str) -> Decimal:
@@ -395,3 +403,141 @@ class GlosaViewSet(viewsets.ReadOnlyModelViewSet):
                 "valor_recuperado_total": str(sum(c["valor_recuperado_total"] or Decimal("0.00") for c in contas_agrupadas)),
             }
         })
+
+    # ------------------------------------------------------------------
+    # Controle Passivo de Materiais & Glosas - contrato estrito de 5 campos
+    # ------------------------------------------------------------------
+
+    def _materiais_queryset(self, request):
+        """Base de itens de materiais/OPME escopada por unidade (anti-BOLA/IDOR)."""
+        user = request.user
+        qs = ItemConta.objects.select_related("conta__unidade", "conta__convenio")
+
+        if getattr(user, "perfil", "") != "administrador":
+            qs = qs.filter(conta__unidade__in=user.unidades.all())
+
+        # Filtros contextuais já existentes
+        unidade = request.query_params.get("unidade")
+        if unidade:
+            qs = qs.filter(conta__unidade_id=unidade)
+        convenio = request.query_params.get("convenio")
+        if convenio:
+            qs = qs.filter(conta__convenio_id=convenio)
+        conta = request.query_params.get("conta")
+        if conta:
+            qs = qs.filter(conta_id=conta)
+        data_inicio = request.query_params.get("data_inicio")
+        data_fim = request.query_params.get("data_fim")
+        if data_inicio:
+            qs = qs.filter(data_utilizacao__gte=data_inicio)
+        if data_fim:
+            qs = qs.filter(data_utilizacao__lte=data_fim)
+
+        # Filtro por material (código ou nome)
+        q = (request.query_params.get("q") or "").strip()
+        if q:
+            qs = qs.filter(Q(codigo_item__icontains=q) | Q(descricao__icontains=q))
+
+        # Código da glosa (predominante via Subquery na tabela Glosa)
+        predom_glosa = (
+            Glosa.objects.filter(item_id=OuterRef("pk"))
+            .order_by("-data_glosa", "-criado_em")
+            .values("codigo_motivo")[:1]
+        )
+        qs = qs.annotate(_predominante_glosa=Subquery(predom_glosa))
+
+        codigo_glosa = (request.query_params.get("codigo_glosa") or "").strip()
+        if codigo_glosa:
+            qs = qs.filter(_predominante_glosa=codigo_glosa)
+
+        status_glosa = (request.query_params.get("status_glosa") or "").strip()
+        if status_glosa == "com_glosa":
+            qs = qs.filter(valor_glosado__gt=0)
+        elif status_glosa == "sem_glosa":
+            qs = qs.filter(valor_glosado=0)
+
+        return qs
+
+    def _materiais_rows(self, qs):
+        for item in qs.iterator():
+            valor_glosa = Decimal(item.valor_glosado or "0.00")
+            yield {
+                "codigo_item": item.codigo_item,
+                "nome_item": item.descricao,
+                "valor": str(Decimal(item.valor_total or "0.00")),
+                "codigo_glosa": item._predominante_glosa or None,
+                "valor_glosa": str(valor_glosa),
+            }
+
+    def _materiais_totais(self, qs):
+        totais = qs.aggregate(
+            valor=Coalesce(Sum("valor_total"), Value(Decimal("0.00"))),
+            valor_glosa=Coalesce(Sum("valor_glosado"), Value(Decimal("0.00"))),
+        )
+        valor = totais["valor"]
+        valor_glosa = totais["valor_glosa"]
+        return {
+            "valor": str(valor),
+            "valor_glosa": str(valor_glosa),
+            "valor_liquido": str(valor - valor_glosa),
+        }
+
+    @action(detail=False, methods=["get"], url_path="materiais")
+    def materiais(self, request):
+        """GET /api/v1/glosas/materiais/ - listagem de materiais & glosas (5 campos) + totais."""
+        qs = self._materiais_queryset(request)
+
+        paginator = PageNumberPagination()
+        paginator.page_size = int(request.query_params.get("page_size", 50))
+        page = paginator.paginate_queryset(qs, request, view=self)
+
+        rows = list(self._materiais_rows(qs))
+        totais = self._materiais_totais(qs)
+        serializer = MaterialGlosaSerializer(rows, many=True)
+        return Response({"totais": totais, "count": len(rows), "items": serializer.data})
+
+    @action(detail=False, methods=["get"], url_path="materiais/exportar")
+    def materiais_exportar(self, request):
+        """GET /api/v1/glosas/materiais/exportar/?formato=xlsx|csv - exportação 5 colunas + totais."""
+        qs = self._materiais_queryset(request)
+        formato = request.query_params.get("formato", "xlsx").lower()
+        rows = list(self._materiais_rows(qs))
+        totais = self._materiais_totais(qs)
+
+        columns = [
+            ("codigo_item", "Código do Item"),
+            ("nome_item", "Nome do Item"),
+            ("valor", "Valor"),
+            ("codigo_glosa", "Código da Glosa"),
+            ("valor_glosa", "Valor Glosa"),
+        ]
+        linha_totais = [
+            "TOTAL", "", totais["valor"], "", totais["valor_glosa"],
+        ]
+
+        if formato == "csv":
+            text_stream = io.StringIO()
+            writer = csv.writer(text_stream, delimiter=";", lineterminator="\r\n")
+            writer.writerow([label for _, label in columns])
+            for row in rows:
+                writer.writerow([row.get(f) if row.get(f) is not None else "-" for f, _ in columns])
+            writer.writerow(linha_totais)
+            conteudo = ("\ufeff" + text_stream.getvalue()).encode("utf-8")
+            content_type = "text/csv; charset=utf-8"
+            ext = ".csv"
+        else:
+            wb = openpyxl.Workbook(write_only=True)
+            ws = wb.create_sheet(title="materiais")
+            ws.append([label for _, label in columns])
+            for row in rows:
+                ws.append([row.get(f) if row.get(f) is not None else "-" for f, _ in columns])
+            ws.append(linha_totais)
+            buffer = io.BytesIO()
+            wb.save(buffer)
+            conteudo = buffer.getvalue()
+            content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            ext = ".xlsx"
+
+        resp = HttpResponse(conteudo, content_type=content_type)
+        resp["Content-Disposition"] = f'attachment; filename="materiais_glosas{ext}"'
+        return resp
