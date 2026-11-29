@@ -1,0 +1,53 @@
+{
+  "slug": "controle-passivo-materiais-glosas",
+  "title": "Controle Passivo de Materiais & Glosas — Contrato de 5 Campos e Exportação",
+  "stack": ["backend"],
+  "spec_path": ".specs/controle-passivo-materiais-glosas/SPEC.md",
+  "test_commands": [
+    "cd backend && python -m pytest apps/glosas/tests/test_materiais_contrato.py -q",
+    "cd backend && python -m pytest apps/glosas/ -q"
+  ],
+  "tasks": [
+    {
+      "id": "TDD-RED-01",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Criar suíte TDD RED em backend/apps/glosas/tests/test_materiais_contrato.py cobrindo AC-01 (contrato estrito 5 campos + totais SQL), AC-02 (ausência de campos de auditoria), AC-03 (filtros q/codigo_glosa/status_glosa + convenio/data), AC-04 (exportação xlsx/csv 5 colunas + totais) e AC-05 (sem regressão)",
+      "depends_on": [],
+      "owned_files": [
+        "backend/apps/glosas/tests/test_materiais_contrato.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+    },
+    {
+      "id": "BUILD-BE-CONTRATO",
+      "agent": "03-backend-dev",
+      "phase": "build",
+      "summary": "Implementar serializer de materiais&glosas (5 campos + totais), remover campos de auditoria dos serializers de leitura, criar actions materiais/ e materiais/exportar/ no GlosaViewSet com filtros e exportação xlsx/csv (linha de totais), mantendo escopo por unidade",
+      "depends_on": ["TDD-RED-01"],
+      "owned_files": [
+        "backend/apps/glosas/serializers.py",
+        "backend/apps/glosas/views.py"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04"]
+    },
+    {
+      "id": "TDD-GREEN-01",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-green",
+      "summary": "Executar pytest apps/glosas/tests/test_materiais_contrato.py até verde e a suíte completa de apps/glosas confirmando AC-05 (sem novas falhas)",
+      "depends_on": ["BUILD-BE-CONTRATO"],
+      "owned_files": [],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+    },
+    {
+      "id": "AUDIT-SEC-LGPD",
+      "agent": "04-sec-lgpd-auditor",
+      "phase": "audit",
+      "summary": "Auditoria Zero-Trust: confirmar PII:NONE no contrato de 5 campos, ausência total de campos de auditoria na serialização e anti-BOLA/IDOR no escopo por unidade da listagem e exportação",
+      "depends_on": ["TDD-GREEN-01"],
+      "owned_files": [],
+      "acceptance_refs": ["AC-02", "AC-03", "AC-05"]
+    }
+  ]
+}

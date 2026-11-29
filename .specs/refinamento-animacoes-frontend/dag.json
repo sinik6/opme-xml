@@ -1,0 +1,53 @@
+{
+  "slug": "refinamento-animacoes-frontend",
+  "title": "Refinamento de Animações no Frontend Flutter (anti-sobreposição & qualidade)",
+  "stack": ["frontend"],
+  "spec_path": ".specs/refinamento-animacoes-frontend/SPEC.md",
+  "test_commands": [
+    "cd frontend && flutter test",
+    "cd frontend && flutter analyze"
+  ],
+  "tasks": [
+    {
+      "id": "TDD-RED-01",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Criar suíte TDD RED em frontend/test/animation_layer_test.dart com widget tests de smoke + inspeção de árvore cobrindo AC-01 (sem FadeSlideIn aninhado/sem camadas competitivas), AC-02 (entrada em importacoes_lista e mapeamentos), AC-03 (entrada de linhas no PaginatedTable) e AC-04 (reduceMotion)",
+      "depends_on": [],
+      "owned_files": [
+        "frontend/test/animation_layer_test.dart"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04"]
+    },
+    {
+      "id": "BUILD-FE-ANIM",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Refinar shared/widgets/animations.dart (constantes de timing, StaggeredEntrance, reduceMotion), remover FadeSlideIn aninhados/competitivos nas telas (dashboard, glosa_detalhe, glosas_lista, login, configuracoes, itens_busca, conta_detalhe), adicionar entrada em importacoes_lista e mapeamentos, e animar linhas do PaginatedTable sem conflitar com os ScrollControllers",
+      "depends_on": ["TDD-RED-01"],
+      "owned_files": [
+        "frontend/lib/shared/widgets/animations.dart",
+        "frontend/lib/shared/widgets/paginated_table.dart",
+        "frontend/lib/features/dashboard/presentation/screens/dashboard_screen.dart",
+        "frontend/lib/features/glosas/presentation/screens/glosa_detalhe_screen.dart",
+        "frontend/lib/features/glosas/presentation/screens/glosas_lista_screen.dart",
+        "frontend/lib/features/auth/presentation/screens/login_screen.dart",
+        "frontend/lib/features/configuracoes/presentation/screens/configuracoes_screen.dart",
+        "frontend/lib/features/itens_busca/presentation/screens/itens_busca_screen.dart",
+        "frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.dart",
+        "frontend/lib/features/importacao/presentation/screens/importacoes_lista_screen.dart",
+        "frontend/lib/features/importacao/presentation/screens/mapeamentos_screen.dart"
+      ],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04"]
+    },
+    {
+      "id": "TDD-GREEN-01",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-green",
+      "summary": "Executar frontend/test/animation_layer_test.dart até verde, rodar suíte frontend/test completa e flutter analyze confirmando AC-05 (sem regressão)",
+      "depends_on": ["BUILD-FE-ANIM"],
+      "owned_files": [],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+    }
+  ]
+}
