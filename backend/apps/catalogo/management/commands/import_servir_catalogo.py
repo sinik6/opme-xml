@@ -30,6 +30,7 @@ _CATALOGO_TIPOS_SUPORTADOS = {"opme", "material_comum", "material", "medicamento
 # Mapeamento CSV tipo -> TipoItem (usado em RegraClassificacao.tipo_resultado)
 _TIPO_MAP = {
     "opme": TipoItem.OPME.value,
+    "opm": TipoItem.OPME.value,
     "material_comum": TipoItem.MATERIAL_COMUM.value,
     "material": TipoItem.MATERIAL_COMUM.value,
     "medicamento": TipoItem.MEDICAMENTO.value,
@@ -41,13 +42,19 @@ _TIPO_MAP = {
 
 
 def _detect_encoding(raw: bytes) -> str:
-    """Detecta encoding do CSV via chardet, com fallback utf-8 -> latin-1."""
+    """Detecta encoding do CSV via chardet, com fallback utf-8 -> latin-1.
+
+    chardet costuma reportar 'ascii' em arquivos grandes cujo início é
+    majoritariamente ASCII, mesmo que contenham bytes UTF-8 adiante. Por isso,
+    tratamos 'ascii' como inconclusivo e tentamos utf-8 primeiro.
+    """
     try:
         import chardet  # type: ignore
 
-        result = chardet.detect(raw[:8192])
-        if result and result.get("encoding"):
-            return result["encoding"]
+        result = chardet.detect(raw[:16384])
+        enc = result and result.get("encoding")
+        if enc and enc.lower() not in ("ascii", "utf-8"):
+            return enc
     except Exception:  # pragma: no cover - fallback defensivo
         pass
     for enc in ("utf-8", "latin-1"):
@@ -129,12 +136,28 @@ class Command(BaseCommand):
 
         linhas = list(reader)
         total = len(linhas)
+
+        # Pré-carrega chaves existentes em memória (chave -> pk) para upsert O(1)
+        # por linha, evitando N consultas ao banco (132k linhas → 265k queries se
+        # fosse .first()).
+        regras_existentes = dict(
+            RegraClassificacao.objects.filter(
+                tipo_regra="codigo_exato",
+                origem_regra="dicionario_usuario",
+                dicionario_dinamico=True,
+            ).values_list("padrao", "id")
+        )
+        catalogo_existentes = dict(
+            CatalogoOPME.objects.values_list("codigo_tuss", "id")
+        )
+
         for inicio_lote in range(0, total, batch_size):
             lote = linhas[inicio_lote:inicio_lote + batch_size]
             regras_para_criar = []
             regras_para_atualizar = []
             catalogo_para_criar = []
             catalogo_para_atualizar = []
+            lote_ok = 0
 
             for linha in lote:
                 contadores["linhas_lidas"] += 1
@@ -153,6 +176,7 @@ class Command(BaseCommand):
                     contadores["skipped_sem_codigo"] += 1
                     continue
 
+                lote_ok += 1
                 tipo_item = _TIPO_MAP.get(tipo_csv, TipoItem.OUTRO.value)
                 regra = RegraClassificacao(
                     padrao=codigo,
@@ -167,16 +191,8 @@ class Command(BaseCommand):
                     atualizado_em=agora,
                 )
                 # Upsert por (padrao, tipo_regra, origem_regra, dicionario_dinamico)
-                existente = (
-                    RegraClassificacao.objects.filter(
-                        padrao=codigo,
-                        tipo_regra="codigo_exato",
-                        origem_regra="dicionario_usuario",
-                        dicionario_dinamico=True,
-                    ).first()
-                )
-                if existente:
-                    regra.id = existente.id
+                if codigo in regras_existentes:
+                    regra.id = regras_existentes[codigo]
                     regras_para_atualizar.append(regra)
                 else:
                     regras_para_criar.append(regra)
@@ -197,9 +213,8 @@ class Command(BaseCommand):
                     criado_em=agora,
                     atualizado_em=agora,
                 )
-                cat_existente = CatalogoOPME.objects.filter(codigo_tuss=codigo).first()
-                if cat_existente:
-                    entry.id = cat_existente.id
+                if codigo in catalogo_existentes:
+                    entry.id = catalogo_existentes[codigo]
                     catalogo_para_atualizar.append(entry)
                 else:
                     catalogo_para_criar.append(entry)
@@ -228,7 +243,7 @@ class Command(BaseCommand):
             contadores["regras_atualizadas"] += len(regras_para_atualizar)
             contadores["catalogo_criados"] += len(catalogo_para_criar)
             contadores["catalogo_atualizados"] += len(catalogo_para_atualizar)
-            contadores["linhas_ok"] += len(lote) - (contadores["skipped_sem_codigo"])
+            contadores["linhas_ok"] += lote_ok
 
         contadores["tempo_segundos"] = round(time.monotonic() - inicio, 2)
 
