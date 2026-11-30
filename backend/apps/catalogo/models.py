@@ -76,7 +76,7 @@ class RegraClassificacao(models.Model):
         _("regra de negação (bloqueio de falso-positivo)"), default=False
     )
     ativo = models.BooleanField(_("ativo"), default=True)
-    descricao = models.CharField(_("descrição"), max_length=200, blank=True)
+    descricao = models.CharField(_("descrição"), max_length=500, blank=True)
     criado_em = models.DateTimeField(_("criado em"), auto_now_add=True)
     atualizado_em = models.DateTimeField(_("atualizado em"), auto_now=True)
     owner = models.ForeignKey(
