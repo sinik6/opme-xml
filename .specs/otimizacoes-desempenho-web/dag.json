@@ -1,0 +1,84 @@
+{
+  "slug": "otimizacoes-desempenho-web",
+  "title": "Otimizações de Desempenho Web — Frontend Flutter + Infra nginx (por etapas)",
+  "stack": ["frontend", "infra"],
+  "spec_path": ".specs/otimizacoes-desempenho-web/SPEC.md",
+  "test_commands": [
+    "cd frontend && flutter test",
+    "cd frontend && flutter analyze",
+    "bash .specs/otimizacoes-desempenho-web/scripts/lighthouse-check.sh 2>/dev/null || echo 'lighthouse-check: executar via CI'"
+  ],
+  "tasks": [
+    {
+      "id": "ETAPA1-INFRA-CACHE",
+      "agent": "06-devops-vps-git",
+      "phase": "build",
+      "summary": "Etapa 1 (infra, AC-01): aplicar cache imutavel (max-age=31536000, immutable) a assets hasheados no nginx (main.dart.js, flutter_bootstrap.js, /canvaskit/, /assets/, /icons/), garantir index.html/manifest.json com no-cache, habilitar brotli_static/gzip_static para JS/WASM/JSON/fonts, e corrigir web/manifest.json com nome/cores/descricao reais da marca",
+      "depends_on": [],
+      "owned_files": [
+        "nginx/conf.d/default.conf",
+        "frontend/web/manifest.json",
+        "frontend/web/index.html"
+      ],
+      "acceptance_refs": ["AC-01", "AC-04"]
+    },
+    {
+      "id": "ETAPA2-BUNDLE",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Etapa 2 (bundle, AC-02): reduzir main.dart.js via code-splitting (lazy import de telas pesadas com fl_chart, PDF, permission_handler, file_picker), remover NOTICES do build, avaliar --wasm com fallback JS e self-host de CanvasKit, self-host de fontes com font-display swap + subset",
+      "depends_on": ["ETAPA1-INFRA-CACHE"],
+      "owned_files": [
+        "frontend/build-web-stable.sh",
+        "frontend/lib/main.dart",
+        "frontend/lib/app/router.dart",
+        "frontend/web/index.html"
+      ],
+      "acceptance_refs": ["AC-02", "AC-04"]
+    },
+    {
+      "id": "ETAPA3-RUNTIME",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Etapa 3 (runtime/INP, AC-03): reduzir trabalho na main thread em telas de dados (agrupar rebuilds Riverpod, const, itemExtent em listas longas, RepaintBoundary, quebrar tarefas longas que atravessam setState) sem alterar logica de negocios",
+      "depends_on": ["ETAPA2-BUNDLE"],
+      "owned_files": [
+        "frontend/lib/features/dashboard/presentation/screens/dashboard_screen.dart",
+        "frontend/lib/features/glosas/presentation/screens/glosas_lista_screen.dart",
+        "frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.dart",
+        "frontend/lib/shared/widgets/paginated_table.dart"
+      ],
+      "acceptance_refs": ["AC-03", "AC-05"]
+    },
+    {
+      "id": "ETAPA4-GOVERNANCA",
+      "agent": "06-devops-vps-git",
+      "phase": "build",
+      "summary": "Etapa 4 (governanca, AC-04/AC-05): criar scripts/lighthouse-check.sh (Lighthouse 13.x, media de 3 runs, thresholds Performance>=0.85, TBT<=400ms, LCP<=2.5s, exit != 0 ao falhar) e workflow .github/workflows/ que roda flutter test, flutter analyze e o lighthouse-check em cada PR",
+      "depends_on": ["ETAPA3-RUNTIME"],
+      "owned_files": [
+        "scripts/lighthouse-check.sh",
+        ".github/workflows/web-quality.yml"
+      ],
+      "acceptance_refs": ["AC-04", "AC-05"]
+    },
+    {
+      "id": "QA-MEDICAO-FINAL",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-green",
+      "summary": "Executar flutter test e flutter analyze completos, rodar Lighthouse final (media de 3 runs) contra :8080 e confirmar AC-01..AC-05 (Performance>=0.85, TBT<=300ms, bundle reduzido, a11y>=0.95, sem regressao funcional, PII:NONE)",
+      "depends_on": ["ETAPA4-GOVERNANCA"],
+      "owned_files": [],
+      "acceptance_refs": ["AC-01", "AC-02", "AC-03", "AC-04", "AC-05"]
+    },
+    {
+      "id": "AUDIT-SEC-LGPD",
+      "agent": "04-sec-lgpd-auditor",
+      "phase": "audit",
+      "summary": "Auditoria Zero-Trust: confirmar PII:NONE, sem source maps expostos no build final (--no-source-maps), self-host/uso de CDN sem vazamento de dados e config nginx de cache/compressao sem abrir caminho de exfiltracao",
+      "depends_on": ["QA-MEDICAO-FINAL"],
+      "owned_files": [],
+      "acceptance_refs": ["AC-05", "SEC-01", "SEC-02", "SEC-03"]
+    }
+  ]
+}
