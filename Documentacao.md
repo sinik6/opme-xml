@@ -528,28 +528,37 @@ Com a planilha de Palmas Medical como fixture:
 
 ### 22.1 Resultados (Lighthouse 13.x, `:8080`, perfil frio)
 
-| Métrica | Baseline JS | Atual (dart2wasm) | Meta |
-| :--- | :--- | :--- | :--- |
-| Performance | 0.67 | **0.81** | ≥ 0.80 (gate) / 0.85 (alvo) |
-| TBT | 1700 ms | **~450 ms** | ≤ 300 ms (alvo) / 600 (gate) |
-| a11y / BP / SEO | 100 / 81 / 91 | **100 / 81 / 100** | ≥ 95 / ≥ 80 / ≥ 90 |
-| `main.dart.js` transferido | 4.3 MB (sem gzip) | ~1.25 MB (gzip) | menor |
+| Métrica | Baseline JS | Fase 1 (wasm single-thread) | Fase 2 (atual — skwasm multithread + self-host) | Meta |
+| :--- | :--- | :--- | :--- | :--- |
+| Performance | 0.67 | 0.81 | **0.91** | ≥ 0.85 ✅ |
+| TBT | 1700 ms | ~450 ms | **232 ms** | ≤ 300 ms ✅ |
+| FCP / LCP | — | 1.6 s / 1.6 s | **0.6 s / 0.6 s** | ≤ 1.8 s ✅ |
+| Bootup (JS/Wasm) | 3.0 s | 1.5 s | **0.8 s** | ≤ 1.2 s ✅ |
+| Main-thread work | 3.9 s | 2.3 s | **1.5 s** | ≤ 2.0 s ✅ |
+| Render-blocking | ~980 ms | ~950 ms | **0 ms** | 0 ms ✅ |
+| a11y / BP / SEO | 100 / 81 / 91 | 100 / 81 / 100 | **100 / 81 / 100** | ≥ 95 / ≥ 80 / ≥ 95 ✅ |
+| Requisições externas | 4 (Google/gstatic) | 4 | **0** (100% same-origin) | 0 ✅ |
 
 ### 22.2 O que foi feito
 
-1. **Service worker offline-first** versionado por build, injetado por `build-web-stable.sh`.
-2. **nginx**: `no-cache` em `index.html`/manifest/SW; assets com `max-age=3600 + stale-while-revalidate`; `/robots.txt` próprio.
-3. **Bug crítico de MIME corrigido**: o bloco `types { ... mjs }` no `server{}` substituía todo o `mime.types`, então tudo saía como `application/octet-stream` e o **gzip nunca comprimia** JS/CSS/JSON/wasm. Agora `include /etc/nginx/mime.types` + `mjs`. Foi o maior ganho de rede e de Performance (0.69 → 0.81 junto com o wasm).
-4. **dart2wasm ativo**: o build `--wasm` agora emite `dart2wasm (skwasm)` + fallback `dart2js (canvaskit)` e o Chrome seleciona o wasm (`main.dart.wasm`, `skwasm.wasm`). `build-web-stable.sh` passa a usar wasm por padrão (`--js` para forçar dart2js). Roda single-thread (sem COOP/COEP; aviso de console é inofensivo). Habilitar multithread exigiria COOP/COEP, que quebraria Google Fonts cross-origin sem CORP.
-5. **robots.txt** válido (`frontend/web/robots.txt`), SEO 91 → 100.
-6. **Main thread**: `RepaintBoundary` em `PaginatedRowEntrance`, `ShimmerBox` e no ponto pulsante do `StatusPulseBadge`.
-7. **Testes de glosas corrigidos**: dropdowns com `isExpanded` + largura 220 (overflow do `material_ui`); asserts ajustados (KPIs usam `formatCompact`; textos repetidos). Suíte: 37 testes verdes.
-8. **Etapa 4**: `scripts/lighthouse-check.sh` (gate com thresholds; sobe o Chrome com `--remote-debugging-port` e conecta o Lighthouse via `--port`, o que elimina o `ERR_ABORTED` em perfil frio e o erro do chrome-launcher em WSL) e job no `ci.yml`.
-9. HTMLs exportados da raiz adicionados ao `.gitignore`.
+1. **Self-host da engine (`frontend/web/flutter_bootstrap.js`)**: `canvasKitBaseUrl: "canvaskit/"` serve `skwasm.{js,wasm}` do próprio nginx (zero dependência de `gstatic.com`), habilitando funcionamento offline e redes restritas.
+2. **Fontes locais empacotadas (`frontend/assets/fonts/` + `pubspec.yaml`)**: `Inter` (400/500/600/700), `JetBrains Mono` (400/500/600/700) e `Roboto` (400, evita fallback externo) em subset Latin (~320 KB total). Removido `<link>` do Google Fonts em `web/index.html` (eliminou ~980 ms de render-blocking) e adicionados `<link rel="preload" href="main.dart.wasm">` e `<link rel="modulepreload" href="main.dart.mjs">`.
+3. **Skwasm multithread via COOP/COEP (`nginx/conf.d/isolation-headers.inc`)**: `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-Policy: require-corp` nas rotas do frontend. Ativa Web Workers + `SharedArrayBuffer`, reduzindo TBT de ~450 ms para **232 ms** e removendo o aviso de deprecation de `SharedArrayBuffer`. Reversível em 1 include.
+4. **Service worker offline-first corrigido (`frontend/web/flutter_service_worker.js` + `build-web-stable.sh`)**:
+   - Registrado em `index.html` após `flutter-first-frame` (o loader do Flutter 3.50 não registrava SW sem `serviceWorkerUrl` deprecated).
+   - `PRECACHE_URLS` gerado automaticamente por build apenas com os arquivos do alvo ativo (wasm + skwasm + fontes locais — sem baixar `main.dart.js` de 4,3 MB sem uso).
+   - Estratégia **cache-first puro** para assets versionados por hash SHA-256 do build (zero re-download em cache hit), **network-first com fallback offline** para navegação e sempre fresh para `/api/`. Validado offline com `opme_nginx` parado.
+5. **nginx (`nginx/conf.d/default.conf`, `security-headers.inc`, `nginx.conf`)**:
+   - `include /etc/nginx/mime.types` + `mjs` (corrigiu MIME `octet-stream` que desativava o gzip). `gzip_comp_level 6`.
+   - Headers de segurança (incluindo **HSTS**) extraídos para `security-headers.inc` e incluídos em **todos** os `location` (antes `add_header` local descartava o HSTS do `server{}`).
+   - Assets sem hash servidos com `Cache-Control: no-cache` (revalidação ETag; cache-first fica sob controle atômico do SW).
+   - `/robots.txt` próprio (SEO 91 → 100).
+6. **Build incremental sem quebrar o bind mount (`frontend/build-web-stable.sh`)**: troca `flutter clean` por limpeza do conteúdo de `build/web` (`find build/web -mindepth 1 -delete`), mantendo o inode do diretório montado no `opme_nginx` (fim do 403 pós-build e builds incrementais em ~2 s). Valida `dart2wasm` no `buildConfig`.
+7. **Main thread & Testes**: `RepaintBoundary` em `PaginatedRowEntrance`, `ShimmerBox` e `StatusPulseBadge`. Testes de glosas corrigidos (overflow nos dropdowns `material_ui` e asserts endurecidos com finders escopados em `AnimatedKpiCard` e `DataTable` — 37 testes verdes).
+8. **Gate Lighthouse + CI**: `scripts/lighthouse-check.sh` com defaults atualizados (`PERF_MIN=0.85`, `TBT_MAX=300`) e job informativo (`continue-on-error: true`) em `.github/workflows/ci.yml`. HTMLs exportados adicionados ao `.gitignore`.
 
-### 22.3 Pendências / próximos passos
+### 22.3 Pendências opcionais / próximas evoluções
 
-- TBT ainda 450 ms (meta 300) e Speed Index ~7 s: dominados pelo bootstrap do wasm/skwasm e pelo `<link>` do Google Fonts (bloqueante, ~1 s). **Empacotar Inter/JetBrains Mono como assets** (sem dependência de terceiros, funciona offline) e só então torná-lo não bloqueante.
-- Reduzir trabalho na main thread nas telas pesadas (rebuilds Riverpod com `select`, `itemExtent`, `ListView` mobile com `shrinkWrap`).
-- Best-practices 81: `deprecations` (2 avisos) e source maps ausentes (build usa `--no-source-maps`).
-- Após `flutter clean`/rebuild, **reiniciar `opme_nginx`** (`docker restart opme_nginx`): o bind mount de `build/web` fica obsoleto (403).
+- **Best Practices (81)**: limitado por 2 fatores do próprio Flutter Web em produção: `valid-source-maps` (build usa `--no-source-maps` intencionalmente) e 1 aviso interno do SDK (`Intl.v8BreakIterator` no runtime `main.dart.mjs`).
+- **HTTP/2 e Brotli (produção)**: habilitar `http2 on` quando houver TLS na porta 443 e, opcionalmente, usar imagem nginx com `ngx_brotli` (~20–25% menor em wasm/js).
+- **Profiling em telas densas**: se houver lentidão em uso real em `relatorios_screen`/`configuracoes_screen`, rodar `flutter run --profile -d chrome` antes de refatorar `ref.watch` com `.select()`.

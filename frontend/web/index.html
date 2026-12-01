@@ -18,10 +18,9 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png">
 
-  <!-- Google Fonts: Inter (UI) + JetBrains Mono (Tabular Monetary & TUSS Codes) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Fontes Inter/JetBrains Mono empacotadas como assets Flutter (sem CDN). -->
+  <link rel="preload" href="main.dart.wasm" as="fetch" crossorigin>
+  <link rel="modulepreload" href="main.dart.mjs">
 
   <title>Sistema OPME · Gestão de Contas e Glosas</title>
   <link rel="manifest" href="manifest.json">
@@ -215,6 +214,20 @@
       observer.observe(document.body, { childList: true, subtree: true });
 
       setTimeout(hideSplash, 10000);
+    })();
+  </script>
+  <script>
+    // Registra o service worker offline-first (cache-first versionado por build)
+    // só depois do 1º frame, para não competir com o boot do app.
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      var done = false;
+      function register() {
+        if (done) return; done = true;
+        navigator.serviceWorker.register('flutter_service_worker.js').catch(function () {});
+      }
+      window.addEventListener('flutter-first-frame', register, { once: true });
+      window.addEventListener('load', function () { setTimeout(register, 8000); });
     })();
   </script>
   <script src="flutter_bootstrap.js" async></script>

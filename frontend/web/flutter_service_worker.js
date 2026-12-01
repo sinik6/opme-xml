@@ -16,15 +16,10 @@
 const VERSION = '${FLUTTER_SW_VERSION}';
 const CACHE_NAME = `opme-web-${VERSION}`;
 
-// Recursos essenciais pré-cacheados no install (app-shell).
-const PRECACHE_URLS = [
-  './',
-  './index.html',
-  './main.dart.js',
-  './flutter_bootstrap.js',
-  './flutter.js',
-  './manifest.json',
-];
+// App-shell pré-cacheado no install. A lista é GERADA pelo build-web-stable.sh a
+// partir de build/web (somente os arquivos que o build realmente usa: wasm+skwasm
+// ou dart2js+canvaskit), evitando baixar o fallback não utilizado.
+const PRECACHE_URLS = /*PRECACHE_URLS*/[];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -54,24 +49,34 @@ self.addEventListener('fetch', (event) => {
   // Somente GET.
   if (request.method !== 'GET') return;
 
-  // API e navegação nunca são cacheadas — sempre fresh (evita bundle/shell velho).
-  if (request.url.includes('/api/') || request.mode === 'navigate') {
+  // API: nunca cacheada — sempre fresh.
+  if (request.url.includes('/api/')) {
     event.respondWith(fetch(request));
     return;
   }
 
-  // Assets (JS/WASM/CSS/fonts/imagens): cache-first com update em background.
+  // Navegação: network-first (shell sempre atual); offline cai no index.html
+  // pré-cacheado, permitindo abrir o app sem rede.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(() => caches.match('./index.html').then((r) => r || caches.match('./'))),
+    );
+    return;
+  }
+
+  // Assets: cache-first PURO. O cache é versionado por build (CACHE_NAME), então
+  // um hit nunca está obsoleto — não há revalidação em background (que re-baixava
+  // ~2,6 MB a cada visita). Misses são buscados e guardados (mesma origem apenas).
   event.respondWith(
     caches.match(request).then((cached) => {
-      const networkFetch = fetch(request).then((response) => {
-        // Só cacheia respostas válidas da mesma origem.
+      if (cached) return cached;
+      return fetch(request).then((response) => {
         if (response && response.ok && request.url.startsWith(self.location.origin)) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
         return response;
       });
-      return cached || networkFetch;
     }),
   );
 });

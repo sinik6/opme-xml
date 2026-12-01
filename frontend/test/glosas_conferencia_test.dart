@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opme_frontend/core/network/api_client.dart';
 import 'package:opme_frontend/core/theme/app_theme.dart';
 import 'package:opme_frontend/features/glosas/presentation/screens/glosas_conferencia_screen.dart';
+import 'package:opme_frontend/shared/widgets/animations.dart';
 
 /// Feature 019 — Testes da tela "Conferência de Itens Mais Glosados — SERVIR".
 ///
@@ -205,9 +206,15 @@ void main() {
       await tester.pumpAndSettle();
 
       // KPIs vindos de `totais` (RN-019-02)
-      expect(find.text('Itens Únicos'), findsOneWidget);
-      // '2' aparece no KPI (Itens Únicos) e na coluna de contagem da tabela
-      expect(find.text('2'), findsAtLeastNWidgets(1));
+      final kpiItensUnicos = find.ancestor(
+        of: find.text('Itens Únicos'),
+        matching: find.byType(AnimatedKpiCard),
+      );
+      expect(kpiItensUnicos, findsOneWidget);
+      expect(
+        find.descendant(of: kpiItensUnicos, matching: find.text('2')),
+        findsOneWidget,
+      );
       expect(find.text('52'), findsOneWidget);
       // KPIs usam formatação compacta (CurrencyFormatter.formatCompact)
       expect(find.text('R\$ 1,5 mil'), findsOneWidget);
@@ -291,20 +298,40 @@ void main() {
       await tester.pumpAndSettle();
 
       // Contrato estrito de 5 colunas (INV-01 controle-passivo)
-      expect(find.text('Código do Item'), findsOneWidget);
-      expect(find.text('Nome do Item'), findsOneWidget);
-      // 'Valor' também é rótulo de coluna de totais; basta o cabeçalho existir
-      expect(find.text('Valor'), findsAtLeastNWidgets(1));
-      expect(find.text('Código da Glosa'), findsOneWidget);
-      expect(find.text('Valor Glosa'), findsAtLeastNWidgets(1));
+      final tabelaMateriais = find.byType(DataTable);
+      expect(tabelaMateriais, findsOneWidget);
+      expect(
+        find.descendant(of: tabelaMateriais, matching: find.text('Código do Item')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tabelaMateriais, matching: find.text('Nome do Item')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tabelaMateriais, matching: find.text('Valor')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tabelaMateriais, matching: find.text('Código da Glosa')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tabelaMateriais, matching: find.text('Valor Glosa')),
+        findsOneWidget,
+      );
       expect(find.text('STENT FARMACOLOGICO ANONIMIZADO'), findsOneWidget);
       expect(find.text('1705'), findsOneWidget);
 
       // Totais (valor, valor_glosa, valor_liquido)
       expect(find.text('Valor Líquido'), findsOneWidget);
       expect(find.text('R\$ 4.200,00'), findsOneWidget);
-      // valor_glosa aparece na linha do material e no rodapé de totais
-      expect(find.text('R\$ 800,00'), findsAtLeastNWidgets(1));
+      // R$ 800,00 aparece na linha da tabela e no resumo de totais
+      expect(
+        find.descendant(of: tabelaMateriais, matching: find.text('R\$ 800,00')),
+        findsOneWidget,
+      );
+      expect(find.text('R\$ 800,00'), findsNWidgets(2));
 
       // Exportação (RN-019-05)
       expect(find.text('Exportar XLSX'), findsOneWidget);

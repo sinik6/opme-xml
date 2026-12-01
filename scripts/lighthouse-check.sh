@@ -8,9 +8,9 @@
 set -euo pipefail
 
 URL="${1:-http://localhost:8080/}"
-PERF_MIN="${PERF_MIN:-0.80}"; A11Y_MIN="${A11Y_MIN:-0.95}"
-BP_MIN="${BP_MIN:-0.80}";     SEO_MIN="${SEO_MIN:-0.90}"
-TBT_MAX="${TBT_MAX:-600}"
+PERF_MIN="${PERF_MIN:-0.85}"; A11Y_MIN="${A11Y_MIN:-0.95}"
+BP_MIN="${BP_MIN:-0.80}";     SEO_MIN="${SEO_MIN:-0.95}"
+TBT_MAX="${TBT_MAX:-300}"
 PORT="${LH_PORT:-9333}"
 OUT="${LH_OUT:-/tmp/lighthouse-report.json}"
 
@@ -22,7 +22,7 @@ PROFILE="$(mktemp -d)"
 "$CHROME" --headless=new --no-sandbox --remote-debugging-port="$PORT" \
   --user-data-dir="$PROFILE" about:blank >/dev/null 2>&1 &
 CPID=$!
-trap 'kill $CPID 2>/dev/null || true; rm -rf "$PROFILE"' EXIT
+trap 'kill $CPID 2>/dev/null || true; wait $CPID 2>/dev/null || true; rm -rf "$PROFILE" 2>/dev/null || true' EXIT
 sleep 3
 
 npx --yes lighthouse "$URL" --port="$PORT" \

@@ -79,3 +79,31 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Fontes locais (subset Latin, ~290 KB total): elimina Google Fonts (CSS
+  # bloqueante + woff2 + Roboto de fallback) e habilita COEP require-corp.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter_700Bold.ttf
+          weight: 700
+    # Roboto local: impede o engine de baixar o fallback do fonts.gstatic.com
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto_400Regular.ttf
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/JetBrainsMono_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/JetBrainsMono_700Bold.ttf
+          weight: 700
