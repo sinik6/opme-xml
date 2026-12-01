@@ -13,7 +13,9 @@ SPEC: .specs/import-servir-catalogo/SPEC.md
 
 import csv
 import io
+import re
 import time
+import unicodedata
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Optional
@@ -23,6 +25,70 @@ from django.db import transaction
 
 from apps.catalogo.models import CatalogoOPME, RegraClassificacao
 from apps.contas.models import TipoItem
+
+# Léxico cirúrgico/implantável para promover OPMEs classificados genericamente como
+# 'MATERIAL' na tabela SERVIR, mantendo descartáveis comuns em 'material_comum'.
+_RE_OPME_EXCLUSAO = re.compile(
+    r"\b("
+    r"SERINGA|LUVA|GAZE|ALGODAO|ESPARADRAPO|ATADURA|COMPRESSA|FRALDA|"
+    r"NPT|DIETA|SOLUCAO\s+FISIOLOG|CLORETO\s+DE\s+SODIO|GLICOSE|AGUA\s+P/|"
+    r"EQUIPO\s+MACRO|EQUIPO\s+MICRO|SCALP|JELCO|CATETER\s+NASAL|"
+    r"SONDA\s+(?:NASOGASTR|VESICAL|FOLEY|URETRAL|ASPIRACAO)|"
+    r"COLETOR\s+URINA|CURATIVO\s+SIMPLES|FITA\s+MICROPOR|TOUCA|AVENTAL|"
+    r"MASCARA\s+DESC|PRO[- ]?PE|SAPATILHA"
+    r")\b"
+)
+
+_RE_OPME_POSITIVO = re.compile(
+    r"\b("
+    r"STENT|PROTES|ORTES|ENDOPROTES|MARCAPASSO|DESFIBRILADOR|RESSINCRONIZADOR|"
+    r"VALVULA|TROCARTE|TROCAR|CLIPS?\b|HEM[- ]?O[- ]?LOK|GRAMPEADOR|"
+    r"CARGA\s+.*GRAMP|BAINHA\s+ACESSO|"
+    r"INTRODUTOR\s+(?:VASCULAR|VALVULADO|PERCUTANEO|PEEL)|"
+    r"CATETER\s+(?:BALAO|GUIA|EPIDURAL|SWAN|DUPLO\s+J|DJ|ANGIO|ABLACAO|"
+    r"EMBOLECTOMIA|FOGARTY|PIGTAIL|MULTIPROPOSITO|THERMOCOOL)|"
+    r"FIO\s+GUIA|MICROCATETER|SELANTE\s+DURAL|"
+    r"PARAFUSO\s+(?:CANULADO|PEDICULAR|CORTICAL|ESPONJOSO|INTERFERENCIA|"
+    r"BLOQUEIO|TITANIO|BIODEGRADAVEL)|"
+    r"PLACA\s+(?:BLOQUEADA|RECONSTRUCAO|TITANIO|ORTOPED|LCP|DCP|CLAVICULA|"
+    r"RADIO|TIBIA|FEMUR|UMERO|COLUNA)|"
+    r"HASTE\s+(?:INTRAMEDULAR|FEMORAL|TIBIAL|PFN|GAMMA)|"
+    r"ANCORA\s+(?:SUTURA|TITANIO|PEEK|BIODEGRADAVEL)|"
+    r"CAGE\s+(?:CERVICAL|LOMBAR|PEEK|TITANIO|INTERSOMATICO)|"
+    r"ENXERTO\s+(?:OSSEO|SINTETICO|VASCULAR|DACRON|PTFE)|"
+    r"TELA\s+(?:CIRURGICA|POLIPROPILENO|PROLENE|HERNI|ULTRAPRO|MARLEX|DUPLA\s+FACE)|"
+    r"CANULA\s+(?:ABLACAO|CIFOPLASTIA|VERTEBROPLASTIA|RADIOFREQUENCIA|ARTROSCOP)|"
+    r"ELETRODO\s+(?:ENDOCARD|EPICARD|MARCAPASSO|ESTIMULACAO|RADIOFREQUENCIA|NEURO)|"
+    r"PINCA\s+(?:BIPOLAR|ULTRASSONICA|HARMONIC|LIGASURE|ENSEAL|SELADORA)|"
+    r"BISTURI\s+(?:HARMONIC|ULTRASSONIC)|CIMENTO\s+OSSEO|"
+    r"ESPACADOR\s+(?:INTERESPINHOSO|ARTICULAR|ORTOPED)|"
+    r"FIOS?\s+DE\s+KIRSCHNER|FIXADOR\s+EXTERNO|"
+    r"HEMOSTATICO\s+(?:ABSORVIVEL|SURGICEL|FLOSEAL|TACHOSIL|GELFOAM)|"
+    r"DERIVACAO\s+VENTRICULAR|SHUNT|COIL\s+EMBOLIZ|MICROESFERA|BASKET|"
+    r"EXTRATOR\s+DE\s+CALCULO|FIBRA\s+LASER|"
+    r"PONTEIRA\s+(?:SHAVER|RADIOFREQUENCIA|COBALT|ARTROSCOP)|LAMINA\s+SHAVER|"
+    r"BROCA\s+(?:CRANIO|ORTOPED|CANULADA|NEURO|DRILL)|"
+    r"SERRA\s+(?:OSSEA|ESTERNAL|SAGITAL|OSCILATORIA)"
+    r")\b"
+)
+
+
+def _normalizar_ascii_upper(texto: str) -> str:
+    sem_acento = "".join(
+        ch for ch in unicodedata.normalize("NFD", texto.upper())
+        if unicodedata.category(ch) != "Mn"
+    )
+    return sem_acento
+
+
+def _eh_opme_por_descricao(descricao: str) -> bool:
+    """Identifica OPME cirúrgico/implantável a partir da descrição completa SERVIR."""
+    if not descricao:
+        return False
+    norm = _normalizar_ascii_upper(descricao)
+    if _RE_OPME_EXCLUSAO.search(norm):
+        return False
+    return bool(_RE_OPME_POSITIVO.search(norm))
 
 # Tipos suportados pela tabela CatalogoOPME.tipo (models.py)
 _CATALOGO_TIPOS_SUPORTADOS = {"opme", "material_comum", "material", "medicamento"}
@@ -91,22 +157,56 @@ class Command(BaseCommand):
     help = "Importa o catálogo Servir (CSV) para RegraClassificacao e CatalogoOPME."
 
     def add_arguments(self, parser):
-        parser.add_argument("arquivo", help="Caminho do arquivo CSV do catálogo Servir.")
-        parser.add_argument("--codigo-col", required=True, help="Coluna do código TUSS.")
-        parser.add_argument("--desc-col", required=True, help="Coluna da descrição.")
-        parser.add_argument("--tipo-col", required=True, help="Coluna do tipo.")
+        parser.add_argument("arquivo", help="Caminho do arquivo CSV ou XLSX do catálogo Servir.")
+        parser.add_argument("--codigo-col", default="CD_MATERIAL", help="Coluna do código TUSS (default CD_MATERIAL).")
+        parser.add_argument("--desc-col", default="MATERIAL", help="Coluna da descrição (default MATERIAL).")
+        parser.add_argument("--tipo-col", default="DS_TIPO_DESPESA", help="Coluna do tipo (default DS_TIPO_DESPESA).")
         parser.add_argument("--valor-col", default=None, help="Coluna do valor (opcional).")
         parser.add_argument("--batch-size", type=int, default=1000, help="Tamanho do lote (default 1000).")
         parser.add_argument("--dry-run", action="store_true", help="Apenas reporta contadores, não persiste.")
+        parser.add_argument(
+            "--refinar-opme",
+            action="store_true",
+            help="Promove linhas MATERIAL com léxico cirúrgico/implantável para tipo 'opme'.",
+        )
+        parser.add_argument(
+            "--reclassificar",
+            action="store_true",
+            help="Reclassifica ItemConta (não manuais) após importar o catálogo SERVIR.",
+        )
 
-    def handle(self, *args, **options):
-        arquivo = options["arquivo"]
-        codigo_col = options["codigo_col"]
-        desc_col = options["desc_col"]
-        tipo_col = options["tipo_col"]
-        valor_col = options["valor_col"]
-        batch_size = max(1, options["batch_size"])
-        dry_run = options["dry_run"]
+    def _ler_linhas(self, arquivo: str, codigo_col: str, desc_col: str, tipo_col: str):
+        """Lê linhas como dicts de arquivos .xlsx (openpyxl read_only) ou .csv."""
+        if arquivo.lower().endswith(".xlsx"):
+            try:
+                import openpyxl
+            except ImportError as exc:
+                raise CommandError(f"openpyxl não instalado para ler XLSX: {exc}")
+            try:
+                wb = openpyxl.load_workbook(arquivo, read_only=True, data_only=True)
+            except OSError as exc:
+                raise CommandError(f"Não foi possível ler o arquivo: {arquivo} ({exc})")
+            ws = wb.active
+            rows_iter = ws.iter_rows(values_only=True)
+            try:
+                header_raw = next(rows_iter)
+            except StopIteration:
+                raise CommandError("Planilha XLSX vazia.")
+            headers = [str(h).strip() if h is not None else "" for h in header_raw]
+            for col, label in ((codigo_col, "código"), (desc_col, "descrição"), (tipo_col, "tipo")):
+                if col not in headers:
+                    raise CommandError(f"Coluna de {label} '{col}' não encontrada no XLSX.")
+            linhas = []
+            for row in rows_iter:
+                d = {}
+                for idx, h in enumerate(headers):
+                    if not h:
+                        continue
+                    val = row[idx] if idx < len(row) else None
+                    d[h] = "" if val is None else str(val)
+                linhas.append(d)
+            wb.close()
+            return "xlsx", linhas
 
         try:
             with open(arquivo, "rb") as fh:
@@ -117,13 +217,26 @@ class Command(BaseCommand):
         encoding = _detect_encoding(raw)
         texto = raw.decode(encoding)
         reader = csv.DictReader(io.StringIO(texto))
-
         if codigo_col not in (reader.fieldnames or []):
             raise CommandError(f"Coluna de código '{codigo_col}' não encontrada no CSV.")
         if desc_col not in (reader.fieldnames or []):
             raise CommandError(f"Coluna de descrição '{desc_col}' não encontrada no CSV.")
         if tipo_col not in (reader.fieldnames or []):
             raise CommandError(f"Coluna de tipo '{tipo_col}' não encontrada no CSV.")
+        return encoding, list(reader)
+
+    def handle(self, *args, **options):
+        arquivo = options["arquivo"]
+        codigo_col = options["codigo_col"]
+        desc_col = options["desc_col"]
+        tipo_col = options["tipo_col"]
+        valor_col = options["valor_col"]
+        batch_size = max(1, options["batch_size"])
+        dry_run = options["dry_run"]
+        refinar_opme = options["refinar_opme"]
+        reclassificar = options["reclassificar"]
+
+        encoding, linhas = self._ler_linhas(arquivo, codigo_col, desc_col, tipo_col)
 
         inicio = time.monotonic()
         agora = datetime.now(timezone.utc)
@@ -131,10 +244,10 @@ class Command(BaseCommand):
             "linhas_lidas": 0, "linhas_ok": 0, "linhas_erro": 0,
             "regras_criadas": 0, "regras_atualizadas": 0,
             "catalogo_criados": 0, "catalogo_atualizados": 0,
+            "opme_promovidos": 0,
             "skipped_sem_codigo": 0, "skipped_tipo_nao_suportado_catalogo": 0,
         }
 
-        linhas = list(reader)
         total = len(linhas)
 
         # Pré-carrega chaves existentes em memória (chave -> pk) para upsert O(1)
@@ -178,6 +291,13 @@ class Command(BaseCommand):
 
                 lote_ok += 1
                 tipo_item = _TIPO_MAP.get(tipo_csv, TipoItem.OUTRO.value)
+                if (
+                    refinar_opme
+                    and tipo_item == TipoItem.MATERIAL_COMUM.value
+                    and _eh_opme_por_descricao(descricao)
+                ):
+                    tipo_item = TipoItem.OPME.value
+                    contadores["opme_promovidos"] += 1
                 regra = RegraClassificacao(
                     padrao=codigo,
                     tipo_regra="codigo_exato",
@@ -254,6 +374,15 @@ class Command(BaseCommand):
                 SimilarityEngine().invalidate_cache()
             except Exception:  # pragma: no cover - não deve interromper
                 pass
+
+        if not dry_run and reclassificar:
+            from apps.catalogo.services.dicionario_dinamico import aplicar_regras_dicionario
+            from apps.contas.models import ItemConta
+
+            atualizados = aplicar_regras_dicionario(
+                ItemConta.objects.exclude(classificacao_origem="manual")
+            )
+            contadores["itens_reclassificados"] = atualizados
 
         self.stdout.write(f"Encoding detectado: {encoding}")
         for chave, valor in contadores.items():

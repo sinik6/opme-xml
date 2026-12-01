@@ -323,10 +323,16 @@ class ClassificadorAvancado:
                     precisa_revisao=False,
                 )
 
-        # 0.5. Regras Determinísticas Administrativas (Prioridade, Bloqueio de Falso-Positivo, ANVISA)
+        # 0.5a. Regras Determinísticas Administrativas (ANVISA / Palavra-chave / Bloqueio)
+        # IMPORTANTE: exclui `codigo_exato` (~132k regras do catálogo SERVIR) para evitar
+        # full scan em Python por item — `codigo_exato` é consultado via índice O(1) abaixo.
         from apps.catalogo.models import RegraClassificacao
 
-        regras_qs = RegraClassificacao.objects.filter(ativo=True).order_by("-prioridade")
+        regras_qs = (
+            RegraClassificacao.objects.filter(ativo=True)
+            .exclude(tipo_regra="codigo_exato")
+            .order_by("-prioridade")
+        )
         for regra in regras_qs:
             match = False
             padrao = (regra.padrao or "").strip().upper()
@@ -345,6 +351,30 @@ class ClassificadorAvancado:
                     tipo=tipo_norm,
                     evidencias=self._evidencias_padrao(
                         extra={"regra_id": str(regra.id), "bloqueio": regra.bloqueio_falso_positivo}
+                    ),
+                    precisa_revisao=False,
+                )
+
+        # 0.5b. Dicionário SERVIR / Regras por Código Exato (consulta indexada O(1) com/sem zeros à esquerda)
+        if codigo_item:
+            candidatos_cod = self._variantes_codigo(codigo_item)
+            regra_cod = (
+                RegraClassificacao.objects.filter(
+                    ativo=True,
+                    tipo_regra="codigo_exato",
+                    padrao__in=candidatos_cod,
+                )
+                .order_by("-prioridade")
+                .first()
+            )
+            if regra_cod is not None:
+                tipo_norm = self._normalizar_tipo(regra_cod.tipo_resultado)
+                return self._resultado(
+                    origem="catalogo",
+                    score=100,
+                    tipo=tipo_norm,
+                    evidencias=self._evidencias_padrao(
+                        extra={"regra_id": str(regra_cod.id), "padrao": regra_cod.padrao}
                     ),
                     precisa_revisao=False,
                 )
@@ -586,14 +616,33 @@ class ClassificadorAvancado:
             return f"Classificado por similaridade textual ({ref}) [score {resultado.score}]"
         return f"Classificação automática ({resultado.origem}) [score {resultado.score}]"
 
+    @staticmethod
+    def _variantes_codigo(codigo_item: str) -> list[str]:
+        """Gera variantes de código (bruto, sem zeros à esquerda e 10 dígitos SERVIR)."""
+        cod = (codigo_item or "").strip()
+        if not cod:
+            return []
+        variantes = [cod]
+        sem_zeros = cod.lstrip("0")
+        if sem_zeros and sem_zeros != cod:
+            variantes.append(sem_zeros)
+        if cod.isdigit() and len(cod) < 10:
+            padded = cod.zfill(10)
+            if padded not in variantes:
+                variantes.append(padded)
+        return variantes
+
     def _buscar_catalogo_exato(self, codigo_item: str):
-        """Busca em `CatalogoOPME` por código TUSS exato vigente."""
+        """Busca em `CatalogoOPME` por código TUSS exato vigente (com/sem zeros à esquerda)."""
         from apps.catalogo.models import CatalogoOPME
 
         hoje = date.today()
+        candidatos = self._variantes_codigo(codigo_item)
+        if not candidatos:
+            return None
         return (
             CatalogoOPME.objects.filter(
-                codigo_tuss=codigo_item,
+                codigo_tuss__in=candidatos,
                 ativo=True,
                 vigencia_inicio__lte=hoje,
             )

@@ -9,6 +9,7 @@ Fornece:
 """
 
 from django.db import transaction
+from django.utils import timezone
 
 
 def registrar_regra_dicionario(item, tipo_item, usuario, unidade_id=None):
@@ -89,16 +90,31 @@ def aplicar_regras_dicionario(queryset):
         .values("padrao", "tipo_resultado")
     )
 
-    mapa_regras = {r["padrao"]: r["tipo_resultado"] for r in regras}
+    mapa_regras: dict[str, str] = {}
+    mapa_sem_zeros: dict[str, str] = {}
+    for r in regras:
+        padrao = (r["padrao"] or "").strip()
+        tipo_res = r["tipo_resultado"]
+        if not padrao:
+            continue
+        mapa_regras[padrao] = tipo_res
+        sem_zeros = padrao.lstrip("0")
+        if sem_zeros:
+            mapa_sem_zeros.setdefault(sem_zeros, tipo_res)
 
+    agora = timezone.now()
     atualizados = []
     for item in queryset:
-        novo_tipo = mapa_regras.get(item.codigo_item)
+        if getattr(item, "classificacao_origem", None) == "manual":
+            continue
+        cod = (item.codigo_item or "").strip()
+        novo_tipo = mapa_regras.get(cod) or mapa_sem_zeros.get(cod.lstrip("0"))
         if novo_tipo and item.tipo_item != novo_tipo:
             item.tipo_item = novo_tipo
             item.classificacao_origem = "dicionario_usuario"
             item.classificacao_score = 100
-            item.classificacao_motivo = "Aplicado por regra do dicionário dinâmico"
+            item.classificacao_motivo = "Aplicado por regra do catálogo SERVIR"
+            item.atualizado_em = agora
             atualizados.append(item)
 
     if atualizados:
