@@ -71,7 +71,9 @@ class _AdapterQueLanca implements HttpClientAdapter {
 
 ApiClient _apiCom(Object? adapter) {
   final dio = Dio(BaseOptions(baseUrl: 'http://teste.local'));
-  dio.httpClientAdapter = adapter as HttpClientAdapter;
+  dio.httpClientAdapter = adapter is List
+      ? _AdapterFake(adapter.cast<MapEntry<String, Object?>>())
+      : adapter as HttpClientAdapter;
   return ApiClient('http://teste.local', customDio: dio);
 }
 
