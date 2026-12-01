@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 # Build estável Flutter Web para WSL2 — evita OOM/swap thrashing
-# Uso: ./build-web-stable.sh [--wasm] [--watch]
+# Uso: ./build-web-stable.sh [--js] [--watch]
+# Padrão: dart2wasm (skwasm) com fallback automático para dart2js/canvaskit
+# (o flutter_bootstrap.js emite os dois builds; o browser escolhe o compatível).
 
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
 
-WASM=false
+WASM=true
 WATCH=false
 
 for arg in "$@"; do
     case $arg in
         --wasm) WASM=true ;;
+        --js) WASM=false ;;
         --watch) WATCH=true ;;
-        *) echo "Uso: $0 [--wasm] [--watch]"; exit 1 ;;
+        *) echo "Uso: $0 [--wasm|--js] [--watch]"; exit 1 ;;
     esac
 done
 

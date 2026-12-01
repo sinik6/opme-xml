@@ -47,18 +47,25 @@ CustomTransitionPage<T> buildSmoothTransitionPage<T>({
 abstract final class AnimTiming {
   /// Transição de rota global (fade + slide `220ms`).
   static const Duration route = Duration(milliseconds: 220);
+
   /// Reverso da transição de rota.
   static const Duration routeReverse = Duration(milliseconds: 160);
+
   /// Entrada de card/seção única.
   static const Duration card = Duration(milliseconds: 180);
+
   /// Passo de escalonamento entre itens de `StaggeredEntrance`.
   static const Duration staggerStep = Duration(milliseconds: 60);
+
   /// Teto de delay acumulado do stagger.
   static const Duration staggerCap = Duration(milliseconds: 300);
+
   /// Interpolação de valor numérico/monetário KPI.
   static const Duration kpi = Duration(milliseconds: 300);
+
   /// Hover/press de cartões interativos.
   static const Duration hover = Duration(milliseconds: 180);
+
   /// Loop de shimmer dos skeletons.
   static const Duration skeleton = Duration(milliseconds: 1800);
 }
@@ -185,8 +192,7 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
   void initState() {
     super.initState();
     final total = widget.maxDelay + widget.duration;
-    _controller = AnimationController(vsync: this, duration: total)
-      ..forward();
+    _controller = AnimationController(vsync: this, duration: total)..forward();
   }
 
   @override
@@ -275,11 +281,11 @@ class _PaginatedRowEntranceState extends State<PaginatedRowEntrance>
   @override
   void initState() {
     super.initState();
-    final delayMs =
-        (widget.index * AnimTiming.staggerStep.inMilliseconds)
-            .clamp(0, AnimTiming.staggerCap.inMilliseconds);
+    final delayMs = (widget.index * AnimTiming.staggerStep.inMilliseconds)
+        .clamp(0, AnimTiming.staggerCap.inMilliseconds);
     _controller = AnimationController(vsync: this, duration: AnimTiming.card);
-    final curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    final curved =
+        CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _opacity = Tween<double>(begin: 0, end: 1).animate(curved);
     _slide = Tween<Offset>(begin: const Offset(0, 0.012), end: Offset.zero)
         .animate(curved);
@@ -301,12 +307,18 @@ class _PaginatedRowEntranceState extends State<PaginatedRowEntrance>
   @override
   Widget build(BuildContext context) {
     // `UX-04`: sob reduceMotion, apenas fade curto, sem slide.
+    // RepaintBoundary: isola o repaint da animação por linha (evita repintar a
+    // tabela inteira a cada frame durante a entrada escalonada).
     if (_prefersReducedMotion(context)) {
-      return FadeTransition(opacity: _opacity, child: widget.child);
+      return RepaintBoundary(
+        child: FadeTransition(opacity: _opacity, child: widget.child),
+      );
     }
-    return FadeTransition(
-      opacity: _opacity,
-      child: SlideTransition(position: _slide, child: widget.child),
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: _opacity,
+        child: SlideTransition(position: _slide, child: widget.child),
+      ),
     );
   }
 }
@@ -345,8 +357,9 @@ class AnimatedKpiValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveStyle =
-        style ?? AppTypography.monetaryHero.copyWith(color: context.colorScheme.onSurface);
+    final effectiveStyle = style ??
+        AppTypography.monetaryHero
+            .copyWith(color: context.colorScheme.onSurface);
 
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: value),
@@ -417,7 +430,8 @@ class _AnimatedKpiCardState extends State<AnimatedKpiCard> {
     return FocusableActionDetector(
       onShowFocusHighlight: (focused) => setState(() => _focused = focused),
       onShowHoverHighlight: (hovered) => setState(() => _hovered = hovered),
-      mouseCursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+      mouseCursor:
+          widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
       actions: {
         if (widget.onTap != null)
           ActivateAction: CallbackAction<ActivateIntent>(
@@ -509,7 +523,8 @@ class _AnimatedKpiCardState extends State<AnimatedKpiCard> {
             else
               Text(
                 '—',
-                style: AppTypography.monetaryHero.copyWith(color: cs.onSurfaceVariant),
+                style: AppTypography.monetaryHero
+                    .copyWith(color: cs.onSurfaceVariant),
               ),
             if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -569,7 +584,8 @@ class _HoverScaleCardState extends State<HoverScaleCard> {
     return FocusableActionDetector(
       onShowFocusHighlight: (focused) => setState(() => _focused = focused),
       onShowHoverHighlight: (hovered) => setState(() => _hovered = hovered),
-      mouseCursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+      mouseCursor:
+          widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
       actions: {
         if (widget.onTap != null)
           ActivateAction: CallbackAction<ActivateIntent>(
@@ -651,7 +667,8 @@ class _ShimmerBoxState extends State<ShimmerBox>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+    final baseColor =
+        isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
     final highlightColor =
         isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
 
@@ -666,24 +683,26 @@ class _ShimmerBoxState extends State<ShimmerBox>
       );
     }
 
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final slide = (_controller.value * 2) - 0.5;
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(widget.borderRadius),
-            gradient: LinearGradient(
-              begin: Alignment(slide - 1, -0.2),
-              end: Alignment(slide + 1, 0.2),
-              colors: [baseColor, highlightColor, baseColor],
-              stops: const [0.1, 0.5, 0.9],
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final slide = (_controller.value * 2) - 0.5;
+          return Container(
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              gradient: LinearGradient(
+                begin: Alignment(slide - 1, -0.2),
+                end: Alignment(slide + 1, 0.2),
+                colors: [baseColor, highlightColor, baseColor],
+                stops: const [0.1, 0.5, 0.9],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -774,7 +793,8 @@ class SkeletonTable extends StatelessWidget {
               children: List.generate(colCount, (idx) {
                 return Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(right: idx < colCount - 1 ? 16 : 0),
+                    padding:
+                        EdgeInsets.only(right: idx < colCount - 1 ? 16 : 0),
                     child: ShimmerBox(height: 11, animate: animate),
                   ),
                 );
@@ -796,7 +816,8 @@ class SkeletonTable extends StatelessWidget {
                 children: List.generate(colCount, (colIdx) {
                   return Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(right: colIdx < colCount - 1 ? 16 : 0),
+                      padding: EdgeInsets.only(
+                          right: colIdx < colCount - 1 ? 16 : 0),
                       child: ShimmerBox(
                         height: 13,
                         animate: animate,
@@ -884,12 +905,15 @@ class _StatusPulseBadgeState extends State<StatusPulseBadge>
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.pulse && _controller != null)
-            FadeTransition(
-              opacity: Tween<double>(begin: 0.4, end: 1.0).animate(_controller!),
-              child: Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+            RepaintBoundary(
+              child: FadeTransition(
+                opacity:
+                    Tween<double>(begin: 0.4, end: 1.0).animate(_controller!),
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+                ),
               ),
             )
           else if (widget.icon != null)
@@ -951,12 +975,12 @@ class StatusChip extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: isSelected ? backgroundColor.withValues(alpha: 0.92) : backgroundColor,
+            color: isSelected
+                ? backgroundColor.withValues(alpha: 0.92)
+                : backgroundColor,
             borderRadius: BorderRadius.circular(AppRadiusFull),
             border: Border.all(
-              color: isSelected
-                  ? textColor
-                  : textColor.withValues(alpha: 0.24),
+              color: isSelected ? textColor : textColor.withValues(alpha: 0.24),
               width: isSelected ? 1.6 : 1,
             ),
           ),

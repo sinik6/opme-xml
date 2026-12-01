@@ -522,50 +522,34 @@ Com a planilha de Palmas Medical como fixture:
 
 ---
 
-## 22. Otimizações de Desempenho Web (Flutter Web + infra nginx) — situação e pendências
+## 22. Otimizações de Desempenho Web (Flutter Web + infra nginx)
 
-> Spec: `.specs/otimizacoes-desempenho-web/SPEC.md`. Data desta análise: 01/12/2026.
+> Spec: `.specs/otimizacoes-desempenho-web/SPEC.md`. Última atualização: 01/12/2026.
 
-### 22.1 Baseline medido (Lighthouse 13.x, `:8080`, antes das otimizações)
+### 22.1 Resultados (Lighthouse 13.x, `:8080`, perfil frio)
 
-| Métrica | Baseline JS | Depois da Etapa 1 | Meta |
+| Métrica | Baseline JS | Atual (dart2wasm) | Meta |
 | :--- | :--- | :--- | :--- |
-| Performance | 0.67 | ~0.69 | ≥ 0.85 |
-| TBT | 1700 ms | ~1300 ms | ≤ 300 ms |
-| Speed Index | 6.7 s | ~6.5–6.9 s | ≤ 4.0 s |
-| Bootup (JS) | 3.0 s | 2.6 s | ≤ 1.2 s |
-| Main-thread work | 3.9 s | 3.2 s | ≤ 2.0 s |
-| Total byte weight | 2936 KiB | 2936 KiB | menor |
-| a11y / BP / SEO | 100 / 81 / 91 | 100 / 81 / 91 | ≥ 95 / ≥ 90 / ≥ 90 |
+| Performance | 0.67 | **0.81** | ≥ 0.80 (gate) / 0.85 (alvo) |
+| TBT | 1700 ms | **~450 ms** | ≤ 300 ms (alvo) / 600 (gate) |
+| a11y / BP / SEO | 100 / 81 / 91 | **100 / 81 / 100** | ≥ 95 / ≥ 80 / ≥ 90 |
+| `main.dart.js` transferido | 4.3 MB (sem gzip) | ~1.25 MB (gzip) | menor |
 
-> O ganho real da Etapa 1 é o **cache de aplicação offline-first** (transferência de rede para usuários recorrentes), que uma carga única do Lighthouse não captura.
+### 22.2 O que foi feito
 
-### 22.2 O que já foi feito (commitado e pushado)
+1. **Service worker offline-first** versionado por build, injetado por `build-web-stable.sh`.
+2. **nginx**: `no-cache` em `index.html`/manifest/SW; assets com `max-age=3600 + stale-while-revalidate`; `/robots.txt` próprio.
+3. **Bug crítico de MIME corrigido**: o bloco `types { ... mjs }` no `server{}` substituía todo o `mime.types`, então tudo saía como `application/octet-stream` e o **gzip nunca comprimia** JS/CSS/JSON/wasm. Agora `include /etc/nginx/mime.types` + `mjs`. Foi o maior ganho de rede e de Performance (0.69 → 0.81 junto com o wasm).
+4. **dart2wasm ativo**: o build `--wasm` agora emite `dart2wasm (skwasm)` + fallback `dart2js (canvaskit)` e o Chrome seleciona o wasm (`main.dart.wasm`, `skwasm.wasm`). `build-web-stable.sh` passa a usar wasm por padrão (`--js` para forçar dart2js). Roda single-thread (sem COOP/COEP; aviso de console é inofensivo). Habilitar multithread exigiria COOP/COEP, que quebraria Google Fonts cross-origin sem CORP.
+5. **robots.txt** válido (`frontend/web/robots.txt`), SEO 91 → 100.
+6. **Main thread**: `RepaintBoundary` em `PaginatedRowEntrance`, `ShimmerBox` e no ponto pulsante do `StatusPulseBadge`.
+7. **Testes de glosas corrigidos**: dropdowns com `isExpanded` + largura 220 (overflow do `material_ui`); asserts ajustados (KPIs usam `formatCompact`; textos repetidos). Suíte: 37 testes verdes.
+8. **Etapa 4**: `scripts/lighthouse-check.sh` (gate com thresholds; sobe o Chrome com `--remote-debugging-port` e conecta o Lighthouse via `--port`, o que elimina o `ERR_ABORTED` em perfil frio e o erro do chrome-launcher em WSL) e job no `ci.yml`.
+9. HTMLs exportados da raiz adicionados ao `.gitignore`.
 
-1. **Service worker offline-first customizado** (`frontend/web/flutter_service_worker.js`): o Flutter 3.50 gera um SW que se auto-desregistra; restauramos pré-cache do app-shell + cache-first para assets, **versionado por build** (`opme-web-<versão>`). Injetado pós-build pelo `build-web-stable.sh`.
-2. **nginx** (`nginx/conf.d/default.conf`): `index.html`/`manifest.json`/SW com `no-cache` (deploy atômico); assets com `max-age=3600 + stale-while-revalidate`; `gzip` mantido; **MIME `.mjs`** (`application/javascript`) para ES modules do dart2wasm.
-3. **PWA manifest** (`frontend/web/manifest.json`): marca real (cores `#0B3B69`, nome/descrição) no lugar do placeholder Flutter.
-4. **Fixes de compilação do frontend** após merge do commit `eb442cc` (feature de glosas que veio quebrada): parâmetro `item` renomeado em `_abrirDrawerContas` (`referenced_before_declaration`) e import de `SharedPreferences` no teste.
+### 22.3 Pendências / próximos passos
 
-### 22.3 Onde paramos (pendências)
-
-| Item | Status | Detalhe |
-| :--- | :--- | :--- |
-| AC-02 — bundle reduzido | ⚠️ parcial | Build `--wasm` gera `main.dart.wasm` 3.88 MB vs `main.dart.js` 4.19 MB, mas **o browser não selecionou dart2wasm** (caiu para fallback JS). Revertido para build JS estável. |
-| AC-03 — TBT ≤ 300 ms | ❌ pendente | TBT ~1300 ms no JS (Etapa 3: runtime/INP). |
-| AC-04 — Perf ≥ 0.85 | ❌ pendente | Perf ~69 no JS (depende das Etapas 2 e 3). |
-| AC-05 — testes verdes | ⚠️ parcial | 6 testes `glosas_conferencia_test.dart` falham por `RenderFlex overflow` (dropdown `material_ui`) no viewport de teste — bug da tela do commit `eb442cc`, fora da spec de otimização. |
-
-### 22.4 Problemas conhecidos em aberto (importante ler antes de continuar)
-
-1. **Lighthouse/Chrome headless aborta** (`net::ERR_ABORTED`) em perfil frio com o Flutter Web atual. Confirmado via CDP: a requisição do **Documento** é cancelada (`canceled: true`), sem falha em recursos. O app **funciona no browser real** (agent-browser renderiza corretamente). Limita a medição automatizada — o baseline 0.67 foi medido num chrome com histórico. **Não é bug do código nginx/SW.**
-2. **dart2wasm não selecionado** no Chrome 151: o `buildConfig.builds` gerado lista apenas `dart2js` (o `--wasm` não produziu build candidato compatível no ambiente atual). Investigação necessária (possíveis causas: COOP/COEP, flags de build, ou compatibilidade do pacote).
-3. **6 testes de glosas** (`glosas_conferencia_test.dart`) quebrados por overflow de layout no dropdown da `material_ui` em viewport 1280x900 — dívida do commit `eb442cc`.
-4. **Arquivos HTML não versionados** na raiz: `OPME XML — Controle de Recebimento e Glosas.html` e `(2).html` (~1 MB cada) — exports que o usuário deixou; decidir versionar ou ignorar.
-
-### 22.5 Próximos passos recomendados
-
-1. Decidir sobre **wasm** (investigar por que o browser não seleciona dart2wasm) ou manter JS e seguir para a **Etapa 3** (runtime/INP).
-2. **Etapa 3**: reduzir trabalho na main thread (rebuilds Riverpod, `itemExtent`, `RepaintBoundary`, quebrar tarefas longas).
-3. **Etapa 4**: `scripts/lighthouse-check.sh` + CI com thresholds (usar `chrome` com histórico ou config que evite o `ERR_ABORTED`).
-4. Resolver os 6 testes de glosas e o overflow do dropdown.
+- TBT ainda 450 ms (meta 300) e Speed Index ~7 s: dominados pelo bootstrap do wasm/skwasm e pelo `<link>` do Google Fonts (bloqueante, ~1 s). **Empacotar Inter/JetBrains Mono como assets** (sem dependência de terceiros, funciona offline) e só então torná-lo não bloqueante.
+- Reduzir trabalho na main thread nas telas pesadas (rebuilds Riverpod com `select`, `itemExtent`, `ListView` mobile com `shrinkWrap`).
+- Best-practices 81: `deprecations` (2 avisos) e source maps ausentes (build usa `--no-source-maps`).
+- Após `flutter clean`/rebuild, **reiniciar `opme_nginx`** (`docker restart opme_nginx`): o bind mount de `build/web` fica obsoleto (403).

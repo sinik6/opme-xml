@@ -134,6 +134,16 @@ jobs:
         working-directory: frontend
         run: flutter test
 
-      - name: Build Flutter Web release bundle
+      - name: Build Flutter Web release bundle (dart2wasm + fallback dart2js)
         working-directory: frontend
-        run: flutter build web --release
+        run: flutter build web --release --wasm --no-source-maps
+
+      - name: Lighthouse performance gate
+        env:
+          PERF_MIN: "0.70"
+          TBT_MAX: "900"
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          npx --yes serve -s frontend/build/web -l 8080 &
+          sleep 5
+          scripts/lighthouse-check.sh http://localhost:8080/

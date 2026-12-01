@@ -89,3 +89,7 @@ yarn-error.log*
 # Tooling
 .opencode/
 *:Zone.Identifier
+
+# Exports HTML de prototipos/relatorios (nao versionar)
+OPME XML*Controle de Recebimento e Glosas*.html
+*.Zone.Identifier
