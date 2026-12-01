@@ -359,6 +359,7 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
     return ListView.builder(
       controller: _verticalController,
       shrinkWrap: true,
+      cacheExtent: 400,
       itemCount: widget.data.length + ((widget.hasMore || widget.isLoading) ? 1 : 0),
       itemBuilder: (context, index) {
         if (index >= widget.data.length) {

@@ -141,6 +141,7 @@ jobs:
       - name: Lighthouse performance gate (informativo no CI sem nginx)
         continue-on-error: true
         env:
+          RUNS: "3"
           PERF_MIN: "0.70"
           TBT_MAX: "900"
           CHROME_PATH: /usr/bin/google-chrome

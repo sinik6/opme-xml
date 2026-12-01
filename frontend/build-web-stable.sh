@@ -56,6 +56,14 @@ if $WASM && ! grep -q '"compileTarget":"dart2wasm"' build/web/flutter_bootstrap.
   echo "❌ Build wasm solicitado, mas buildConfig não contém dart2wasm"; exit 1
 fi
 
+# SEC-01: remove artefatos desnecessários/símbolos de debug do bundle público
+rm -f build/web/assets/NOTICES build/web/canvaskit/*.symbols build/web/flutter.js.map
+
+# SEC-03: pré-compressão gzip nível 9 para nginx gzip_static (zero CPU em runtime)
+find build/web -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.mjs' -o -name '*.css' -o -name '*.json' -o -name '*.ttf' -o -name '*.otf' -o -name '*.svg' \) \
+  ! -name 'flutter_service_worker.js' -exec gzip -9 -k -f {} +
+echo "✅ Assets pré-comprimidos (gzip -9) e NOTICES/*.symbols removidos"
+
 # Restaura o service worker offline-first (o Flutter 3.50 gera um stub que se
 # auto-desregistra). Versão = hash do conteúdo do bundle (invalida a cada deploy)
 # e lista de pré-cache gerada a partir dos arquivos realmente usados.

@@ -3,23 +3,38 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/screens/login_screen.dart';
-import '../../features/classificacao/presentation/screens/classificacao_fila_screen.dart';
-import '../../features/configuracoes/presentation/screens/configuracoes_screen.dart';
-import '../../features/contas/presentation/screens/conta_detalhe_screen.dart';
-import '../../features/contas/presentation/screens/contas_lista_screen.dart';
-import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
-import '../../features/glosas/presentation/screens/glosas_conferencia_screen.dart';
-import '../../features/importacao/presentation/screens/importacao_detalhe_screen.dart';
-import '../../features/importacao/presentation/screens/importacoes_lista_screen.dart';
-import '../../features/importacao/presentation/screens/importar_screen.dart';
-import '../../features/importacao/presentation/screens/mapeamentos_screen.dart';
-import '../../features/itens_busca/presentation/screens/itens_busca_screen.dart';
-import '../../features/pagamentos/presentation/screens/recebimentos_screen.dart';
-import '../../features/relatorios/presentation/screens/relatorios_historico_screen.dart';
-import '../../features/relatorios/presentation/screens/relatorios_screen.dart';
+import '../../features/classificacao/presentation/screens/classificacao_fila_screen.dart'
+    deferred as classificacao_fila;
+import '../../features/configuracoes/presentation/screens/configuracoes_screen.dart'
+    deferred as configuracoes;
+import '../../features/contas/presentation/screens/conta_detalhe_screen.dart'
+    deferred as conta_detalhe;
+import '../../features/contas/presentation/screens/contas_lista_screen.dart'
+    deferred as contas_lista;
+import '../../features/dashboard/presentation/screens/dashboard_screen.dart'
+    deferred as dashboard;
+import '../../features/glosas/presentation/screens/glosas_conferencia_screen.dart'
+    deferred as glosas_conferencia;
+import '../../features/importacao/presentation/screens/importacao_detalhe_screen.dart'
+    deferred as importacao_detalhe;
+import '../../features/importacao/presentation/screens/importacoes_lista_screen.dart'
+    deferred as importacoes_lista;
+import '../../features/importacao/presentation/screens/importar_screen.dart'
+    deferred as importar;
+import '../../features/importacao/presentation/screens/mapeamentos_screen.dart'
+    deferred as mapeamentos;
+import '../../features/itens_busca/presentation/screens/itens_busca_screen.dart'
+    deferred as itens_busca;
+import '../../features/pagamentos/presentation/screens/recebimentos_screen.dart'
+    deferred as recebimentos;
+import '../../features/relatorios/presentation/screens/relatorios_historico_screen.dart'
+    deferred as relatorios_historico;
+import '../../features/relatorios/presentation/screens/relatorios_screen.dart'
+    deferred as relatorios;
 import '../../shared/widgets/animations.dart';
 import '../../shared/widgets/app_shell.dart';
 import '../auth/auth_provider.dart';
+import 'deferred_screen.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey =
     GlobalKey<NavigatorState>(debugLabel: 'opmeRootNav');
@@ -82,29 +97,45 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/dashboard',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const DashboardScreen(),
+              child: DeferredScreen(
+                libraryKey: 'dashboard',
+                loader: dashboard.loadLibrary,
+                builder: (_) => dashboard.DashboardScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/importar',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const ImportarScreen(),
+              child: DeferredScreen(
+                libraryKey: 'importar',
+                loader: importar.loadLibrary,
+                builder: (_) => importar.ImportarScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/importacoes',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const ImportacoesListaScreen(),
+              child: DeferredScreen(
+                libraryKey: 'importacoes_lista',
+                loader: importacoes_lista.loadLibrary,
+                builder: (_) => importacoes_lista.ImportacoesListaScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/importacoes/:id',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: ImportacaoDetalheScreen(
-                importacaoId: state.pathParameters['id']!,
+              child: DeferredScreen(
+                libraryKey: 'importacao_detalhe',
+                loader: importacao_detalhe.loadLibrary,
+                builder: (_) => importacao_detalhe.ImportacaoDetalheScreen(
+                  importacaoId: state.pathParameters['id']!,
+                ),
               ),
             ),
           ),
@@ -112,22 +143,34 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/mapeamentos',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const MapeamentosScreen(),
+              child: DeferredScreen(
+                libraryKey: 'mapeamentos',
+                loader: mapeamentos.loadLibrary,
+                builder: (_) => mapeamentos.MapeamentosScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/contas',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const ContasListaScreen(),
+              child: DeferredScreen(
+                libraryKey: 'contas_lista',
+                loader: contas_lista.loadLibrary,
+                builder: (_) => contas_lista.ContasListaScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/contas/:id',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: ContaDetalheScreen(
-                contaId: state.pathParameters['id']!,
+              child: DeferredScreen(
+                libraryKey: 'conta_detalhe',
+                loader: conta_detalhe.loadLibrary,
+                builder: (_) => conta_detalhe.ContaDetalheScreen(
+                  contaId: state.pathParameters['id']!,
+                ),
               ),
             ),
           ),
@@ -135,49 +178,78 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/busca',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const ItensBuscaScreen(),
+              child: DeferredScreen(
+                libraryKey: 'itens_busca',
+                loader: itens_busca.loadLibrary,
+                builder: (_) => itens_busca.ItensBuscaScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/glosas',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const GlosasConferenciaScreen(),
+              child: DeferredScreen(
+                libraryKey: 'glosas_conferencia',
+                loader: glosas_conferencia.loadLibrary,
+                builder: (_) => glosas_conferencia.GlosasConferenciaScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/classificacao',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const ClassificacaoFilaScreen(),
+              child: DeferredScreen(
+                libraryKey: 'classificacao_fila',
+                loader: classificacao_fila.loadLibrary,
+                builder: (_) => classificacao_fila.ClassificacaoFilaScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/recebimentos',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const RecebimentosScreen(),
+              child: DeferredScreen(
+                libraryKey: 'recebimentos',
+                loader: recebimentos.loadLibrary,
+                builder: (_) => recebimentos.RecebimentosScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/relatorios',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const RelatoriosScreen(),
+              child: DeferredScreen(
+                libraryKey: 'relatorios',
+                loader: relatorios.loadLibrary,
+                builder: (_) => relatorios.RelatoriosScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/relatorios/historico',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const RelatoriosHistoricoScreen(),
+              child: DeferredScreen(
+                libraryKey: 'relatorios_historico',
+                loader: relatorios_historico.loadLibrary,
+                builder: (_) =>
+                    relatorios_historico.RelatoriosHistoricoScreen(),
+              ),
             ),
           ),
           GoRoute(
             path: '/configuracoes',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const ConfiguracoesScreen(),
+              child: DeferredScreen(
+                libraryKey: 'configuracoes',
+                loader: configuracoes.loadLibrary,
+                builder: (_) => configuracoes.ConfiguracoesScreen(),
+              ),
             ),
           ),
         ],
