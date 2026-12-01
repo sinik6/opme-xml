@@ -412,9 +412,9 @@ class _GlosasConferenciaScreenState
     });
   }
 
-  Future<void> _abrirDrawerContas(ItemGlosadoAgg item) async {
+  Future<void> _abrirDrawerContas(ItemGlosadoAgg itemEntrada) async {
     setState(() {
-      _itemSelecionado = item;
+      _itemSelecionado = itemEntrada;
       _contasError = null;
       _contas = <ContaVinculada>[];
       _contasTotais = null;
@@ -424,7 +424,7 @@ class _GlosasConferenciaScreenState
       final api = ref.read(apiClientProvider);
       final unidadeId = ref.read(selectedUnidadeIdProvider);
       final res = await api.getContasPorItemGlosado(
-        codigoItem: item.codigoItem,
+        codigoItem: itemEntrada.codigoItem,
         competencia: _competencia,
         unidadeId: unidadeId,
         pageSize: 100,
