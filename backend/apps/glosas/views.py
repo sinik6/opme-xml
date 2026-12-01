@@ -316,24 +316,26 @@ class GlosaViewSet(viewsets.ReadOnlyModelViewSet):
                 (item["valor_recuperado_total"] or Decimal("0.00"))
             )
 
-        # Paginação
+        # Paginação + bloco de totais GLOBAIS (Feature 019 / AC-019-06):
+        # o bloco `totais` soma todo o recorte filtrado, mesmo com paginação ativa.
+        itens = list(itens)
+        totais = {
+            "total_itens_unicos": len(itens),
+            "total_ocorrencias": sum(i["qtd_ocorrencias"] for i in itens),
+            "valor_glosado_total": str(sum(i["valor_glosado_total"] or Decimal("0.00") for i in itens)),
+            "valor_recuperado_total": str(sum(i["valor_recuperado_total"] or Decimal("0.00") for i in itens)),
+            "glosa_liquida_total": str(sum(i["glosa_liquida_total"] or Decimal("0.00") for i in itens)),
+        }
         page_size = int(request.query_params.get("page_size", 50))
         paginator = PageNumberPagination()
         paginator.page_size = page_size
-        page = paginator.paginate_queryset(list(itens), request, view=self)
+        page = paginator.paginate_queryset(itens, request, view=self)
         if page is not None:
-            return paginator.get_paginated_response(page)
+            data = dict(paginator.get_paginated_response(page).data)
+            data["totais"] = totais
+            return Response(data)
 
-        return Response({
-            "results": list(itens),
-            "totais": {
-                "total_itens_unicos": len(itens),
-                "total_ocorrencias": sum(i["qtd_ocorrencias"] for i in itens),
-                "valor_glosado_total": str(sum(i["valor_glosado_total"] or Decimal("0.00") for i in itens)),
-                "valor_recuperado_total": str(sum(i["valor_recuperado_total"] or Decimal("0.00") for i in itens)),
-                "glosa_liquida_total": str(sum(i["glosa_liquida_total"] or Decimal("0.00") for i in itens)),
-            }
-        })
+        return Response({"results": itens, "totais": totais})
 
     @action(
         detail=False,
@@ -388,20 +390,25 @@ class GlosaViewSet(viewsets.ReadOnlyModelViewSet):
                 (conta["valor_recuperado_total"] or Decimal("0.00"))
             )
 
+        # Totais GLOBAIS calculados antes da paginação (Feature 019 / AC-019-06).
+        contas_list = list(contas_agrupadas)
+        totais = {
+            "total_contas": len(contas_list),
+            "valor_glosado_total": str(sum(c["valor_glosado_total"] or Decimal("0.00") for c in contas_list)),
+            "valor_recuperado_total": str(sum(c["valor_recuperado_total"] or Decimal("0.00") for c in contas_list)),
+        }
         paginator = PageNumberPagination()
         paginator.page_size = int(request.query_params.get("page_size", 50))
-        page = paginator.paginate_queryset(list(contas_agrupadas), request, view=self)
+        page = paginator.paginate_queryset(contas_list, request, view=self)
         if page is not None:
-            return paginator.get_paginated_response(page)
+            data = dict(paginator.get_paginated_response(page).data)
+            data["totais"] = totais
+            return Response(data)
 
         return Response({
             "codigo_item": codigo_item,
-            "results": list(contas_agrupadas),
-            "totais": {
-                "total_contas": len(contas_agrupadas),
-                "valor_glosado_total": str(sum(c["valor_glosado_total"] or Decimal("0.00") for c in contas_agrupadas)),
-                "valor_recuperado_total": str(sum(c["valor_recuperado_total"] or Decimal("0.00") for c in contas_agrupadas)),
-            }
+            "results": contas_list,
+            "totais": totais,
         })
 
     # ------------------------------------------------------------------

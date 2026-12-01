@@ -69,7 +69,7 @@ const List<_NavItemSpec> _allNavItems = [
     section: 'OPERAÇÃO & CONTAS',
   ),
   _NavItemSpec(
-    label: 'Glosas & Classificação OPME',
+    label: 'Conferência de Glosas',
     path: '/glosas',
     icon: Icons.gavel_outlined,
     activeIcon: Icons.gavel_rounded,

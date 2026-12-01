@@ -8,8 +8,7 @@ import '../../features/configuracoes/presentation/screens/configuracoes_screen.d
 import '../../features/contas/presentation/screens/conta_detalhe_screen.dart';
 import '../../features/contas/presentation/screens/contas_lista_screen.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
-import '../../features/glosas/presentation/screens/glosa_detalhe_screen.dart';
-import '../../features/glosas/presentation/screens/glosas_lista_screen.dart';
+import '../../features/glosas/presentation/screens/glosas_conferencia_screen.dart';
 import '../../features/importacao/presentation/screens/importacao_detalhe_screen.dart';
 import '../../features/importacao/presentation/screens/importacoes_lista_screen.dart';
 import '../../features/importacao/presentation/screens/importar_screen.dart';
@@ -143,16 +142,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/glosas',
             pageBuilder: (context, state) => buildSmoothTransitionPage(
               state: state,
-              child: const GlosasListaScreen(),
-            ),
-          ),
-          GoRoute(
-            path: '/glosas/:id',
-            pageBuilder: (context, state) => buildSmoothTransitionPage(
-              state: state,
-              child: GlosaDetalheScreen(
-                glosaId: state.pathParameters['id']!,
-              ),
+              child: const GlosasConferenciaScreen(),
             ),
           ),
           GoRoute(

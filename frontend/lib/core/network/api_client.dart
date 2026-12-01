@@ -880,70 +880,12 @@ class ApiClient {
     return _asCollection(response.data);
   }
 
-  Future<Map<String, dynamic>> getGlosa(String id) async {
-    final response = await _dio.get<dynamic>('/api/v1/glosas/$id/');
-    return _asMap(response.data);
-  }
-
-  Future<Map<String, dynamic>> updateGlosa(
-    String id,
-    Map<String, dynamic> data,
-  ) async {
-    final response =
-        await _dio.patch<dynamic>('/api/v1/glosas/$id/', data: data);
-    return _asMap(response.data);
-  }
-
-  Future<List<Map<String, dynamic>>> getGlosaHistorico(String id) async {
-    final response = await _dio.get<dynamic>('/api/v1/glosas/$id/historico/');
-    final data = response.data;
-    if (data is List) {
-      return data.map((e) => _asMap(e)).toList();
-    }
-    if (data is Map && data['results'] is List) {
-      return (data['results'] as List).map((e) => _asMap(e)).toList();
-    }
-    return const <Map<String, dynamic>>[];
-  }
-
-  Future<Map<String, dynamic>> acaoEmLoteGlosas(
-    List<String> ids,
-    String status, {
-    String? justificativa,
-    int? usuarioResponsavel,
-  }) async {
-    final response = await _dio.post<dynamic>(
-      '/api/v1/glosas/acao_em_lote/',
-      data: <String, dynamic>{
-        'ids': ids,
-        'status': status,
-        if (justificativa != null) 'justificativa': justificativa,
-        if (usuarioResponsavel != null)
-          'usuario_responsavel': usuarioResponsavel,
-      },
-    );
-    return _asMap(response.data);
-  }
-
-  Future<Map<String, dynamic>> getGlosasResumo({
-    Object? unidadeId,
-    Object? convenioId,
-    String? dataInicio,
-    String? dataFim,
-  }) async {
-    final response = await _dio.get<dynamic>(
-      '/api/v1/glosas/resumo/',
-      queryParameters: <String, dynamic>{
-        if (_cleanId(unidadeId) != null)
-          'item__conta__unidade': _cleanId(unidadeId),
-        if (_cleanId(convenioId) != null)
-          'item__conta__convenio': _cleanId(convenioId),
-        if (_cleanStr(dataInicio) != null) 'data_inicio': _cleanStr(dataInicio),
-        if (_cleanStr(dataFim) != null) 'data_fim': _cleanStr(dataFim),
-      },
-    );
-    return _asMap(response.data);
-  }
+  // Métodos de escrita em Glosa removidos (Feature 019 / RN-019-07):
+  // `getGlosa`, `updateGlosa`, `getGlosaHistorico`, `acaoEmLoteGlosas` e
+  // `getGlosasResumo` chamavam endpoints removidos do backend (GlosaViewSet
+  // é ReadOnly — INV-01). A consulta por item vive em
+  // `getItensMaisGlosados`/`getContasPorItemGlosado` e o contrato de 5 campos
+  // em `getMateriaisGlosas`.
 
   Future<Map<String, dynamic>> getMotivosGlosa({
     String? cursor,
@@ -963,6 +905,112 @@ class ApiClient {
       },
     );
     return _asCollection(response.data);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7b. Glosas — Conferência de Itens Mais Glosados & Controle Passivo (Feature 019)
+  //     Somente consulta: o backend é ReadOnly (INV-01 do opme-xml-refactor-2026).
+  // ---------------------------------------------------------------------------
+
+  /// `GET /api/v1/glosas/itens-mais-glosados/` — agregação por `codigo_item`
+  /// (refactor-2026 §2.3). `competencia` é obrigatória (`MM/AAAA`).
+  /// Resposta paginada (PageNumber) com bloco `totais` GLOBAL.
+  Future<Map<String, dynamic>> getItensMaisGlosados({
+    required String competencia,
+    Object? unidadeId,
+    String? tipoItem,
+    int pageSize = 50,
+    int page = 1,
+  }) async {
+    final response = await _dio.get<dynamic>(
+      '/api/v1/glosas/itens-mais-glosados/',
+      queryParameters: <String, dynamic>{
+        'competencia': competencia,
+        'page_size': pageSize,
+        'page': page,
+        if (_cleanId(unidadeId) != null) 'unidade_id': _cleanId(unidadeId),
+        if (_cleanStr(tipoItem) != null) 'tipo_item': _cleanStr(tipoItem),
+      },
+    );
+    return _asMap(response.data);
+  }
+
+  /// `GET /api/v1/glosas/itens-mais-glosados/{codigo_item}/contas/` — drawer de
+  /// contas vinculadas (refactor-2026 §2.3). Resposta paginada com `totais`.
+  Future<Map<String, dynamic>> getContasPorItemGlosado({
+    required String codigoItem,
+    required String competencia,
+    Object? unidadeId,
+    int pageSize = 50,
+    int page = 1,
+  }) async {
+    final response = await _dio.get<dynamic>(
+      '/api/v1/glosas/itens-mais-glosados/$codigoItem/contas/',
+      queryParameters: <String, dynamic>{
+        'competencia': competencia,
+        'page_size': pageSize,
+        'page': page,
+        if (_cleanId(unidadeId) != null) 'unidade_id': _cleanId(unidadeId),
+      },
+    );
+    return _asMap(response.data);
+  }
+
+  /// `GET /api/v1/glosas/materiais/` — contrato estrito de 5 campos + totais
+  /// (controle-passivo INV-01/INV-06). Resposta: `{totais, count, items}`.
+  Future<Map<String, dynamic>> getMateriaisGlosas({
+    Object? unidadeId,
+    String? q,
+    String? codigoGlosa,
+    String? statusGlosa,
+    String? contaId,
+    String? dataInicio,
+    String? dataFim,
+    int pageSize = 200,
+  }) async {
+    final response = await _dio.get<dynamic>(
+      '/api/v1/glosas/materiais/',
+      queryParameters: <String, dynamic>{
+        'page_size': pageSize,
+        if (_cleanId(unidadeId) != null) 'unidade': _cleanId(unidadeId),
+        if (_cleanStr(q) != null) 'q': _cleanStr(q),
+        if (_cleanStr(codigoGlosa) != null) 'codigo_glosa': _cleanStr(codigoGlosa),
+        if (_cleanStr(statusGlosa) != null) 'status_glosa': _cleanStr(statusGlosa),
+        if (_cleanStr(contaId) != null) 'conta': _cleanStr(contaId),
+        if (_cleanStr(dataInicio) != null) 'data_inicio': _cleanStr(dataInicio),
+        if (_cleanStr(dataFim) != null) 'data_fim': _cleanStr(dataFim),
+      },
+    );
+    return _asMap(response.data);
+  }
+
+  /// `GET /api/v1/glosas/materiais/exportar/?formato=xlsx|csv` — 5 colunas +
+  /// linha TOTAL (controle-passivo AC-04). Retorna a `Response` crua para o
+  /// chamador extrair bytes e nome do arquivo (`Content-Disposition`).
+  Future<Response<dynamic>> exportarMateriaisGlosas({
+    required String formato,
+    Object? unidadeId,
+    String? q,
+    String? codigoGlosa,
+    String? statusGlosa,
+    String? contaId,
+    String? dataInicio,
+    String? dataFim,
+  }) async {
+    return _dio.get<dynamic>(
+      '/api/v1/glosas/materiais/exportar/',
+      queryParameters: <String, dynamic>{
+        'formato': formato,
+        if (_cleanId(unidadeId) != null) 'unidade': _cleanId(unidadeId),
+        if (_cleanStr(q) != null) 'q': _cleanStr(q),
+        if (_cleanStr(codigoGlosa) != null) 'codigo_glosa': _cleanStr(codigoGlosa),
+        if (_cleanStr(statusGlosa) != null) 'status_glosa': _cleanStr(statusGlosa),
+        if (_cleanStr(contaId) != null) 'conta': _cleanStr(contaId),
+        if (_cleanStr(dataInicio) != null) 'data_inicio': _cleanStr(dataInicio),
+        if (_cleanStr(dataFim) != null) 'data_fim': _cleanStr(dataFim),
+      },
+      options: Options(responseType: ResponseType.bytes),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -1229,46 +1277,9 @@ class ApiClient {
     return _asCollection(response.data);
   }
 
-  @Deprecated('Use getRecebimentos with ano parameter instead')
-  Future<Map<String, dynamic>> getPrevisoesPagamento({
-    String? cursor,
-    int pageSize = 50,
-    String? contaId,
-    bool? realizada,
-    Object? unidadeId,
-  }) async {
-    final response = await _dio.get<dynamic>(
-      '/api/v1/pagamentos/previsoes/',
-      queryParameters: <String, dynamic>{
-        'page_size': pageSize,
-        if (_cleanStr(cursor) != null) 'cursor': _cleanStr(cursor),
-        if (_cleanStr(contaId) != null) 'conta': _cleanStr(contaId),
-        if (realizada != null) 'realizada': realizada,
-        if (_cleanId(unidadeId) != null) 'conta__unidade': _cleanId(unidadeId),
-      },
-    );
-    return _asCollection(response.data);
-  }
-
-  @Deprecated('Use createRecebimento instead')
-  Future<Map<String, dynamic>> createPrevisaoPagamento(
-    Map<String, dynamic> data,
-  ) async {
-    final response =
-        await _dio.post<dynamic>('/api/v1/recebimentos/', data: data);
-    return _asMap(response.data);
-  }
-
-  Future<Map<String, dynamic>> updatePrevisaoPagamento(
-    String id,
-    Map<String, dynamic> data,
-  ) async {
-    final response = await _dio.patch<dynamic>(
-      '/api/v1/pagamentos/previsoes/$id/',
-      data: data,
-    );
-    return _asMap(response.data);
-  }
+  // Métodos de PrevisaoPagamento removidos (Feature 019 / RN-019-07): os models
+  // foram dropados em `pagamentos/0004_drop_velocity_previsao` e o app só
+  // consulta `RecebimentoConvenio` (INV-02 do opme-xml-refactor-2026).
 
   // ---------------------------------------------------------------------------
   // 10. Relatórios, Filtros Salvos & Mídia Protegida
