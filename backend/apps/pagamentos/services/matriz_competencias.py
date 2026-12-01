@@ -26,7 +26,7 @@ def convenio_padrao_serpram() -> str:
     configurado = getattr(settings, "CONVENIO_PADRAO_SERVIR", None)
     if configurado:
         return str(configurado)
-    return os.getenv("CONVENIO_PADRAO_SERVIR", "serpram")
+    return os.getenv("CONVENIO_PADRAO_SERVIR", "SERVIR")
 
 
 def montar_matriz_competencias(

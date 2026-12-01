@@ -919,7 +919,6 @@ class _ClassificacaoFilaScreenState
                 DataColumn(label: Text('Código')),
                 DataColumn(label: Text('Descrição')),
                 DataColumn(label: Text('Sugerido / Confirmado')),
-                DataColumn(label: Text('Score')),
                 DataColumn(label: Text('Origem')),
                 DataColumn(label: Text('Status')),
                 DataColumn(label: Text('Ações')),
@@ -940,22 +939,12 @@ class _ClassificacaoFilaScreenState
                     item['tipo_sugerido']?.toString().trim() ?? 'outro';
                 final tipoConfirmado =
                     item['tipo_confirmado']?.toString().trim() ?? '';
-                final score = _parseScore(item['score_final']);
                 final origemRaw =
                     item['classificacao_origem']?.toString() ?? '';
                 final statusRaw =
                     item['status']?.toString().trim().toLowerCase() ??
                     'pendente';
                 final isBusy = _mutatingRevisaoIds.contains(id);
-
-                final Color scoreColor;
-                if (score >= 80) {
-                  scoreColor = appColors.success;
-                } else if (score >= 55) {
-                  scoreColor = appColors.warning;
-                } else {
-                  scoreColor = cs.error;
-                }
 
                 final metaParts = <String>[
                   if (codigoTabela.isNotEmpty) 'Tab. $codigoTabela',
@@ -1023,38 +1012,6 @@ class _ClassificacaoFilaScreenState
                             ),
                             TipoItemChip(tipo: tipoConfirmado),
                           ],
-                        ],
-                      ),
-                    ),
-                    DataCell(
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 40,
-                            child: Text(
-                              '$score%',
-                              style: AppTypography.code.copyWith(
-                                color: scoreColor,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          SizedBox(
-                            width: 72,
-                            height: 7,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(AppRadiusFull),
-                              child: LinearProgressIndicator(
-                                value: (score.clamp(0, 100)) / 100.0,
-                                backgroundColor: cs.surfaceContainerHighest,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  scoreColor,
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),

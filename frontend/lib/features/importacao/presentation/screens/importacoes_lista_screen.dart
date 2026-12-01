@@ -352,49 +352,6 @@ class _ImportacoesListaScreenState
                     _resetAndLoad();
                   },
                 ),
-                if (_convenios.isNotEmpty)
-                  SizedBox(
-                    width: 260,
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Convênio',
-                        isDense: true,
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int?>(
-                          value: _convenios.any(
-                                  (c) => c['id'] == _selectedConvenioId)
-                              ? _selectedConvenioId
-                              : null,
-                          isExpanded: true,
-                          isDense: true,
-                          items: [
-                            const DropdownMenuItem<int?>(
-                              value: null,
-                              child: Text('Todos os convênios'),
-                            ),
-                            ..._convenios.map((c) {
-                              final rawId = c['id'];
-                              final id = rawId is int
-                                  ? rawId
-                                  : int.tryParse(rawId?.toString() ?? '');
-                              return DropdownMenuItem<int?>(
-                                value: id,
-                                child: Text(
-                                  c['nome']?.toString() ?? 'Convênio',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              );
-                            }),
-                          ],
-                          onChanged: (val) {
-                            setState(() => _selectedConvenioId = val);
-                            _resetAndLoad();
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
 

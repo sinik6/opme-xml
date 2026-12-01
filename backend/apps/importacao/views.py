@@ -125,7 +125,10 @@ class ImportacaoUploadView(viewsets.GenericViewSet):
 
         convenio = None
         if convenio_id is not None:
-            convenio = Convenio.objects.filter(id=convenio_id).first()
+            convenio = Convenio.objects.filter(id=convenio_id, ativo=True).first()
+        if convenio is None:
+            # Sistema opera exclusivamente com o plano SERVIR.
+            convenio = Convenio.objects.filter(nome__iexact="SERVIR", ativo=True).first()
 
         tipo_arquivo = _detectar_tipo_arquivo(file.name)
 

@@ -36,7 +36,7 @@ class UnidadeViewSet(viewsets.ModelViewSet):
 
 
 class ConvenioViewSet(viewsets.ModelViewSet):
-    queryset = Convenio.objects.all()
+    queryset = Convenio.objects.filter(ativo=True)
     permission_classes = (IsFaturamentoOuAdminOrReadOnly,)
     filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
     filterset_fields = ("ativo", "tipo")

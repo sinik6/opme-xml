@@ -757,16 +757,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
         tabAlignment: TabAlignment.start,
         onTap: (index) => setState(() => _activeTabIndex = index),
         tabs: [
-          const Tab(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.analytics_outlined, size: 18),
-                SizedBox(width: 8),
-                Text('Resumo & Composição'),
-              ],
-            ),
-          ),
           Tab(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -787,6 +777,16 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
               ],
             ),
           ),
+          const Tab(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.analytics_outlined, size: 18),
+                SizedBox(width: 8),
+                Text('Resumo & Composição'),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -800,18 +800,18 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     switch (_activeTabIndex) {
       case 0:
         return KeyedSubtree(
-          key: const ValueKey<String>('tab_resumo'),
-          child: _buildResumoTab(context, c),
-        );
-      case 1:
-        return KeyedSubtree(
           key: const ValueKey<String>('tab_itens'),
           child: _buildItensTab(context, authState),
         );
-      case 2:
+      case 1:
         return KeyedSubtree(
           key: const ValueKey<String>('tab_glosas'),
           child: _buildGlosasTab(context),
+        );
+      case 2:
+        return KeyedSubtree(
+          key: const ValueKey<String>('tab_resumo'),
+          child: _buildResumoTab(context, c),
         );
       default:
         return const SizedBox.shrink();
@@ -1129,9 +1129,9 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
                 onTap: () {
                   setState(() {
                     _selectedTipoItem = tipo;
-                    _activeTabIndex = 1;
+                    _activeTabIndex = 0;
                   });
-                  _tabController.animateTo(1);
+                  _tabController.animateTo(0);
                   _onItensFiltersChanged();
                 },
                 child: Column(
@@ -1472,7 +1472,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
             const DataColumn(label: Text('Código')),
             const DataColumn(label: Text('Descrição')),
             const DataColumn(label: Text('Tipo')),
-            const DataColumn(label: Text('Classificação / Score')),
             const DataColumn(label: Text('Qtd'), numeric: true),
             const DataColumn(label: Text('Total'), numeric: true),
             const DataColumn(label: Text('Glosado'), numeric: true),
@@ -1492,9 +1491,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
             final origemLabel = origemDisplay.isNotEmpty
                 ? origemDisplay
                 : formatSnakeLabelSafe(origemRaw, emptyFallback: 'Automática');
-            final score =
-                int.tryParse((item['classificacao_score'] ?? 0).toString()) ??
-                    0;
             final anvisa = (item['registro_anvisa']?.toString() ?? '').trim();
             final duplicidade = item['possivel_duplicidade'] == true;
 
@@ -1504,10 +1500,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
                 CurrencyFormatter.toDecimal(item['valor_glosado']);
             final valorRecuperado =
                 CurrencyFormatter.toDecimal(item['valor_recuperado']);
-
-            final scoreColor = score >= 85
-                ? ext.success
-                : (score >= 60 ? ext.warning : cs.onSurfaceVariant);
 
             return DataRow(
               cells: [
@@ -1570,47 +1562,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
                   ),
                 ),
                 DataCell(TipoItemChip(tipo: tipo)),
-                DataCell(
-                  Tooltip(
-                    message: (item['classificacao_motivo']?.toString() ?? '')
-                            .trim()
-                            .isNotEmpty
-                        ? item['classificacao_motivo'].toString()
-                        : origemLabel,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scoreColor.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(AppRadiusFull),
-                          ),
-                          child: Text(
-                            '$score%',
-                            style: AppTypography.monetarySmall.copyWith(
-                              color: scoreColor,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            origemLabel,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
                 DataCell(
                   Text(
                     NumberFormatter.formatDecimal(qtd),

@@ -1173,46 +1173,6 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
                           ),
                         ),
                       ),
-                      if (_supportsConvenio(_selectedTipo))
-                        SizedBox(
-                          width: 300,
-                          child: InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Convênio / Operadora',
-                              prefixIcon:
-                                  Icon(Icons.health_and_safety_outlined),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String?>(
-                                isExpanded: true,
-                                isDense: true,
-                                value: convenios.any((c) =>
-                                        c['id']?.toString() ==
-                                        _selectedConvenioId)
-                                    ? _selectedConvenioId
-                                    : null,
-                                items: [
-                                  const DropdownMenuItem<String?>(
-                                    value: null,
-                                    child: Text('Todos os convênios'),
-                                  ),
-                                  ...convenios.map(
-                                    (c) => DropdownMenuItem<String?>(
-                                      value: c['id']?.toString(),
-                                      child: Text(
-                                        c['nome']?.toString() ?? 'Convênio',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                                onChanged: (val) {
-                                  setState(() => _selectedConvenioId = val);
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
                     ],
                   ),
 

@@ -610,49 +610,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
           onClearAll: _clearAllFilters,
           filters: [
             SizedBox(
-              width: 260,
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Convênio / Operadora',
-                  prefixIcon: Icon(Icons.handshake_outlined, size: 18),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<int?>(
-                    value: _convenios.any(
-                      (c) => _parseIntId(c['id']) == _selectedConvenioId,
-                    )
-                        ? _selectedConvenioId
-                        : null,
-                    isExpanded: true,
-                    isDense: true,
-                    hint: const Text('Todos os convênios'),
-                    items: <DropdownMenuItem<int?>>[
-                      const DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text('Todos os convênios'),
-                      ),
-                      ..._convenios.map((conv) {
-                        final id = _parseIntId(conv['id']);
-                        final nome =
-                            conv['nome']?.toString() ?? 'Convênio #$id';
-                        return DropdownMenuItem<int?>(
-                          value: id,
-                          child: Text(
-                            nome,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        );
-                      }),
-                    ],
-                    onChanged: (val) {
-                      setState(() => _selectedConvenioId = val);
-                      _onFiltersChanged();
-                    },
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(
               width: 210,
               child: _DateFilterField(
                 label: 'Atendimento (Início)',

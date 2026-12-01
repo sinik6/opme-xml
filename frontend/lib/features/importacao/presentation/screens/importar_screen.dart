@@ -796,71 +796,9 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
                               ),
                             );
 
-                            final convenioField = InputDecorator(
-                              decoration: const InputDecoration(
-                                labelText: 'Convênio / Operadora (opcional)',
-                                prefixIcon: Icon(Icons.handshake_outlined),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<int?>(
-                                  value: _convenios.any((c) =>
-                                          (c['id'] as int?) ==
-                                          _selectedConvenioId)
-                                      ? _selectedConvenioId
-                                      : null,
-                                  isExpanded: true,
-                                  isDense: true,
-                                  hint: Text(
-                                    _loadingConvenios
-                                        ? 'Carregando convênios...'
-                                        : 'Detectar automaticamente / Geral',
-                                  ),
-                                  items: [
-                                    const DropdownMenuItem<int?>(
-                                      value: null,
-                                      child: Text('Não especificado (Geral)'),
-                                    ),
-                                    ..._convenios.map((c) {
-                                      final rawId = c['id'];
-                                      final id = rawId is int
-                                          ? rawId
-                                          : int.tryParse(
-                                              rawId?.toString() ?? '',
-                                            );
-                                      return DropdownMenuItem<int?>(
-                                        value: id,
-                                        child: Text(
-                                          c['nome']?.toString() ?? 'Convênio',
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                  onChanged: _isUploading
-                                      ? null
-                                      : (val) => setState(
-                                            () => _selectedConvenioId = val,
-                                          ),
-                                ),
-                              ),
-                            );
-
-                            if (sideBySide) {
-                              return Row(
-                                children: [
-                                  Expanded(child: unidadeField),
-                                  const SizedBox(width: AppSpacingMd),
-                                  Expanded(child: convenioField),
-                                ],
-                              );
-                            }
-                            return Column(
-                              children: [
-                                unidadeField,
-                                const SizedBox(height: AppSpacingMd),
-                                convenioField,
-                              ],
-                            );
+                            // Sistema opera exclusivamente com o convênio SERVIR
+                            // (vinculado automaticamente no backend).
+                            return unidadeField;
                           },
                         ),
                       ],
