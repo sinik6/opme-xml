@@ -573,10 +573,11 @@ class _GlosasConferenciaScreenState
           ],
         ),
         SizedBox(
-          width: 180,
+          width: 220,
           child: DropdownButtonFormField<String>(
             value: _competencia,
             isDense: true,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Competência',
               prefixIcon: Icon(Icons.calendar_month_outlined, size: 18),
@@ -1062,6 +1063,7 @@ class _GlosasConferenciaScreenState
                 child: DropdownButtonFormField<String>(
                   value: _statusGlosa,
                   isDense: true,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Status de glosa',
                     border: OutlineInputBorder(),
