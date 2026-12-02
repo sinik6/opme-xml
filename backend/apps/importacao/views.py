@@ -151,6 +151,22 @@ class ImportacaoUploadView(viewsets.GenericViewSet):
             .order_by("-criado_em")
             .first()
         )
+        if existing and existing.status in ("recebido", "processando"):
+            return Response(
+                {
+                    "error": {
+                        "code": 409,
+                        "message": "Arquivo já está em processamento nesta unidade.",
+                        "details": {
+                            "importacao_id": str(existing.id),
+                            "nome_original": existing.nome_original,
+                            "status": existing.status,
+                            "criado_em": existing.criado_em,
+                        },
+                    }
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         if existing and not force:
             return Response(
                 {

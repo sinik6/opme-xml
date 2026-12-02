@@ -118,9 +118,15 @@ def _get_or_create_conta(dados: dict[str, Any], importacao, cache: dict, contas_
     )
 
     if not created and conta.id not in contas_limpas:
-        # Idempotência em retries / force=True: limpa itens e procedimentos anteriores desta conta
+        # Idempotência em retries / force=True: limpa itens, procedimentos e
+        # recebimentos automáticos anteriores desta conta para nunca dobrar valores.
+        from apps.pagamentos.models import RecebimentoConvenio
+
         conta.itens.all().delete()
         conta.procedimentos.all().delete()
+        RecebimentoConvenio.objects.filter(
+            conta=conta, arquivo_importacao__isnull=False
+        ).delete()
         conta.arquivo_importacao = importacao
         conta.paciente_ref = paciente_hmac
         update_fields = ["arquivo_importacao", "paciente_ref", "data_atendimento", "atualizado_em"]
@@ -384,9 +390,10 @@ def _executar_pos_importacao(conta_ids: list, importacao=None) -> None:
             "xml": OrigemRecebimento.INGESTAO_XML_TISS,
             "pdf": OrigemRecebimento.INGESTAO_PDF_TISS,
         }.get(getattr(importacao, "tipo_arquivo", ""), OrigemRecebimento.INGESTAO_PLANILHA)
-        # Idempotência em reprocessamento: remove recebimentos gerados por este arquivo
+        # Idempotência em reprocessamento / reimportação: remove recebimentos
+        # automáticos anteriores das contas afetadas para nunca dobrar valor_pago.
         RecebimentoConvenio.objects.filter(
-            arquivo_importacao=importacao, conta_id__in=conta_ids
+            conta_id__in=conta_ids, arquivo_importacao__isnull=False
         ).delete()
         contas_liberadas = (
             ItemConta.objects.filter(conta_id__in=conta_ids, valor_liberado__gt=Decimal("0.00"))
@@ -446,6 +453,7 @@ def _executar_pos_importacao(conta_ids: list, importacao=None) -> None:
 
 def _executar_importacao(importacao_id: str, formato: str) -> None:
     from apps.contas.models import ItemConta, Procedimento, TipoItem
+    from apps.pagamentos.models import RecebimentoConvenio
     from apps.importacao.models import (
         ArquivoImportacao,
         LinhaImportacaoErro,
@@ -500,6 +508,9 @@ def _executar_importacao(importacao_id: str, formato: str) -> None:
                 ids_limpeza.append(importacao.reimportacao_de_id)
             ItemConta.objects.filter(conta__arquivo_importacao_id__in=ids_limpeza).delete()
             Procedimento.objects.filter(conta__arquivo_importacao_id__in=ids_limpeza).delete()
+            RecebimentoConvenio.objects.filter(
+                arquivo_importacao_id__in=ids_limpeza
+            ).delete()
 
             lotes_itens: list = []
             lotes_erros: list = []
