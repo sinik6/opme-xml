@@ -706,22 +706,25 @@ git add frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.d
 git commit -m "feat(contas): remove aba/sessao de glosas do detalhe da conta medica"
 ```
 
-### Task R2: Remover Atendimento de contas (lista + detalhe)
+### Task R2: Remover Status e Atendimento de contas (lista + detalhe)
 
 **Files:**
 - Modify: `frontend/lib/features/contas/presentation/screens/contas_lista_screen.dart`
-  - Remover `_orderingOptions` (linhas 57-63) com `data_atendimento`; `_selectedOrdering`; `_DateFilterField` Atendimento (Início/Fim); `_pickDate`; `_dataInicio/_dataFim`; `_activeFiltersCount` sem contar data; `_clearAllFilters` sem data
+  - Remover `_statusOptions` (linhas 24-55), `_selectedStatus`, `FilterChipGroup` "Status da Conta" (552-565), `_resolveContaStatusGlyph` (se não mais usada)
+  - Remover `_orderingOptions` (linhas 57-63) com `data_atendimento`; `_selectedOrdering`; `_DateFilterField` Atendimento (Início/Fim); `_pickDate`; `_dataInicio/_dataFim`; `_activeFiltersCount` sem contar status/data; `_clearAllFilters` sem status/data; `_onFiltersChanged`
+  - Ajustar chamada `api.getContas(...)` para não enviar `status`/`dataInicio`/`dataFim`/`ordering`
 - Modify: `frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.dart` (remover `_DetailInfoRow` "Data de Atendimento" e bloco "Dados de Atendimento e Rastreabilidade")
 - Test: `frontend/test/ui_sanitizacao_test.dart` (estender)
 
 **Interfaces:**
-- Produces: telas de contas sem qualquer referência a "Atendimento".
+- Produces: telas de contas sem qualquer referência a "Status da Conta", "Atendimento", "Status" ou "Data de Atendimento".
 
-- [ ] **Step 1: Escrever teste falhando — ausência de "Atendimento"**
+- [ ] **Step 1: Escrever teste falhando — ausência de Status e Atendimento**
 
 ```dart
-testWidgets('contas não exibem Atendimento', (tester) async {
-  // verificar find.text('Atendimento (Início)'), find.text('Atendimento (Fim)'), find.text('Data de Atendimento') todos findsNothing
+testWidgets('contas não exibem Status nem Atendimento', (tester) async {
+  // verificar find.text('Status da Conta'), find.text('Atendimento (Início)'),
+  // find.text('Atendimento (Fim)'), find.text('Data de Atendimento') todos findsNothing
 });
 ```
 
@@ -732,8 +735,8 @@ Expected: FAIL
 
 - [ ] **Step 3: Implementar**
 
-- Em `contas_lista_screen.dart`, remover `_orderingOptions`, `_selectedOrdering`, `_dataInicio`, `_dataFim`, `_pickDate`, `_DateFilterField` de Atendimento, e ajustar `_clearAllFilters`/`_activeFiltersCount`/`_onFiltersChanged`. Remover chamadas `dataInicio:`/`dataFim:`/`ordering:` do `api.getContas` (ou deixá-las opcionais null).
-- Em `conta_detalhe_screen.dart`, remover o bloco "Dados de Atendimento e Rastreabilidade" e a `_DetailInfoRow` "Data de Atendimento".
+- Em `contas_lista_screen.dart`, remover `_statusOptions`, `_selectedStatus`, o `FilterChipGroup` "Status da Conta", `_orderingOptions`, `_selectedOrdering`, `_dataInicio`, `_dataFim`, `_pickDate`, `_DateFilterField` de Atendimento, `_resolveContaStatusGlyph` (se não usada), e ajustar `_clearAllFilters`/`_activeFiltersCount`/`_onFiltersChanged`. Remover os params `status`/`dataInicio`/`dataFim`/`ordering` da chamada `api.getContas` (ou deixá-los opcionais null e não passá-los).
+- Em `conta_detalhe_screen.dart`, remover o bloco "Dados de Atendimento e Rastreabilidade" e a `_DetailInfoRow` "Data de Atendimento". **Decisão:** renomear o cabeçalho para "Dados da Conta e Rastreabilidade" (mantém Unidade/Convênio/Internação/Alta/Envio) e remover apenas a linha "Data de Atendimento".
 
 - [ ] **Step 4: Rodar teste + suíte**
 
@@ -744,7 +747,7 @@ Expected: PASS
 
 ```bash
 git add frontend/lib/features/contas/presentation/screens/contas_lista_screen.dart frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.dart frontend/test/ui_sanitizacao_test.dart
-git commit -m "feat(contas): remove Atendimento da listagem e do detalhe de contas"
+git commit -m "feat(contas): remove Status e Atendimento da listagem e do detalhe de contas"
 ```
 
 ### Task V1: Verificação final (suíte + análise estática)
@@ -765,9 +768,9 @@ Expected: PASS (exit 0)
 Run: `cd frontend && flutter test && flutter analyze`
 Expected: PASS (exit 0)
 
-- [ ] **Step 3: Confirmar ausência de "Glosa"/"Atendimento" nas telas de contas**
+- [ ] **Step 3: Confirmar ausência de "Glosa"/"Status"/"Atendimento" nas telas de contas**
 
-Run: `grep -rni "glosas e recursos da conta\|data de atendimento\|atendimento (início)\|atendimento (fim)" frontend/lib/features/contas`
+Run: `grep -rni "glosas e recursos da conta\|data de atendimento\|atendimento (início)\|atendimento (fim)\|status da conta" frontend/lib/features/contas`
 Expected: nenhum match
 
 - [ ] **Step 4: Commit final**
