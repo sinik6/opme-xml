@@ -47,7 +47,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
-    initialLocation: '/dashboard',
+    initialLocation: '/contas',
     refreshListenable: refreshListenable,
     redirect: (context, state) {
       final authState = ref.read(authProvider);
@@ -56,7 +56,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isLoginRoute = location == '/login';
 
       if (location == '/') {
-        return isAuthenticated ? '/dashboard' : '/login';
+        return isAuthenticated ? '/contas' : '/login';
       }
 
       if (!isAuthenticated && !isLoginRoute) {
@@ -64,7 +64,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       if (isAuthenticated && isLoginRoute) {
-        return '/dashboard';
+        return '/contas';
       }
 
       // Guard RBAC adicional: perfil somente leitura (`consulta`) não acessa tela de upload.

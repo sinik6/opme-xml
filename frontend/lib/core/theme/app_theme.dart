@@ -7,59 +7,60 @@ import 'package:material_ui/material_ui.dart';
 /// Projetada com contraste WCAG 2.2 AA para sessões prolongadas de auditoria
 /// hospitalar, faturamento TISS e reconciliação financeira.
 class AppColors {
-  // Primary — Azul Hospitalar Executivo Profundo
-  static const Color primary = Color(0xFF0B4A8C);
-  static const Color primaryLight = Color(0xFF38BDF8);
-  static const Color primaryDark = Color(0xFF072F5B);
-  static const Color primaryContainer = Color(0xFFE0EEFF);
-  static const Color onPrimaryContainer = Color(0xFF072B54);
+  // Primary — Tinta Editorial (#111111) conforme HTML referência
+  static const Color primary = Color(0xFF111111);
+  static const Color primaryLight = Color(0xFFF5F5F3);
+  static const Color primaryDark = Color(0xFF000000);
+  static const Color primaryContainer = Color(0xFFE3E3DF);
+  static const Color onPrimaryContainer = Color(0xFF111111);
 
-  // Secondary — Teal Clínico (Integridade, Recuperação, Aprovação)
-  static const Color secondary = Color(0xFF0F766E);
-  static const Color secondaryLight = Color(0xFF2DD4BF);
-  static const Color secondaryDark = Color(0xFF115E59);
-  static const Color secondaryContainer = Color(0xFFCCFBF1);
-  static const Color onSecondaryContainer = Color(0xFF042F2E);
+  // Secondary — Grafite Editorial (#333333)
+  static const Color secondary = Color(0xFF333333);
+  static const Color secondaryLight = Color(0xFFD4D3CE);
+  static const Color secondaryDark = Color(0xFF111111);
+  static const Color secondaryContainer = Color(0xFFE3E3DF);
+  static const Color onSecondaryContainer = Color(0xFF111111);
 
-  // Tertiary — Âmbar Auditoria (Atenção, Divergências, Revisão)
-  static const Color tertiary = Color(0xFFD97706);
-  static const Color tertiaryLight = Color(0xFFFBBF24);
-  static const Color tertiaryDark = Color(0xFF92400E);
-  static const Color tertiaryContainer = Color(0xFFFEF3C7);
-  static const Color onTertiaryContainer = Color(0xFF451A03);
+  // Tertiary — Pedra Muted (#575757)
+  static const Color tertiary = Color(0xFF575757);
+  static const Color tertiaryLight = Color(0xFF9E9D99);
+  static const Color tertiaryDark = Color(0xFF333333);
+  static const Color tertiaryContainer = Color(0xFFEBEAE6);
+  static const Color onTertiaryContainer = Color(0xFF111111);
 
-  // Status Semânticos de Glosa
-  static const Color statusGlosaAplicada = Color(0xFFDC2626);
-  static const Color statusGlosaAceita = Color(0xFF64748B);
-  static const Color statusGlosaNaoAceita = Color(0xFFD97706);
-  static const Color statusEmRecurso = Color(0xFF0284C7);
-  static const Color statusRecuperadaParcial = Color(0xFF0D9488);
+  // Status Semânticos de Glosa (sobriedade editorial)
+  static const Color statusGlosaAplicada = Color(0xFF111111);
+  static const Color statusGlosaAceita = Color(0xFF575757);
+  static const Color statusGlosaNaoAceita = Color(0xFFB45309);
+  static const Color statusEmRecurso = Color(0xFF333333);
+  static const Color statusRecuperadaParcial = Color(0xFF15803D);
   static const Color statusRecuperadaTotal = Color(0xFF15803D);
-  static const Color statusEncerrada = Color(0xFF475569);
+  static const Color statusEncerrada = Color(0xFF575757);
 
-  // Superfícies Light (Slate Clean)
-  static const Color surface = Color(0xFFF8FAFC);
-  static const Color surfaceVariant = Color(0xFFF1F5F9);
+  // Superfícies Light — Papel Quente Editorial (#F5F5F3)
+  static const Color surface = Color(0xFFF5F5F3);
+  static const Color surfaceVariant = Color(0xFFEBEAE6);
   static const Color surfaceContainer = Color(0xFFFFFFFF);
-  static const Color surfaceContainerHigh = Color(0xFFF1F5F9);
+  static const Color surfaceContainerHigh = Color(0xFFEBEAE6);
 
-  // Superfícies Dark (Executive Slate Navy)
-  static const Color darkBackground = Color(0xFF0A0F1A);
-  static const Color darkSurface = Color(0xFF0F172A);
-  static const Color darkSurfaceContainer = Color(0xFF111827);
-  static const Color darkSurfaceElevated = Color(0xFF1F2A3C);
-  static const Color darkOutline = Color(0xFF2D3A4A);
-  static const Color darkOutlineVariant = Color(0xFF1E2A3A);
+  // Superfícies Dark — Papel Grafite Editorial
+  static const Color darkBackground = Color(0xFF0E0E0D);
+  static const Color darkSurface = Color(0xFF0E0E0D);
+  static const Color darkSurfaceContainer = Color(0xFF161614);
+  static const Color darkSurfaceElevated = Color(0xFF1F1F1C);
+  static const Color darkOutline = Color(0xFF454540);
+  static const Color darkOutlineVariant = Color(0xFF2E2E2B);
 
-  // Texto & Bordas Light
+  // Texto & Bordas Light (tokens exatos do HTML)
   static const Color onPrimary = Color(0xFFFFFFFF);
-  static const Color onSurface = Color(0xFF0F172A);
-  static const Color onSurfaceVariant = Color(0xFF475569);
-  static const Color outline = Color(0xFFCBD5E1);
-  static const Color outlineVariant = Color(0xFFE2E8F0);
+  static const Color onSurface = Color(0xFF111111);
+  static const Color onSurfaceVariant = Color(0xFF575757);
+  static const Color outline = Color(0xFF111111);
+  static const Color outlineVariant = Color(0xFFD0D0CC);
+  static const Color ruleSubtle = Color(0xFFE3E3DF);
 
-  // Semânticas de Feedback
-  static const Color error = Color(0xFFDC2626);
+  // Semânticas de Feedback (discretas — usadas só em erro/alerta/sucesso)
+  static const Color error = Color(0xFFB91C1C);
   static const Color errorContainer = Color(0xFFFEE2E2);
   static const Color onErrorContainer = Color(0xFF7F1D1D);
 
@@ -71,12 +72,9 @@ class AppColors {
   static const Color warningContainer = Color(0xFFFEF3C7);
   static const Color onWarningContainer = Color(0xFF78350F);
 
-  static const Color info = Color(0xFF0369A1);
-  static const Color infoContainer = Color(0xFFE0F2FE);
-  static const Color onInfoContainer = Color(0xFF0C4A6E);
-
-  // Sem gradientes decorativos — sobriedade visual (Feature 018)
-  // static const LinearGradient brandGradient = ...;
+  static const Color info = Color(0xFF333333);
+  static const Color infoContainer = Color(0xFFE3E3DF);
+  static const Color onInfoContainer = Color(0xFF111111);
 }
 
 /// Extensão tipada Material 3 para tokens semânticos (`success`, `warning`, `info`).
@@ -378,12 +376,12 @@ const double AppSpacingXl = 32;
 const double AppSpacingXxl = 48;
 const double AppSpacingXxxl = 64;
 
-/// Constantes globais de raio de borda — uma escala, `soft` por padrão.
+/// Constantes globais de raio de borda — geometria editorial reta (0px).
 const double AppRadiusNone = 0;
-const double AppRadiusSm = 6;
-const double AppRadiusMd = 10;
-const double AppRadiusLg = 12;
-const double AppRadiusXl = 16;
+const double AppRadiusSm = 0;
+const double AppRadiusMd = 0;
+const double AppRadiusLg = 0;
+const double AppRadiusXl = 0;
 const double AppRadiusFull = 9999;
 
 /// Classes auxiliares semânticas para espaçamento e bordas.
@@ -469,30 +467,30 @@ class AppTheme {
 
     final colorScheme = isDark
         ? const ColorScheme.dark(
-            primary: AppColors.primaryLight,
-            onPrimary: Color(0xFF042440),
-            primaryContainer: Color(0xFF0C4A6E),
-            onPrimaryContainer: Color(0xFFE0F2FE),
-            secondary: AppColors.secondaryLight,
-            onSecondary: Color(0xFF042F2E),
-            secondaryContainer: Color(0xFF134E4A),
-            onSecondaryContainer: Color(0xFFCCFBF1),
-            tertiary: AppColors.tertiaryLight,
-            onTertiary: Color(0xFF451A03),
-            tertiaryContainer: Color(0xFF78350F),
-            onTertiaryContainer: Color(0xFFFEF3C7),
+            primary: Color(0xFFF5F5F3),
+            onPrimary: Color(0xFF111111),
+            primaryContainer: Color(0xFF262623),
+            onPrimaryContainer: Color(0xFFF5F5F3),
+            secondary: Color(0xFFD4D3CE),
+            onSecondary: Color(0xFF111111),
+            secondaryContainer: Color(0xFF222220),
+            onSecondaryContainer: Color(0xFFF5F5F3),
+            tertiary: Color(0xFF9E9D99),
+            onTertiary: Color(0xFF111111),
+            tertiaryContainer: Color(0xFF222220),
+            onTertiaryContainer: Color(0xFFF5F5F3),
             error: Color(0xFFF87171),
             onError: Color(0xFF450A0A),
             errorContainer: Color(0xFF7F1D1D),
             onErrorContainer: Color(0xFFFEE2E2),
             surface: AppColors.darkSurface,
-            onSurface: Color(0xFFF8FAFC),
+            onSurface: Color(0xFFF5F5F3),
             surfaceContainerLowest: AppColors.darkBackground,
             surfaceContainerLow: AppColors.darkSurfaceContainer,
             surfaceContainer: AppColors.darkSurfaceContainer,
             surfaceContainerHigh: AppColors.darkSurfaceElevated,
-            surfaceContainerHighest: Color(0xFF1F2A3A),
-            onSurfaceVariant: Color(0xFF94A3B8),
+            surfaceContainerHighest: Color(0xFF262623),
+            onSurfaceVariant: Color(0xFF9E9D99),
             outline: AppColors.darkOutline,
             outlineVariant: AppColors.darkOutlineVariant,
           )
@@ -516,10 +514,10 @@ class AppTheme {
             surface: AppColors.surface,
             onSurface: AppColors.onSurface,
             surfaceContainerLowest: Color(0xFFFFFFFF),
-            surfaceContainerLow: Color(0xFFF8FAFC),
+            surfaceContainerLow: Color(0xFFF5F5F3),
             surfaceContainer: AppColors.surfaceContainer,
             surfaceContainerHigh: AppColors.surfaceContainerHigh,
-            surfaceContainerHighest: Color(0xFFE2E8F0),
+            surfaceContainerHighest: Color(0xFFE3E3DF),
             onSurfaceVariant: AppColors.onSurfaceVariant,
             outline: AppColors.outline,
             outlineVariant: AppColors.outlineVariant,

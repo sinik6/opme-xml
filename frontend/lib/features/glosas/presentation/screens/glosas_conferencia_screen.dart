@@ -12,6 +12,7 @@ import '../../../../../core/theme/app_theme.dart';
 import '../../../../../core/utils/formatters.dart';
 import '../../../../../core/utils/web_download.dart';
 import '../../../../../shared/widgets/animations.dart';
+import '../../../../../shared/widgets/editorial_components.dart';
 
 /// Tela final de Glosas — "Conferência de Itens Mais Glosados — SERVIR"
 /// (`specs/features/019-glosas-controle-passivo/spec.md`).
@@ -616,48 +617,90 @@ class _GlosasConferenciaScreenState
         ),
       );
     } else {
-      content = Wrap(
-        spacing: AppSpacingMd,
-        runSpacing: AppSpacingMd,
+      final glosadoBruto = totais?.valorGlosado ?? Decimal.zero;
+      final glosaLiquida = totais?.glosaLiquida ?? Decimal.zero;
+      final recuperado = (glosadoBruto - glosaLiquida) > Decimal.zero
+          ? (glosadoBruto - glosaLiquida)
+          : Decimal.zero;
+      final brutoNum = glosadoBruto.toDouble();
+      final perdaFrac = brutoNum > 0
+          ? (glosaLiquida.toDouble() / brutoNum).clamp(0.0, 1.0)
+          : 1.0;
+      final perdaPct = (perdaFrac * 100).round();
+      final recPct = 100 - perdaPct;
+
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 220,
-            child: AnimatedKpiCard(
-              title: 'Itens Únicos',
-              icon: Icons.medical_services_outlined,
-              numericValue: (totais?.totalItensUnicos ?? 0).toDouble(),
-              isInteger: true,
-              formattedValue: NumberFormatter.formatInteger(totais?.totalItensUnicos ?? 0),
-            ),
+          EditorialHeroMetric(
+            eyebrow: 'Glosa líquida do período',
+            value: CurrencyFormatter.format(glosaLiquida),
+            description:
+                'Glosado bruto menos o recuperado. Valor pago = (apresentado − glosado) + recuperado, conforme o padrão TISS.',
+            fontSize: 56,
           ),
-          SizedBox(
-            width: 220,
-            child: AnimatedKpiCard(
-              title: 'Ocorrências de Glosa',
-              icon: Icons.repeat_outlined,
-              numericValue: (totais?.totalOcorrencias ?? 0).toDouble(),
-              isInteger: true,
-              formattedValue: NumberFormatter.formatInteger(totais?.totalOcorrencias ?? 0),
-            ),
+          const SizedBox(height: 24),
+          EditorialHatchBar(
+            primaryFraction: perdaFrac,
+            primaryLabel: 'Perda $perdaPct%',
+            secondaryLabel: 'Recuperado $recPct%',
           ),
-          SizedBox(
-            width: 220,
-            child: AnimatedKpiCard(
-              title: 'Valor Glosado',
-              icon: Icons.trending_down_outlined,
-              formattedValue: CurrencyFormatter.formatCompact(totais?.valorGlosado ?? Decimal.zero),
-              accentColor: cs.error,
-            ),
-          ),
-          SizedBox(
-            width: 220,
-            child: AnimatedKpiCard(
-              title: 'Glosa Líquida',
-              icon: Icons.account_balance_wallet_outlined,
-              formattedValue:
-                  CurrencyFormatter.formatCompact(totais?.glosaLiquida ?? Decimal.zero),
-              accentColor: cs.error,
-            ),
+          const SizedBox(height: 20),
+          Wrap(
+            spacing: AppSpacingMd,
+            runSpacing: AppSpacingMd,
+            children: [
+              SizedBox(
+                width: 220,
+                child: AnimatedKpiCard(
+                  title: 'Itens Únicos',
+                  icon: Icons.medical_services_outlined,
+                  numericValue: (totais?.totalItensUnicos ?? 0).toDouble(),
+                  isInteger: true,
+                  formattedValue:
+                      NumberFormatter.formatInteger(totais?.totalItensUnicos ?? 0),
+                ),
+              ),
+              SizedBox(
+                width: 220,
+                child: AnimatedKpiCard(
+                  title: 'Ocorrências de Glosa',
+                  icon: Icons.repeat_outlined,
+                  numericValue: (totais?.totalOcorrencias ?? 0).toDouble(),
+                  isInteger: true,
+                  formattedValue:
+                      NumberFormatter.formatInteger(totais?.totalOcorrencias ?? 0),
+                ),
+              ),
+              SizedBox(
+                width: 220,
+                child: AnimatedKpiCard(
+                  title: 'Valor Glosado',
+                  icon: Icons.trending_down_outlined,
+                  formattedValue: CurrencyFormatter.formatCompact(glosadoBruto),
+                  accentColor: cs.onSurface,
+                ),
+              ),
+              SizedBox(
+                width: 220,
+                child: AnimatedKpiCard(
+                  title: 'Glosa Líquida',
+                  icon: Icons.account_balance_wallet_outlined,
+                  formattedValue: CurrencyFormatter.formatCompact(glosaLiquida),
+                  accentColor: cs.onSurface,
+                ),
+              ),
+              if (recuperado > Decimal.zero)
+                SizedBox(
+                  width: 220,
+                  child: AnimatedKpiCard(
+                    title: 'Recuperado',
+                    icon: Icons.check_circle_outline,
+                    formattedValue: CurrencyFormatter.formatCompact(recuperado),
+                    accentColor: cs.onSurface,
+                  ),
+                ),
+            ],
           ),
         ],
       );

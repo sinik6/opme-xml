@@ -772,15 +772,20 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Central de Relatórios & Exportações',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                        'Relatórios',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontFamily,
+                          fontSize: 40,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -1.8,
+                          color: cs.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       Text(
-                        'Geração assíncrona auditável em PDF executivo, Excel (.xlsx) e CSV UTF-8.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
+                        'Visões consolidadas do conjunto de contas SERVIR, prontas para exportar em XLSX, CSV ou PDF.',
+                        style: TextStyle(
+                          fontSize: 14.5,
                           color: cs.onSurfaceVariant,
                         ),
                       ),

@@ -205,9 +205,11 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
 
     return Container(
       decoration: BoxDecoration(
-        color: theme.cardTheme.color ?? cs.surfaceContainer,
-        borderRadius: BorderRadius.circular(AppRadiusLg),
-        border: Border.all(color: cs.outlineVariant),
+        color: Colors.transparent,
+        border: Border(
+          top: BorderSide(color: cs.onSurface, width: 1),
+          bottom: BorderSide(color: cs.outlineVariant, width: 1),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: SingleChildScrollView(
@@ -228,14 +230,21 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
                 child: DataTable(
                   columns: widget.columns,
                   showCheckboxColumn: widget.showCheckboxColumn,
-                  headingRowHeight: isCompact ? 40 : 46,
-                  dataRowMinHeight: isCompact ? 38 : 48,
-                  dataRowMaxHeight: isCompact ? 46 : 58,
-                  horizontalMargin: AppSpacingMd,
+                  headingRowHeight: isCompact ? 38 : 44,
+                  dataRowMinHeight: isCompact ? 40 : 52,
+                  dataRowMaxHeight: isCompact ? 50 : 64,
+                  horizontalMargin: 4,
                   columnSpacing: AppSpacingLg,
                   dividerThickness: 1,
-                  headingRowColor: WidgetStatePropertyAll(
-                    cs.surfaceContainerHigh,
+                  headingTextStyle: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 1.4,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  headingRowColor: const WidgetStatePropertyAll(
+                    Colors.transparent,
                   ),
                   rows: widget.data.asMap().entries.map((entry) {
                     final index = entry.key;

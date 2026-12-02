@@ -98,7 +98,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_handleTabChanged);
     _loadAll(silent: false);
   }
@@ -763,17 +763,9 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
               children: [
                 const Icon(Icons.list_alt_rounded, size: 18),
                 const SizedBox(width: 8),
-                Text('Itens ($totalItensCount)'),
-              ],
-            ),
-          ),
-          Tab(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.gavel_rounded, size: 18),
-                const SizedBox(width: 8),
-                Text('Glosas (${_glosas.length}${_glosasHasMore ? '+' : ''})'),
+                Text(
+                  'Itens & Glosas ($totalItensCount · ${_glosas.length}${_glosasHasMore ? '+' : ''} glosas)',
+                ),
               ],
             ),
           ),
@@ -800,15 +792,27 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     switch (_activeTabIndex) {
       case 0:
         return KeyedSubtree(
-          key: const ValueKey<String>('tab_itens'),
-          child: _buildItensTab(context, authState),
+          key: const ValueKey<String>('tab_itens_glosas'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildItensTab(context, authState),
+              const SizedBox(height: AppSpacingXl),
+              Divider(color: Theme.of(context).colorScheme.onSurface, height: 1),
+              const SizedBox(height: AppSpacingLg),
+              Text(
+                'Glosas e Recursos da Conta (${_glosas.length}${_glosasHasMore ? '+' : ''})',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.4,
+                    ),
+              ),
+              const SizedBox(height: AppSpacingMd),
+              _buildGlosasTab(context),
+            ],
+          ),
         );
       case 1:
-        return KeyedSubtree(
-          key: const ValueKey<String>('tab_glosas'),
-          child: _buildGlosasTab(context),
-        );
-      case 2:
         return KeyedSubtree(
           key: const ValueKey<String>('tab_resumo'),
           child: _buildResumoTab(context, c),

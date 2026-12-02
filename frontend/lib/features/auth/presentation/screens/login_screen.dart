@@ -43,7 +43,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
 
     if (!mounted || !success) return;
-    GoRouter.maybeOf(context)?.go('/dashboard');
+    GoRouter.maybeOf(context)?.go('/contas');
   }
 
   @override
