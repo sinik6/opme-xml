@@ -258,6 +258,12 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
 /// Fade/slide sutil e escalonado (`passo 60ms`, teto `300ms`) aplicado por
 /// linha, sem interferir na rolagem horizontal/vertical (não reordena viewport;
 /// apenas opacidade/translação local). Sob `reduceMotion`, apenas fade curto.
+///
+/// Use apenas em listas VIRTUALIZADAS (ex.: cards mobile em `ListView.builder`).
+/// Cada instância cria um `AnimationController` + um `Timer` de delay: em
+/// `DataTable`/colunas não-lazy (N linhas × M colunas) isso gera centenas de
+/// controllers e congela a UI no rebuild/scroll. No modo desktop de
+/// `PaginatedTable` use `RepaintBoundary` (sem vSync) por célula.
 class PaginatedRowEntrance extends StatefulWidget {
   final Widget child;
   final int index;
