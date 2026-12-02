@@ -32,12 +32,40 @@ def detectar_operadora_arquivo(
     formato: str = "xml",
 ) -> OperatorDetectionResult:
     """
-    Inspeciona metadados de cabeçalho do arquivo (XML TISS ou Planilha)
+    Inspeciona metadados de cabeçalho do arquivo (XML TISS, PDF Demonstrativo ou Planilha)
     para identificar deterministicamente a operadora de plano de saúde.
     """
     if formato == "xml":
         return _detectar_operadora_xml(conteudo_bytes)
+    if formato == "pdf":
+        return _detectar_operadora_pdf(conteudo_bytes)
     return _detectar_operadora_planilha(conteudo_bytes)
+
+
+def _detectar_operadora_pdf(conteudo_bytes: bytes) -> OperatorDetectionResult:
+    registro_ans: str | None = None
+    cnpj: str | None = None
+    nome_operadora: str | None = None
+
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(conteudo_bytes), strict=False)
+        if reader.pages:
+            texto = reader.pages[0].extract_text() or ""
+            linhas = [re.sub(r"\s+", " ", ln).strip() for ln in texto.splitlines() if ln.strip()]
+            for idx, ln in enumerate(linhas[:-1]):
+                prox = linhas[idx + 1]
+                if re.match(r"^1\.\s*Registro ANS", ln, re.IGNORECASE) and not registro_ans:
+                    registro_ans = prox
+                elif re.match(r"^2\.\s*Nome da Operadora", ln, re.IGNORECASE) and not nome_operadora:
+                    nome_operadora = prox
+                elif re.match(r"^3\.\s*CNPJ Operadora", ln, re.IGNORECASE) and not cnpj:
+                    cnpj = prox
+    except (ImportError, OSError, ValueError, KeyError, TypeError):
+        return _corresponder_operadora(registro_ans, cnpj, nome_operadora)
+
+    return _corresponder_operadora(registro_ans, cnpj, nome_operadora)
 
 
 def _detectar_operadora_xml(conteudo_bytes: bytes) -> OperatorDetectionResult:
@@ -68,8 +96,17 @@ def _detectar_operadora_xml(conteudo_bytes: bytes) -> OperatorDetectionResult:
 
             if (registro_ans and cnpj and nome_operadora) or count > 300:
                 break
-    except Exception:
-        pass
+    except (ImportError, OSError, ValueError, KeyError, TypeError):
+        return _corresponder_operadora(registro_ans, cnpj, nome_operadora)
+
+    return _corresponder_operadora(registro_ans, cnpj, nome_operadora)
+
+
+def _corresponder_operadora(
+    registro_ans: str | None,
+    cnpj: str | None,
+    nome_operadora: str | None,
+) -> OperatorDetectionResult:
 
     # 1. Busca por Registro ANS (Confiabilidade 100%)
     if registro_ans:

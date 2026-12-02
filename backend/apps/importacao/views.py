@@ -25,7 +25,7 @@ from .serializers import (
     LinhaImportacaoErroSerializer,
     MapeamentoColunaSerializer,
 )
-from .tasks import processar_xlsx, processar_xml
+from .tasks import processar_pdf, processar_xlsx, processar_xml
 
 try:
     from config.permissions import (
@@ -88,13 +88,19 @@ except ImportError:  # pragma: no cover
 
 
 def _detectar_tipo_arquivo(nome_arquivo: str) -> str:
-    if nome_arquivo.lower().endswith(".xml"):
+    nome = nome_arquivo.lower()
+    if nome.endswith(".xml"):
         return "xml"
+    if nome.endswith(".pdf"):
+        return "pdf"
     return "xlsx"
 
 
+_TASKS_POR_TIPO = {"xml": processar_xml, "pdf": processar_pdf, "xlsx": processar_xlsx}
+
+
 def _disparar_task_importacao(tipo_arquivo: str, importacao_id: str) -> None:
-    task_fn = processar_xml if tipo_arquivo == "xml" else processar_xlsx
+    task_fn = _TASKS_POR_TIPO.get(tipo_arquivo, processar_xlsx)
     if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
         task_fn.delay(importacao_id)
     else:
@@ -324,6 +330,38 @@ class MapeamentoColunaViewSet(OwnerScopedMixin, viewsets.ModelViewSet):
 
         if tipo == "xml":
             return self._detectar_xml_tiss(unidade, convenio_id)
+        if tipo == "pdf":
+            return Response(
+                {
+                    "existe": False,
+                    "mapeamento_sugerido": {
+                        "12. Número da Guia/Senha": "conta / senha",
+                        "15. Data Realização": "data_atendimento",
+                        "16. Descrição do Serviço": "descricao",
+                        "17. Tab.": "codigo_tabela",
+                        "18. Cód. Serv.": "codigo_item",
+                        "20. Qtd Exec.": "quantidade",
+                        "21. Vlr Proc.": "valor_total",
+                        "22. Vlr Lib": "valor_liberado",
+                        "23. Vlr Glosa": "valor_glosado",
+                        "24. Cód Glosa": "motivo_glosa",
+                    },
+                    "score": 1.0,
+                    "campos_contexto": [
+                        "competencia (Referência)",
+                        "fatura/protocolo",
+                        "lote",
+                        "data_envio_lote",
+                        "demonstrativo_numero",
+                        "demonstrativo_data",
+                        "operadora_cnpj",
+                        "prestador_codigo",
+                        "prestador_cnes",
+                    ],
+                    "observacao": "PDF Demonstrativo de Análise da Conta Médica - layout fixo, "
+                    "não requer mapeamento de colunas",
+                }
+            )
 
         headers = request.data.get("headers", [])
         if not headers:

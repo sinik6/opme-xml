@@ -223,6 +223,8 @@ class _ImportacoesListaScreenState
                             context.go('/importar?tipo=xlsx');
                           } else if (value == 'xml') {
                             context.go('/importar?tipo=xml');
+                          } else if (value == 'pdf') {
+                            context.go('/importar?tipo=pdf');
                           }
                         },
                         itemBuilder: (ctx) => [
@@ -243,6 +245,16 @@ class _ImportacoesListaScreenState
                                 Icon(Icons.code_outlined, size: 18),
                                 SizedBox(width: 10),
                                 Text('XML TISS'),
+                              ],
+                            ),
+                          ),
+                          const PopupMenuItem<String>(
+                            value: 'pdf',
+                            child: Row(
+                              children: [
+                                Icon(Icons.picture_as_pdf_outlined, size: 18),
+                                SizedBox(width: 10),
+                                Text('Demonstrativo PDF'),
                               ],
                             ),
                           ),
@@ -335,6 +347,7 @@ class _ImportacoesListaScreenState
                   options: const [
                     FilterChipOption(value: 'xlsx', label: 'Planilha XLSX'),
                     FilterChipOption(value: 'xml', label: 'Demonstrativo XML'),
+                    FilterChipOption(value: 'pdf', label: 'Demonstrativo PDF'),
                   ],
                   selectedValues: _selectedTipoArquivo != null
                       ? {_selectedTipoArquivo!}
@@ -400,7 +413,7 @@ class _ImportacoesListaScreenState
                 },
                 emptyMessage: 'Nenhuma importação encontrada',
                 emptySubtitle:
-                    'Ajuste os filtros aplicados ou envie um novo arquivo XLSX / XML TISS.',
+                    'Ajuste os filtros aplicados ou envie um novo arquivo XLSX / XML TISS / PDF.',
                 emptyAction: authState.podeImportar
                     ? FilledButton.icon(
                         onPressed: () => context.go('/importar'),

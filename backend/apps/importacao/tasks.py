@@ -107,6 +107,8 @@ def _get_or_create_conta(dados: dict[str, Any], importacao, cache: dict, contas_
             "arquivo_importacao": importacao,
             "paciente_ref": paciente_hmac,
             "data_atendimento": dados.get("data_atendimento"),
+            "data_envio": dados.get("data_envio"),
+            "competencia": str(dados.get("competencia") or "")[:7],
             "status_conta": StatusConta.PROCESSADA,
             "valor_apresentado": Decimal("0.00"),
             "valor_glosado": Decimal("0.00"),
@@ -121,16 +123,16 @@ def _get_or_create_conta(dados: dict[str, Any], importacao, cache: dict, contas_
         conta.procedimentos.all().delete()
         conta.arquivo_importacao = importacao
         conta.paciente_ref = paciente_hmac
+        update_fields = ["arquivo_importacao", "paciente_ref", "data_atendimento", "atualizado_em"]
         if dados.get("data_atendimento"):
             conta.data_atendimento = dados["data_atendimento"]
-        conta.save(
-            update_fields=[
-                "arquivo_importacao",
-                "paciente_ref",
-                "data_atendimento",
-                "atualizado_em",
-            ]
-        )
+        if dados.get("data_envio"):
+            conta.data_envio = dados["data_envio"]
+            update_fields.append("data_envio")
+        if dados.get("competencia"):
+            conta.competencia = str(dados["competencia"])[:7]
+            update_fields.append("competencia")
+        conta.save(update_fields=update_fields)
 
     contas_limpas.add(conta.id)
     cache[chave] = conta
@@ -262,9 +264,8 @@ def _executar_pos_importacao(conta_ids: list, importacao=None) -> None:
     1. Classificação em lote via ClassificadorAvancado (+ fila ClassificacaoRevisao)
     2. Atualização do SearchVectorField (PostgreSQL)
     3. Geração automática de Glosa para itens com valor_glosado > 0
-    4. Geração automática de Pagamento derivado para itens com valor_liberado > 0
+    4. Geração automática de Recebimento derivado para itens com valor_liberado > 0
     5. Recálculo SQL atômico (Sum/Subquery) dos totais e status de ContaMedica
-    6. Projeção de fluxo de caixa via Velocity Forecasting Engine
     """
     if not conta_ids:
         return
@@ -278,11 +279,7 @@ def _executar_pos_importacao(conta_ids: list, importacao=None) -> None:
         TipoItem,
     )
     from apps.glosas.models import Glosa, MotivoGlosa, StatusGlosa
-    from apps.pagamentos.models import OrigemPagamento, Pagamento
-    from apps.pagamentos.services.velocity_engine import (
-        calcular_velocidade_operadora,
-        projetar_previsoes_para_contas,
-    )
+    from apps.pagamentos.models import OrigemRecebimento, RecebimentoConvenio
 
     itens_criados = list(ItemConta.objects.filter(conta_id__in=conta_ids).select_related("conta"))
 
@@ -378,41 +375,44 @@ def _executar_pos_importacao(conta_ids: list, importacao=None) -> None:
     if glosas_novas:
         Glosa.objects.bulk_create(glosas_novas, batch_size=LOTE_TAMANHO)
 
-    # 4. Geração automática de Pagamento derivado para contas com valor liberado
+    # 4. Geração automática de Recebimento derivado para contas com valor liberado
     if importacao is not None:
         data_liquidacao = (
             getattr(importacao, "data_referencia_liquidacao", None) or timezone.now().date()
         )
-        origem_pag = (
-            OrigemPagamento.INGESTAO_XML_TISS
-            if getattr(importacao, "tipo_arquivo", "") == "xml"
-            else OrigemPagamento.INGESTAO_PLANILHA
-        )
+        origem_pag = {
+            "xml": OrigemRecebimento.INGESTAO_XML_TISS,
+            "pdf": OrigemRecebimento.INGESTAO_PDF_TISS,
+        }.get(getattr(importacao, "tipo_arquivo", ""), OrigemRecebimento.INGESTAO_PLANILHA)
+        # Idempotência em reprocessamento: remove recebimentos gerados por este arquivo
+        RecebimentoConvenio.objects.filter(
+            arquivo_importacao=importacao, conta_id__in=conta_ids
+        ).delete()
         contas_liberadas = (
             ItemConta.objects.filter(conta_id__in=conta_ids, valor_liberado__gt=Decimal("0.00"))
             .values("conta_id")
             .annotate(total_liberado=Sum("valor_liberado"))
         )
-        pagamentos_novos: list[Pagamento] = []
+        pagamentos_novos: list[RecebimentoConvenio] = []
         for c_lib in contas_liberadas:
             pagamentos_novos.append(
-                Pagamento(
+                RecebimentoConvenio(
                     conta_id=c_lib["conta_id"],
                     arquivo_importacao=importacao,
-                    data_pagamento=data_liquidacao,
-                    valor_pago=c_lib["total_liberado"],
+                    data_recebimento=data_liquidacao,
+                    valor_recebido=c_lib["total_liberado"],
                     referencia_lote=getattr(importacao, "nome_original", "")[:100],
                     origem=origem_pag,
                     observacao=f"Liquidação automática via {getattr(importacao, 'nome_original', '')}",
                 )
             )
         if pagamentos_novos:
-            Pagamento.objects.bulk_create(pagamentos_novos, batch_size=LOTE_TAMANHO)
+            RecebimentoConvenio.objects.bulk_create(pagamentos_novos, batch_size=LOTE_TAMANHO)
 
     # 5. Recálculo SQL atômico dos totais e status das ContaMedica afetadas
     zero_dec = Value(Decimal("0.00"), output_field=DecimalField(max_digits=18, decimal_places=2))
     itens_sub = ItemConta.objects.filter(conta_id=OuterRef("pk")).values("conta_id")
-    pag_sub = Pagamento.objects.filter(conta_id=OuterRef("pk")).values("conta_id")
+    pag_sub = RecebimentoConvenio.objects.filter(conta_id=OuterRef("pk")).values("conta_id")
 
     ContaMedica.objects.filter(id__in=conta_ids).update(
         valor_apresentado=Coalesce(
@@ -431,7 +431,7 @@ def _executar_pos_importacao(conta_ids: list, importacao=None) -> None:
             output_field=DecimalField(max_digits=18, decimal_places=2),
         ),
         valor_pago=Coalesce(
-            Subquery(pag_sub.annotate(s=Sum("valor_pago")).values("s")[:1]),
+            Subquery(pag_sub.annotate(s=Sum("valor_recebido")).values("s")[:1]),
             zero_dec,
             output_field=DecimalField(max_digits=18, decimal_places=2),
         ),
@@ -443,11 +443,6 @@ def _executar_pos_importacao(conta_ids: list, importacao=None) -> None:
         status_conta=StatusConta.PROCESSADA
     )
 
-    # 6. Projeção de recebíveis via Motor de Velocity Histórico
-    projetar_previsoes_para_contas(conta_ids)
-    if importacao is not None and importacao.unidade_id and importacao.convenio_id:
-        calcular_velocidade_operadora(importacao.unidade_id, importacao.convenio_id)
-
 
 def _executar_importacao(importacao_id: str, formato: str) -> None:
     from apps.contas.models import ItemConta, Procedimento, TipoItem
@@ -456,7 +451,7 @@ def _executar_importacao(importacao_id: str, formato: str) -> None:
         LinhaImportacaoErro,
         StatusImportacao,
     )
-    from apps.importacao.parsers import ValidationError, XLSXParser, XMLParser
+    from apps.importacao.parsers import PDFParser, ValidationError, XLSXParser, XMLParser
 
     try:
         importacao = ArquivoImportacao.objects.select_related("unidade", "convenio").get(
@@ -493,11 +488,8 @@ def _executar_importacao(importacao_id: str, formato: str) -> None:
                 logger.warning("Falha na detecção de operadora: %s", e_det)
 
         mapeamento = _obter_mapeamento_ativo(importacao)
-        parser = (
-            XMLParser(importacao, mapeamento)
-            if formato == "xml"
-            else XLSXParser(importacao, mapeamento)
-        )
+        parser_cls = {"xml": XMLParser, "pdf": PDFParser}.get(formato, XLSXParser)
+        parser = parser_cls(importacao, mapeamento)
         arquivo_path = importacao.arquivo_original.path
 
         with transaction.atomic():
@@ -612,10 +604,12 @@ def _executar_importacao(importacao_id: str, formato: str) -> None:
             importacao.linhas_sem_rrg = contadores["sem_rrg"]
             importacao.linhas_sem_justificativa = contadores["sem_justificativa"]
 
+            conferencia_pdf = getattr(parser, "conferencia", None)
             if (
                 contadores["linhas_erro"] > 0
                 or contadores["divergencias_codigo_operadora"] > 0
                 or contadores["divergencias_rrg_soma"] > 0
+                or (conferencia_pdf is not None and conferencia_pdf.divergencias)
             ):
                 importacao.status = StatusImportacao.CONCLUIDO_COM_ERROS
             else:
@@ -651,3 +645,10 @@ def processar_xlsx(self, importacao_id: str):
 )
 def processar_xml(self, importacao_id: str):
     _executar_importacao(importacao_id, formato="xml")
+
+
+@shared_task(
+    bind=True, max_retries=3, autoretry_for=(Exception,), retry_backoff=True, retry_backoff_max=600
+)
+def processar_pdf(self, importacao_id: str):
+    _executar_importacao(importacao_id, formato="pdf")

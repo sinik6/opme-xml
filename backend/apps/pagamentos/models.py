@@ -9,6 +9,7 @@ from simple_history.models import HistoricalRecords
 
 class OrigemRecebimento(models.TextChoices):
     INGESTAO_XML_TISS = "xml_tiss", _("Demonstrativo XML TISS")
+    INGESTAO_PDF_TISS = "pdf_tiss", _("Demonstrativo PDF TISS")
     INGESTAO_PLANILHA = "planilha", _("Planilha de Retorno de Operadora")
     SISTEMA_RECONCILIACAO = "reconciliacao_auto", _("Reconciliação Automática")
 

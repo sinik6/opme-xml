@@ -24,6 +24,7 @@ class FinalidadeArquivo(models.TextChoices):
 class TipoArquivo(models.TextChoices):
     XLSX = "xlsx", _("XLSX")
     XML = "xml", _("XML")
+    PDF = "pdf", _("PDF")
 
 
 class ArquivoImportacao(models.Model):

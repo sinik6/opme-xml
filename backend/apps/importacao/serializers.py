@@ -210,10 +210,17 @@ class ImportacaoUploadSerializer(serializers.Serializer):
     force = serializers.BooleanField(default=False, write_only=True)
 
     def validate_file(self, value):
-        if not value.name.lower().endswith((".xlsx", ".xml")):
-            raise serializers.ValidationError("Apenas arquivos .xlsx ou .xml são permitidos.")
+        if not value.name.lower().endswith((".xlsx", ".xml", ".pdf")):
+            raise serializers.ValidationError("Apenas arquivos .xlsx, .xml ou .pdf são permitidos.")
         if value.size > 100 * 1024 * 1024:
             raise serializers.ValidationError("Arquivo muito grande (máx. 100MB).")
+        if value.name.lower().endswith(".pdf"):
+            # Valida assinatura binária: extensão .pdf não basta (anti content-spoofing)
+            value.seek(0)
+            cabecalho = value.read(1024)
+            value.seek(0)
+            if not cabecalho.lstrip().startswith(b"%PDF-"):
+                raise serializers.ValidationError("Arquivo .pdf inválido (assinatura %PDF ausente).")
         return value
 
 

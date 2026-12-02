@@ -13,7 +13,7 @@ import 'package:opme_frontend/core/utils/formatters.dart';
 import 'package:opme_frontend/shared/widgets/animations.dart';
 import 'package:opme_frontend/shared/widgets/filter_chips.dart';
 
-/// Tela Web-safe de upload de arquivos XLSX e XML TISS (`SPEC.md` 3.2, 3.3 e `AC-07`).
+/// Tela Web-safe de upload de arquivos XLSX, XML TISS e PDF (Demonstrativo) (`SPEC.md` 3.2, 3.3 e `AC-07`).
 ///
 /// Zero `dart:io` — utiliza exclusivamente `PlatformFile.bytes` (`Uint8List`)
 /// e trata HTTP 409 Conflict permitindo reimportação explícita (`force: true`).
@@ -72,7 +72,7 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['xlsx', 'xml'],
+        allowedExtensions: const ['xlsx', 'xml', 'pdf'],
         allowMultiple: false,
         withData: true,
       );
@@ -81,10 +81,10 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
       final picked = result.files.single;
       final ext = (picked.extension ?? '').toLowerCase();
 
-      if (ext != 'xlsx' && ext != 'xml') {
+      if (ext != 'xlsx' && ext != 'xml' && ext != 'pdf') {
         setState(() {
           _errorMessage =
-              'Formato inválido. Selecione exclusivamente arquivos .xlsx ou .xml.';
+              'Formato inválido. Selecione exclusivamente arquivos .xlsx, .xml ou .pdf.';
         });
         return;
       }
@@ -473,7 +473,7 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Envie planilhas operacionais (.xlsx) ou demonstrativos de análise de conta (.xml) até 100 MB.',
+                          'Envie planilhas operacionais (.xlsx) ou demonstrativos de análise de conta (.xml ou .pdf) até 100 MB.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),
@@ -528,7 +528,7 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                'Selecione o Arquivo (.XLSX ou .XML)',
+                                'Selecione o Arquivo (.XLSX, .XML ou .PDF)',
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -580,7 +580,7 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Suporta planilhas Excel (.xlsx) e XML padrão ANS/TISS (.xml) · Limite 100 MB',
+                                    'Suporta planilhas Excel (.xlsx), XML padrão ANS/TISS (.xml) e Demonstrativo PDF (.pdf) · Limite 100 MB',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: cs.onSurfaceVariant,
                                     ),
@@ -611,11 +611,12 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
                                         BorderRadius.circular(AppRadiusMd),
                                   ),
                                   child: Icon(
-                                    (_selectedFile!.extension ?? '')
-                                                .toLowerCase() ==
-                                            'xml'
-                                        ? Icons.code_rounded
-                                        : Icons.table_view_rounded,
+                                    switch ((_selectedFile!.extension ?? '')
+                                        .toLowerCase()) {
+                                      'xml' => Icons.code_rounded,
+                                      'pdf' => Icons.picture_as_pdf_rounded,
+                                      _ => Icons.table_view_rounded,
+                                    },
                                     color: cs.primary,
                                     size: 24,
                                   ),
