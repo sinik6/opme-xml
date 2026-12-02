@@ -1289,7 +1289,7 @@ class ApiClient {
     required String tipo,
     required String formato,
     required Map<String, dynamic> filtros,
-    required Object unidadeId,
+    Object? unidadeId,
   }) async {
     final response = await _dio.post<dynamic>(
       '/api/v1/relatorios/relatorios/',

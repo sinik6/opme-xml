@@ -502,43 +502,54 @@ class _GlosasConferenciaScreenState
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacingLg, AppSpacingLg, AppSpacingLg, 0),
-            child: _buildHeader(context),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacingLg, AppSpacingMd, AppSpacingLg, 0),
-            child: _buildKpiRow(context, cs),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacingLg),
-            child: TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              dividerColor: cs.outlineVariant,
-              labelColor: cs.primary,
-              unselectedLabelColor: cs.onSurfaceVariant,
-              indicatorColor: cs.primary,
-              tabs: const [
-                Tab(text: 'Conferência'),
-                Tab(text: 'Materiais & Glosas'),
-              ],
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacingLg,
+                AppSpacingLg,
+                AppSpacingLg,
+                AppSpacingMd,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(context),
+                  const SizedBox(height: AppSpacingMd),
+                  _buildKpiRow(context, cs),
+                ],
+              ),
             ),
           ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildConferenciaTab(context),
-                _buildMateriaisTab(context),
-              ],
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _StickyTabBarDelegate(
+              backgroundColor: theme.scaffoldBackgroundColor,
+              borderColor: cs.outlineVariant,
+              tabBar: TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                dividerColor: Colors.transparent,
+                labelColor: cs.primary,
+                unselectedLabelColor: cs.onSurfaceVariant,
+                indicatorColor: cs.primary,
+                tabs: const [
+                  Tab(text: 'Conferência'),
+                  Tab(text: 'Materiais & Glosas'),
+                ],
+              ),
             ),
           ),
         ],
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildConferenciaTab(context),
+            _buildMateriaisTab(context),
+          ],
+        ),
       ),
     );
   }
@@ -1498,5 +1509,46 @@ class _ContasDialog extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
+  final TabBar tabBar;
+  final Color backgroundColor;
+  final Color borderColor;
+
+  const _StickyTabBarDelegate({
+    required this.tabBar,
+    required this.backgroundColor,
+    required this.borderColor,
+  });
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        border: Border(bottom: BorderSide(color: borderColor)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacingLg),
+      child: tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _StickyTabBarDelegate oldDelegate) {
+    return tabBar != oldDelegate.tabBar ||
+        backgroundColor != oldDelegate.backgroundColor ||
+        borderColor != oldDelegate.borderColor;
   }
 }

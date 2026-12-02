@@ -9,14 +9,14 @@ def criar_unidades_iniciais(sender, **kwargs):
         Unidade.objects.get_or_create(
             cnpj='00000000000000',
             defaults={
-                'nome': 'Hospital Santa Thereza',
+                'nome': 'HST',
                 'codigo_sus': '000001',
             }
         )
         Unidade.objects.get_or_create(
             cnpj='11111111111111',
             defaults={
-                'nome': 'Hospital Palmas Medical',
+                'nome': 'HPM',
                 'codigo_sus': '000002',
             }
         )

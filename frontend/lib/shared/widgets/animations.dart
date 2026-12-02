@@ -8,32 +8,54 @@ import '../../core/utils/formatters.dart';
 
 /// Helper padrão de transição suave para rotas do `GoRouter` (`SPEC.md` 3.3).
 ///
-/// Combina fade suave + deslocamento vertical sutil (`12px`, `220ms`, `Curves.easeOutCubic`).
+/// Sequencia saída e entrada em fases disjuntas (`secondaryAnimation` faz fade-out
+/// nos primeiros 40% e `animation` faz fade-in + slide sutil nos 60% seguintes)
+/// para evitar que telas transparentes se sobreponham durante a navegação.
 CustomTransitionPage<T> buildSmoothTransitionPage<T>({
   required GoRouterState state,
   required Widget child,
-  Duration duration = const Duration(milliseconds: 220),
+  Duration duration = const Duration(milliseconds: 240),
 }) {
   return CustomTransitionPage<T>(
     key: state.pageKey,
     child: child,
     transitionDuration: duration,
-    reverseTransitionDuration: const Duration(milliseconds: 160),
+    reverseTransitionDuration: const Duration(milliseconds: 200),
     transitionsBuilder: (context, animation, secondaryAnimation, pageChild) {
-      final curved = CurvedAnimation(
+      final reducedMotion = _prefersReducedMotion(context);
+      final inOpacity = CurvedAnimation(
         parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
+        curve: const Interval(0.42, 1.0, curve: Curves.easeOutCubic),
+        reverseCurve: const Interval(0.0, 0.58, curve: Curves.easeInCubic),
       );
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.018),
-            end: Offset.zero,
-          ).animate(curved),
-          child: pageChild,
+      final outOpacity = Tween<double>(begin: 1.0, end: 0.0).animate(
+        CurvedAnimation(
+          parent: secondaryAnimation,
+          curve: const Interval(0.0, 0.40, curve: Curves.easeOutCubic),
+          reverseCurve: const Interval(0.60, 1.0, curve: Curves.easeInCubic),
         ),
+      );
+
+      Widget transitioned = FadeTransition(
+        opacity: outOpacity,
+        child: FadeTransition(
+          opacity: inOpacity,
+          child: reducedMotion
+              ? pageChild
+              : SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.014),
+                    end: Offset.zero,
+                  ).animate(inOpacity),
+                  child: pageChild,
+                ),
+        ),
+      );
+
+      return IgnorePointer(
+        ignoring: animation.status == AnimationStatus.reverse ||
+            secondaryAnimation.status == AnimationStatus.forward,
+        child: transitioned,
       );
     },
   );

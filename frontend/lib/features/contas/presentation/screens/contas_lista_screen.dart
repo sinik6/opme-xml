@@ -30,6 +30,9 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
   Map<String, dynamic>? _totais;
 
   int? _selectedConvenioId;
+  DateTime? _dataInicio;
+  DateTime? _dataFim;
+  String _ordering = 'data_atendimento';
 
   final TextEditingController _searchController = TextEditingController();
   Timer? _searchDebounce;
@@ -80,6 +83,9 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
         unidadeId: globalUnidadeId,
         convenioId: _selectedConvenioId,
         search: query.isEmpty ? null : query,
+        dataInicio: _dataInicio != null ? _formatApiDate(_dataInicio!) : null,
+        dataFim: _dataFim != null ? _formatApiDate(_dataFim!) : null,
+        ordering: _ordering,
       );
 
       final rawResults = response['results'] as List? ?? const [];
@@ -138,10 +144,85 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
     });
   }
 
+  static String _formatApiDate(DateTime d) {
+    final y = d.year.toString().padLeft(4, '0');
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '$y-$m-$day';
+  }
+
+  static String _formatDisplayDate(DateTime d) {
+    final day = d.day.toString().padLeft(2, '0');
+    final m = d.month.toString().padLeft(2, '0');
+    return '$day/$m/${d.year}';
+  }
+
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final initialRange = (_dataInicio != null && _dataFim != null)
+        ? DateTimeRange(start: _dataInicio!, end: _dataFim!)
+        : DateTimeRange(
+            start: DateTime(now.year, now.month, 1),
+            end: now,
+          );
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2018, 1, 1),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      initialDateRange: initialRange,
+      helpText: 'Filtrar por data de atendimento',
+      saveText: 'Aplicar',
+      cancelText: 'Cancelar',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _dataInicio = picked.start;
+      _dataFim = picked.end;
+    });
+    _onFiltersChanged();
+  }
+
+  void _applyDatePreset(String preset) {
+    final now = DateTime.now();
+    switch (preset) {
+      case 'all':
+        setState(() {
+          _dataInicio = null;
+          _dataFim = null;
+        });
+        _onFiltersChanged();
+      case '30d':
+        setState(() {
+          _dataInicio = now.subtract(const Duration(days: 30));
+          _dataFim = now;
+        });
+        _onFiltersChanged();
+      case 'month':
+        setState(() {
+          _dataInicio = DateTime(now.year, now.month, 1);
+          _dataFim = now;
+        });
+        _onFiltersChanged();
+      case 'prev_month':
+        final prevStart = DateTime(now.year, now.month - 1, 1);
+        final prevEnd = DateTime(now.year, now.month, 0);
+        setState(() {
+          _dataInicio = prevStart;
+          _dataFim = prevEnd;
+        });
+        _onFiltersChanged();
+      case 'custom':
+        _pickDateRange();
+    }
+  }
+
   void _clearAllFilters() {
     _searchDebounce?.cancel();
     setState(() {
       _selectedConvenioId = null;
+      _dataInicio = null;
+      _dataFim = null;
+      _ordering = 'data_atendimento';
       _searchController.clear();
       _nextCursor = null;
       _hasMore = false;
@@ -152,6 +233,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
   int get _activeFiltersCount {
     var count = 0;
     if (_selectedConvenioId != null) count++;
+    if (_dataInicio != null || _dataFim != null) count++;
     if (_searchController.text.trim().isNotEmpty) count++;
     return count;
   }
@@ -428,6 +510,172 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                         )
                       : null,
                 ),
+              ),
+              const SizedBox(height: AppSpacingSm + 2),
+              Wrap(
+                spacing: AppSpacingSm,
+                runSpacing: AppSpacingSm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  PopupMenuButton<String>(
+                    tooltip: 'Filtrar por data de atendimento',
+                    onSelected: _applyDatePreset,
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'all', child: Text('Todo o período')),
+                      PopupMenuItem(value: '30d', child: Text('Últimos 30 dias')),
+                      PopupMenuItem(value: 'month', child: Text('Mês atual')),
+                      PopupMenuItem(value: 'prev_month', child: Text('Mês anterior')),
+                      PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'custom',
+                        child: Row(
+                          children: [
+                            Icon(Icons.date_range_outlined, size: 16),
+                            SizedBox(width: 8),
+                            Text('Escolher datas...'),
+                          ],
+                        ),
+                      ),
+                    ],
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (_dataInicio != null || _dataFim != null)
+                            ? cs.primary.withValues(alpha: 0.08)
+                            : cs.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(AppRadiusMd),
+                        border: Border.all(
+                          color: (_dataInicio != null || _dataFim != null)
+                              ? cs.primary.withValues(alpha: 0.4)
+                              : cs.outlineVariant,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 14,
+                            color: (_dataInicio != null || _dataFim != null)
+                                ? cs.primary
+                                : cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            (_dataInicio != null && _dataFim != null)
+                                ? '${_formatDisplayDate(_dataInicio!)} – ${_formatDisplayDate(_dataFim!)}'
+                                : 'Período: Todos',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: (_dataInicio != null || _dataFim != null)
+                                  ? cs.primary
+                                  : cs.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: (_dataInicio != null || _dataFim != null)
+                                ? cs.primary
+                                : cs.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_dataInicio != null || _dataFim != null)
+                    IconButton(
+                      tooltip: 'Limpar filtro de data',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      onPressed: () => _applyDatePreset('all'),
+                    ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Ordenação da lista',
+                    onSelected: (value) {
+                      if (value == _ordering) return;
+                      setState(() => _ordering = value);
+                      _onFiltersChanged();
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: 'data_atendimento',
+                        child: Text('Mais antigas primeiro'),
+                      ),
+                      PopupMenuItem(
+                        value: '-data_atendimento',
+                        child: Text('Mais recentes primeiro'),
+                      ),
+                      PopupMenuItem(
+                        value: '-valor_apresentado',
+                        child: Text('Maior valor apresentado'),
+                      ),
+                      PopupMenuItem(
+                        value: '-valor_glosado',
+                        child: Text('Maior glosa'),
+                      ),
+                    ],
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(AppRadiusMd),
+                        border: Border.all(color: cs.outlineVariant),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.swap_vert_rounded,
+                            size: 15,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            switch (_ordering) {
+                              'data_atendimento' => 'Mais antigas primeiro',
+                              '-data_atendimento' => 'Mais recentes primeiro',
+                              '-valor_apresentado' => 'Maior valor',
+                              '-valor_glosado' => 'Maior glosa',
+                              _ => 'Ordenar',
+                            },
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: cs.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_activeFiltersCount > 0 ||
+                      _ordering != 'data_atendimento')
+                    TextButton.icon(
+                      onPressed: _clearAllFilters,
+                      icon: const Icon(Icons.filter_alt_off_outlined, size: 15),
+                      label: const Text('Limpar filtros'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                ],
               ),
             ],
           ),

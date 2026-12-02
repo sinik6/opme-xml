@@ -25,8 +25,6 @@ import '../../features/importacao/presentation/screens/mapeamentos_screen.dart'
     deferred as mapeamentos;
 import '../../features/itens_busca/presentation/screens/itens_busca_screen.dart'
     deferred as itens_busca;
-import '../../features/pagamentos/presentation/screens/recebimentos_screen.dart'
-    deferred as recebimentos;
 import '../../features/relatorios/presentation/screens/relatorios_historico_screen.dart'
     deferred as relatorios_historico;
 import '../../features/relatorios/presentation/screens/relatorios_screen.dart'
@@ -206,17 +204,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                 libraryKey: 'classificacao_fila',
                 loader: classificacao_fila.loadLibrary,
                 builder: (_) => classificacao_fila.ClassificacaoFilaScreen(),
-              ),
-            ),
-          ),
-          GoRoute(
-            path: '/recebimentos',
-            pageBuilder: (context, state) => buildSmoothTransitionPage(
-              state: state,
-              child: DeferredScreen(
-                libraryKey: 'recebimentos',
-                loader: recebimentos.loadLibrary,
-                builder: (_) => recebimentos.RecebimentosScreen(),
               ),
             ),
           ),

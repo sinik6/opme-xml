@@ -168,6 +168,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               ],
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 240),
+                switchInCurve:
+                    const Interval(0.45, 1.0, curve: Curves.easeOutCubic),
+                switchOutCurve:
+                    const Interval(0.55, 1.0, curve: Curves.easeInCubic),
                 child: _isLoading && _dashboardData == null
                     ? _buildLoadingSkeleton(context)
                     : _buildDashboardContent(context, authState),

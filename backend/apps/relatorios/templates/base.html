@@ -6,20 +6,38 @@
 </head>
 <body>
     {% block header %}
-    <div class="header">
-        <h1>{{ title }}</h1>
-        <div class="meta">
-            <div class="meta-row">
-                <span><span class="meta-label">Unidade:</span> {{ meta.unidade_nome | default('Todas') }}</span>
-                <span><span class="meta-label">Período:</span> {{ meta.periodo | default('Não informado') }}</span>
-                {% if meta.competencia %}
-                <span><span class="meta-label">Competência:</span> {{ meta.competencia }}</span>
-                {% endif %}
-            </div>
-            <div class="meta-row">
-                <span><span class="meta-label">Gerado em:</span> {{ meta.gerado_em | default('N/A') }}</span>
-                <span><span class="meta-label">ID:</span> {{ meta.relatorio_id | default('N/A') }}</span>
-                <span><span class="meta-label">Hash:</span> {{ meta.importacao_hash | default('N/A') }}</span>
+    <div class="tiss-doc-header">
+        <div class="tiss-title-bar">
+            <span class="tiss-doc-kicker">DEMONSTRATIVO DE ANÁLISE &amp; CONFERÊNCIA TISS</span>
+            <h1>{{ title }}</h1>
+        </div>
+        <div class="tiss-section">
+            <div class="tiss-section-title">Dados da Emissão &amp; Unidade</div>
+            <div class="tiss-grid">
+                <div class="tiss-cell">
+                    <span class="tiss-label">1. Unidade Hospitalar</span>
+                    <span class="tiss-value">{{ meta.unidade_nome | default('Todas') }}</span>
+                </div>
+                <div class="tiss-cell">
+                    <span class="tiss-label">2. Período</span>
+                    <span class="tiss-value">{{ meta.periodo | default('Não informado') }}</span>
+                </div>
+                <div class="tiss-cell">
+                    <span class="tiss-label">3. Competência</span>
+                    <span class="tiss-value">{{ meta.competencia | default('—') }}</span>
+                </div>
+                <div class="tiss-cell">
+                    <span class="tiss-label">4. Data Emissão</span>
+                    <span class="tiss-value">{{ meta.gerado_em | default('N/A') }}</span>
+                </div>
+                <div class="tiss-cell">
+                    <span class="tiss-label">5. Relatório ID</span>
+                    <span class="tiss-value tiss-mono">{{ meta.relatorio_id | default('N/A') }}</span>
+                </div>
+                <div class="tiss-cell">
+                    <span class="tiss-label">6. Hash Conferência</span>
+                    <span class="tiss-value tiss-mono">{{ meta.importacao_hash | default('N/A') }}</span>
+                </div>
             </div>
         </div>
     </div>
@@ -27,8 +45,8 @@
 
     {% block filters_info %}
     {% if filtros_aplicados %}
-    <div class="filters-info">
-        <div class="filter-key">Filtros Aplicados ({{ filtros_aplicados|length }})</div>
+    <div class="tiss-section filters-info">
+        <div class="tiss-section-title">Critérios &amp; Filtros Aplicados ({{ filtros_aplicados|length }})</div>
         <div class="filters-grid">
             {% for key, value in filtros_aplicados.items() %}
             {% if value is not none and value != '' and key not in ['order_by', 'page_size', 'max_pages'] %}
@@ -48,7 +66,7 @@
     {% endblock %}
 
     {% block footer %}
-    <!-- Rodapé renderizado dinamicamente via @page CSS -->
+    <!-- Rodapé e cabeçalho de página renderizados dinamicamente via @page CSS -->
     {% endblock %}
 </body>
 </html>

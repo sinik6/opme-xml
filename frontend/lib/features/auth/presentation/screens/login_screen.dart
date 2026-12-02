@@ -6,11 +6,10 @@ import 'package:opme_frontend/core/auth/auth_provider.dart';
 import 'package:opme_frontend/core/theme/app_theme.dart';
 import 'package:opme_frontend/shared/widgets/animations.dart';
 
-/// Tela executiva de autenticação do Sistema OPME (`SPEC.md` 3.3 / `AC-07`).
+/// Tela de autenticação do Sistema OPME (`SPEC.md` 3.3 / `AC-07`).
 ///
-/// Desktop (`>= 920px`): layout split-screen institucional com `AppColors.brandGradient`
-/// e destaques animados `FadeSlideIn`.
-/// Mobile / Compacto (`< 920px`): card centralizado responsivo.
+/// Layout limpo e centralizado com fundo em tons suaves quase imperceptíveis,
+/// exibindo apenas o formulário de login e senha.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -52,60 +51,76 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final baseBg = theme.scaffoldBackgroundColor;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWideDesktop = constraints.maxWidth >= 920;
-
-          if (isWideDesktop) {
-            return Row(
-              children: [
-                Expanded(
-                  flex: 11,
-                  child: _buildInstitutionalPanel(context),
+      backgroundColor: baseBg,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.alphaBlend(
+                      cs.primary.withValues(alpha: isDark ? 0.05 : 0.03),
+                      baseBg,
+                    ),
+                    baseBg,
+                    Color.alphaBlend(
+                      cs.tertiary.withValues(alpha: isDark ? 0.045 : 0.025),
+                      baseBg,
+                    ),
+                  ],
                 ),
-                Expanded(
-                  flex: 10,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: AppSpacingLg,
-                        right: AppSpacingLg,
-                        child: _buildThemeToggle(context, isDark, cs),
-                      ),
-                      Center(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacingXxl,
-                            vertical: AppSpacingXl,
-                          ),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 430),
-                            child: FadeSlideIn(
-                              duration: const Duration(milliseconds: 280),
-                              child: _buildLoginFormCard(
-                                context,
-                                authState: authState,
-                                showBrandLogo: false,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -140,
+            left: -120,
+            child: IgnorePointer(
+              child: Container(
+                width: 440,
+                height: 440,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      cs.primary.withValues(alpha: isDark ? 0.06 : 0.035),
+                      cs.primary.withValues(alpha: 0.0),
                     ],
                   ),
                 ),
-              ],
-            );
-          }
-
-          return SafeArea(
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -160,
+            right: -120,
+            child: IgnorePointer(
+              child: Container(
+                width: 480,
+                height: 480,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      cs.tertiary.withValues(alpha: isDark ? 0.05 : 0.03),
+                      cs.tertiary.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
             child: Stack(
               children: [
                 Positioned(
-                  top: AppSpacingSm,
+                  top: AppSpacingMd,
                   right: AppSpacingMd,
                   child: _buildThemeToggle(context, isDark, cs),
                 ),
@@ -113,7 +128,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacingLg,
-                      vertical: AppSpacingMd,
+                      vertical: AppSpacingXl,
                     ),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
@@ -122,7 +137,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: _buildLoginFormCard(
                           context,
                           authState: authState,
-                          showBrandLogo: true,
                         ),
                       ),
                     ),
@@ -130,8 +144,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ],
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
@@ -159,178 +173,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildInstitutionalPanel(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    return Container(
-      color: cs.primary,
-      child: Stack(
-        children: [
-          Positioned(
-            top: -90,
-            right: -70,
-            child: Container(
-              width: 320,
-              height: 320,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.05),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -110,
-            left: -60,
-            child: Container(
-              width: 380,
-              height: 380,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.04),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacingXxl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FadeSlideIn(
-                    duration: const Duration(milliseconds: 240),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(AppRadiusMd),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.24),
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.local_hospital_rounded,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacingMd),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Sistema OPME',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              'Plataforma Executiva de Contas & Glosas TISS',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.8),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  FadeSlideIn(
-                    delay: const Duration(milliseconds: 60),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 520),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(AppRadiusFull),
-                            ),
-                            child: Text(
-                              'GOVERNANÇA FINANCEIRA HOSPITALAR',
-                              style: AppTypography.labelSmall.copyWith(
-                                color: Colors.white,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacingLg),
-                          Text(
-                            'Auditoria precisa de contas médicas, OPME e recursos de glosa.',
-                            style: AppTypography.displaySmall.copyWith(
-                              color: Colors.white,
-                              height: 1.18,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacingMd),
-                          Text(
-                            'Conferência matemática integral de planilhas e demonstrativos XML TISS com rastreabilidade ponta a ponta por unidade hospitalar.',
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: Colors.white.withValues(alpha: 0.86),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacingXl),
-                  const FadeSlideIn(
-                    delay: Duration(milliseconds: 120),
-                    child: Column(
-                      children: [
-                        _InstitutionalFeatureTile(
-                          icon: Icons.calculate_outlined,
-                          title: 'Integridade Monetária Decimal',
-                          subtitle:
-                              'Zero descarte de linhas e conciliação exata entre arquivo importado e banco PostgreSQL.',
-                        ),
-                        SizedBox(height: AppSpacingMd),
-                        _InstitutionalFeatureTile(
-                          icon: Icons.auto_awesome_mosaic_outlined,
-                          title: 'Classificação Inteligente OPME',
-                          subtitle:
-                              'Identificação determinística de agregados MAT/MED/OPME, materiais, medicamentos e taxas.',
-                        ),
-                        SizedBox(height: AppSpacingMd),
-                        _InstitutionalFeatureTile(
-                          icon: Icons.verified_user_outlined,
-                          title: 'Segurança RBAC & Conformidade LGPD',
-                          subtitle:
-                              'Isolamento rigoroso multi-unidade, pseudonimização criptográfica e trilha completa de auditoria.',
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    'Sistema OPME · Ambiente Auditado WCAG 2.2 AA',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.72),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildLoginFormCard(
     BuildContext context, {
     required AuthState authState,
-    required bool showBrandLogo,
   }) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
@@ -343,67 +188,50 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         side: BorderSide(color: cs.outlineVariant),
       ),
       child: Padding(
-        padding: EdgeInsets.all(showBrandLogo ? AppSpacingLg : AppSpacingXl),
+        padding: const EdgeInsets.all(AppSpacingXl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (showBrandLogo) ...[
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: cs.primary,
-                      borderRadius: BorderRadius.circular(AppRadiusMd),
-                    ),
-                    child: const Icon(
-                      Icons.medical_services_outlined,
-                      size: 22,
-                      color: Colors.white,
-                    ),
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: cs.primary,
+                    borderRadius: BorderRadius.circular(AppRadiusMd),
                   ),
-                  const SizedBox(width: AppSpacingMd),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Sistema OPME',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                        Text(
-                          'Contas Médicas, OPME e Glosas',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: const Icon(
+                    Icons.medical_services_outlined,
+                    size: 21,
+                    color: Colors.white,
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacingLg),
-            ] else ...[
-              Text(
-                'Acesso ao Painel',
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Utilize suas credenciais corporativas para acessar sua unidade.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: cs.onSurfaceVariant,
+                const SizedBox(width: AppSpacingMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sistema OPME',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      Text(
+                        'Acesso ao Painel',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacingXl),
-            ],
+              ],
+            ),
+            const SizedBox(height: AppSpacingLg),
             if (errorMsg != null && errorMsg.isNotEmpty)
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -570,72 +398,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _InstitutionalFeatureTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  const _InstitutionalFeatureTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 520),
-      padding: const EdgeInsets.all(AppSpacingMd),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(AppRadiusLg),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.16),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(AppRadiusMd),
-            ),
-            child: Icon(icon, color: Colors.white, size: 20),
-          ),
-          const SizedBox(width: AppSpacingMd),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.82),
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

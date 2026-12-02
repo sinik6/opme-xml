@@ -356,7 +356,10 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
             const SizedBox(height: AppSpacingMd),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOutCubic,
+              switchInCurve:
+                  const Interval(0.45, 1.0, curve: Curves.easeOutCubic),
+              switchOutCurve:
+                  const Interval(0.55, 1.0, curve: Curves.easeInCubic),
               child: _buildActiveTabContent(
                 context,
                 c: c,
@@ -1330,7 +1333,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
             const DataColumn(label: Text('Total'), numeric: true),
             const DataColumn(label: Text('Glosado'), numeric: true),
             const DataColumn(label: Text('Recuperado'), numeric: true),
-            DataColumn(label: Text(canEdit ? 'Reclassificar' : 'Origem')),
+            DataColumn(label: Text(canEdit ? 'Ações' : 'Detalhes')),
           ],
           data: _itens,
           rowBuilder: (item, index) {
@@ -1356,6 +1359,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
                 CurrencyFormatter.toDecimal(item['valor_recuperado']);
 
             return DataRow(
+              onSelectChanged: (_) => _openItemDetalheDialog(item),
               cells: [
                 DataCell(
                   Text(
@@ -1451,32 +1455,264 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
                   ),
                 ),
                 DataCell(
-                  canEdit
-                      ? OutlinedButton.icon(
-                          onPressed: () => _openReclassificarDialog(item),
-                          icon: const Icon(Icons.edit_attributes_outlined,
-                              size: 16),
-                          label: const Text('Reclassificar'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            visualDensity: VisualDensity.compact,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => _openItemDetalheDialog(item),
+                        icon: const Icon(Icons.info_outline_rounded, size: 16),
+                        label: const Text('Detalhes'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
                           ),
-                        )
-                      : Text(
-                          origemLabel,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
+                          visualDensity: VisualDensity.compact,
                         ),
+                      ),
+                      if (canEdit) ...[
+                        const SizedBox(width: 6),
+                        IconButton(
+                          tooltip: 'Reclassificar ($origemLabel)',
+                          onPressed: () => _openReclassificarDialog(item),
+                          icon: const Icon(
+                            Icons.edit_attributes_outlined,
+                            size: 18,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             );
           },
         ),
       ],
+    );
+  }
+
+  Future<void> _openItemDetalheDialog(Map<String, dynamic> item) async {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final ext = context.appColors;
+    final canEdit = ref.read(authProvider).podeEditar;
+
+    final codigo = (item['codigo_item']?.toString() ?? '').trim();
+    final descricao = (item['descricao']?.toString() ?? '').trim();
+    final tipo = (item['tipo_item']?.toString() ?? 'outro').trim();
+    final linha = item['linha_origem']?.toString() ?? '—';
+    final tabela = (item['codigo_tabela']?.toString() ?? '').trim();
+    final anvisa = (item['registro_anvisa']?.toString() ?? '').trim();
+    final lote = (item['lote']?.toString() ?? '').trim();
+    final fabricante = (item['fabricante']?.toString() ?? '').trim();
+    final codOperadora = (item['codigo_operadora']?.toString() ?? '').trim();
+    final dataUtil = (item['data_utilizacao']?.toString() ?? '').trim();
+    final origemDisplay =
+        (item['classificacao_origem_display']?.toString() ?? '').trim();
+    final classMotivo =
+        (item['classificacao_motivo']?.toString() ?? '').trim();
+    final motivoGlosa = (item['motivo_glosa']?.toString() ?? '').trim();
+    final justificativa = (item['justificativa']?.toString() ?? '').trim();
+    final duplicidade = item['possivel_duplicidade'] == true;
+
+    final qtd = CurrencyFormatter.toDecimal(item['quantidade']);
+    final valorUnit = CurrencyFormatter.toDecimal(item['valor_unitario']);
+    final valorTotal = CurrencyFormatter.toDecimal(item['valor_total']);
+    final valorLiberado = CurrencyFormatter.toDecimal(item['valor_liberado']);
+    final valorGlosado = CurrencyFormatter.toDecimal(item['valor_glosado']);
+    final valorRecuperado =
+        CurrencyFormatter.toDecimal(item['valor_recuperado']);
+    final temGlosa = valorGlosado > Decimal.zero ||
+        motivoGlosa.isNotEmpty ||
+        justificativa.isNotEmpty;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              temGlosa
+                  ? Icons.report_problem_outlined
+                  : Icons.receipt_long_outlined,
+              size: 22,
+              color: temGlosa ? AppColors.statusGlosaAplicada : cs.primary,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                codigo.isEmpty ? 'Detalhes do Item' : 'Item $codigo',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            TipoItemChip(tipo: tipo),
+          ],
+        ),
+        content: SizedBox(
+          width: 540,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  descricao.isEmpty ? 'Sem descrição' : descricao,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacingMd),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: temGlosa
+                        ? AppColors.statusGlosaAplicada.withValues(alpha: 0.08)
+                        : cs.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AppRadiusMd),
+                    border: Border.all(
+                      color: temGlosa
+                          ? AppColors.statusGlosaAplicada
+                              .withValues(alpha: 0.35)
+                          : cs.outlineVariant,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Motivo da Glosa',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: temGlosa
+                              ? AppColors.statusGlosaAplicada
+                              : cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        motivoGlosa.isNotEmpty
+                            ? motivoGlosa
+                            : (valorGlosado > Decimal.zero
+                                ? 'Glosa registrada sem código/descrição de motivo informada no arquivo.'
+                                : 'Nenhuma glosa aplicada a este item.'),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      if (justificativa.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Justificativa / Observação',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(justificativa, style: theme.textTheme.bodySmall),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacingMd),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 10,
+                  children: [
+                    _ItemDetailField(
+                      label: 'Quantidade',
+                      value: NumberFormatter.formatDecimal(qtd),
+                    ),
+                    if (valorUnit > Decimal.zero)
+                      _ItemDetailField(
+                        label: 'Valor Unitário',
+                        value: CurrencyFormatter.format(valorUnit),
+                      ),
+                    _ItemDetailField(
+                      label: 'Valor Total',
+                      value: CurrencyFormatter.format(valorTotal),
+                    ),
+                    _ItemDetailField(
+                      label: 'Valor Liberado',
+                      value: CurrencyFormatter.format(valorLiberado),
+                    ),
+                    _ItemDetailField(
+                      label: 'Valor Glosado',
+                      value: CurrencyFormatter.format(valorGlosado),
+                      valueColor: valorGlosado > Decimal.zero
+                          ? AppColors.statusGlosaAplicada
+                          : null,
+                    ),
+                    _ItemDetailField(
+                      label: 'Recuperado',
+                      value: CurrencyFormatter.format(valorRecuperado),
+                      valueColor:
+                          valorRecuperado > Decimal.zero ? ext.success : null,
+                    ),
+                  ],
+                ),
+                const Divider(height: 24),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 10,
+                  children: [
+                    _ItemDetailField(label: 'Linha', value: linha),
+                    if (tabela.isNotEmpty)
+                      _ItemDetailField(label: 'Tabela', value: tabela),
+                    if (dataUtil.isNotEmpty)
+                      _ItemDetailField(
+                        label: 'Data Utilização',
+                        value: DateFormatter.format(dataUtil),
+                      ),
+                    _ItemDetailField(
+                      label: 'Origem Classificação',
+                      value: origemDisplay.isEmpty ? 'Automática' : origemDisplay,
+                    ),
+                    if (classMotivo.isNotEmpty)
+                      _ItemDetailField(
+                        label: 'Motivo Classificação',
+                        value: classMotivo,
+                      ),
+                    if (anvisa.isNotEmpty)
+                      _ItemDetailField(label: 'ANVISA', value: anvisa),
+                    if (lote.isNotEmpty)
+                      _ItemDetailField(label: 'Lote', value: lote),
+                    if (fabricante.isNotEmpty)
+                      _ItemDetailField(label: 'Fabricante', value: fabricante),
+                    if (codOperadora.isNotEmpty)
+                      _ItemDetailField(
+                        label: 'Cód. Operadora',
+                        value: codOperadora,
+                      ),
+                    if (duplicidade)
+                      _ItemDetailField(
+                        label: 'Alerta',
+                        value: 'Possível duplicidade',
+                        valueColor: ext.warning,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          if (canEdit)
+            TextButton.icon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _openReclassificarDialog(item);
+              },
+              icon: const Icon(Icons.edit_attributes_outlined, size: 18),
+              label: const Text('Reclassificar'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Fechar'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1507,6 +1743,47 @@ class _MetaInlineBadge extends StatelessWidget {
               ),
         ),
       ],
+    );
+  }
+}
+
+class _ItemDetailField extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _ItemDetailField({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 110, maxWidth: 240),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: valueColor ?? cs.onSurface,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

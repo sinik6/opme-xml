@@ -62,7 +62,7 @@
 <table>
     <tfoot>
         <tr class="totals">
-            <td colspan="5">TOTAL GERAL ({{ totals.total_contas }} contas)</td>
+            <td colspan="{{ totals_colspan | default(4) }}">TOTAL GERAL ({{ totals.total_contas }} contas)</td>
             <td class="currency">R$ {{ totals.valor_apresentado|floatformat(2) }}</td>
             <td class="currency">R$ {{ totals.valor_glosado|floatformat(2) }}</td>
             <td class="currency">R$ {{ totals.valor_recuperado|floatformat(2) }}</td>

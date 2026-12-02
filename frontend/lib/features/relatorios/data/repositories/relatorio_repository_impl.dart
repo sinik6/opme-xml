@@ -23,7 +23,7 @@ class RelatorioRepositoryImpl implements RelatorioRepository {
     required RelatorioTipo tipo,
     required RelatorioFormato formato,
     required Map<String, dynamic> filtros,
-    required String unidadeId,
+    String? unidadeId,
   }) async {
     try {
       final response = await _apiClient.createRelatorio(

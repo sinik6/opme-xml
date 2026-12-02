@@ -203,23 +203,35 @@ class PDFRenderer:
         return f"""
             @page {{
                 size: A4 landscape;
-                margin: 1.5cm 1cm 2cm 1cm;
+                margin: 1.8cm 1cm 1.8cm 1cm;
+                @top-left {{
+                    content: "Emitido em: {gerado_em} | Unidade: {unidade_nome}";
+                    font-size: 6.5pt;
+                    color: #475569;
+                    font-family: "DejaVu Sans", sans-serif;
+                }}
+                @top-right {{
+                    content: "Referência: {competencia if competencia else periodo} | Página " counter(page) " de " counter(pages);
+                    font-size: 6.5pt;
+                    color: #475569;
+                    font-family: "DejaVu Sans", sans-serif;
+                }}
                 @bottom-center {{
                     content: "Página " counter(page) " de " counter(pages);
                     font-size: 7pt;
-                    color: #666;
+                    color: #475569;
                     font-family: "DejaVu Sans", sans-serif;
                 }}
                 @bottom-left {{
-                    content: "{relatorio_id} | {importacao_hash} | Gerado em {gerado_em}";
+                    content: "{relatorio_id} | {importacao_hash}";
                     font-size: 6pt;
-                    color: #999;
+                    color: #64748b;
                     font-family: "DejaVu Sans", sans-serif;
                 }}
                 @bottom-right {{
                     content: "{unidade_nome} | {periodo} | {competencia_display}";
                     font-size: 6pt;
-                    color: #999;
+                    color: #64748b;
                     font-family: "DejaVu Sans", sans-serif;
                 }}
             }}
@@ -232,41 +244,103 @@ class PDFRenderer:
                 font-family: "DejaVu Sans", sans-serif;
                 font-size: 8pt;
                 line-height: 1.3;
-                color: #333;
+                color: #0f172a;
                 margin: 0;
                 padding: 0;
             }}
 
-            .header {{
+            .tiss-doc-header {{
+                margin-bottom: 10px;
+            }}
+
+            .tiss-title-bar {{
+                border: 1.5px solid #1e293b;
+                background: #f1f5f9;
+                padding: 6px 10px;
                 text-align: center;
+                margin-bottom: 6px;
+            }}
+
+            .tiss-doc-kicker {{
+                display: block;
+                font-size: 6.5pt;
+                font-weight: bold;
+                letter-spacing: 0.6px;
+                color: #475569;
+                margin-bottom: 2px;
+            }}
+
+            .tiss-title-bar h1 {{
+                font-size: 12pt;
+                margin: 0;
+                color: #0f172a;
+                font-weight: bold;
+                text-transform: uppercase;
+            }}
+
+            .tiss-section {{
+                border: 1px solid #94a3b8;
                 margin-bottom: 8px;
-                padding-bottom: 6px;
-                border-bottom: 2px solid #2c3e50;
             }}
 
-            .header h1 {{
-                font-size: 13pt;
-                margin: 0 0 4px 0;
-                color: #2c3e50;
-                font-weight: bold;
-            }}
-
-            .header .meta {{
+            .tiss-section-title {{
+                background: #e2e8f0;
+                border-bottom: 1px solid #94a3b8;
+                padding: 2px 6px;
                 font-size: 7pt;
-                color: #666;
-                line-height: 1.4;
-            }}
-
-            .header .meta-row {{
-                display: flex;
-                justify-content: center;
-                gap: 16px;
-                flex-wrap: wrap;
-            }}
-
-            .header .meta-label {{
                 font-weight: bold;
-                color: #444;
+                color: #1e293b;
+                text-transform: uppercase;
+            }}
+
+            .tiss-grid {{
+                display: flex;
+                flex-wrap: wrap;
+                width: 100%;
+            }}
+
+            .tiss-cell {{
+                flex: 1 1 16%;
+                min-width: 110px;
+                padding: 4px 6px;
+                border-right: 1px solid #cbd5e1;
+                border-bottom: 1px solid #e2e8f0;
+            }}
+
+            .tiss-cell:last-child {{
+                border-right: none;
+            }}
+
+            .tiss-label {{
+                display: block;
+                font-size: 6pt;
+                color: #475569;
+                margin-bottom: 1px;
+            }}
+
+            .tiss-value {{
+                display: block;
+                font-size: 7.5pt;
+                font-weight: bold;
+                color: #0f172a;
+            }}
+
+            .tiss-mono {{
+                font-family: "DejaVu Sans Mono", monospace;
+                font-size: 6.5pt;
+            }}
+
+            .filters-info .filters-grid {{
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 4px 6px;
+                font-size: 7pt;
+            }}
+
+            .filters-info .filter-key {{
+                font-weight: bold;
+                color: #334155;
             }}
 
             table {{
@@ -281,33 +355,34 @@ class PDFRenderer:
             }}
 
             th, td {{
-                border: 1px solid #ddd;
+                border: 1px solid #cbd5e1;
                 padding: 3px 5px;
                 text-align: left;
                 vertical-align: top;
             }}
 
             th {{
-                background: #f5f5f5;
+                background: #e2e8f0;
                 font-weight: bold;
-                color: #333;
+                color: #0f172a;
+                border-bottom: 1.5px solid #475569;
             }}
 
             tr:nth-child(even) td {{
-                background: #fafafa;
+                background: #f8fafc;
             }}
 
             tr.subtotal td {{
-                background: #e8f0fe !important;
+                background: #e2e8f0 !important;
                 font-weight: bold;
-                border-top: 2px solid #2c3e50;
+                border-top: 1.5px solid #334155;
             }}
 
             tr.totals td {{
-                background: #2c3e50 !important;
+                background: #1e293b !important;
                 color: white !important;
                 font-weight: bold;
-                border-top: 2px solid #1a252f;
+                border-top: 2px solid #0f172a;
             }}
 
             .currency {{
@@ -644,6 +719,27 @@ class PDFRenderer:
             "saldo": total_saldo,
         }
 
+        has_paciente_nome = any(
+            str(r.get("paciente_nome") or "").strip() for r in enriched_rows
+        )
+        columns = [
+            {"field": "numero_conta", "label": "Conta", "class": "text-left", "width": "100px"},
+            {"field": "numero_guia", "label": "Guia", "class": "text-left", "width": "100px"},
+        ]
+        if has_paciente_nome:
+            columns.append(
+                {"field": "paciente_nome", "label": "Paciente", "class": "text-left", "width": "140px"}
+            )
+        columns.extend([
+            {"field": "data_atendimento", "label": "Atendimento", "class": "center", "width": "90px", "format": "date"},
+            {"field": "status_conta", "label": "Status", "class": "center", "width": "100px"},
+            {"field": "valor_apresentado", "label": "Apresentado", "class": "currency", "width": "110px", "format": "currency"},
+            {"field": "valor_glosado", "label": "Glosado", "class": "currency", "width": "110px", "format": "currency"},
+            {"field": "valor_recuperado", "label": "Recuperado", "class": "currency", "width": "110px", "format": "currency"},
+            {"field": "valor_pago", "label": "Pago", "class": "currency", "width": "110px", "format": "currency"},
+            {"field": "saldo", "label": "Saldo", "class": "currency", "width": "110px", "format": "currency"},
+        ])
+
         return {
             "tipo": "contas_medicas",
             "title": "Relatório de Contas Médicas",
@@ -651,18 +747,8 @@ class PDFRenderer:
             "meta": meta,
             "rows": enriched_rows,
             "totals": totals,
-            "columns": [
-                {"field": "numero_conta", "label": "Conta", "class": "text-left", "width": "100px"},
-                {"field": "numero_guia", "label": "Guia", "class": "text-left", "width": "100px"},
-                {"field": "paciente_ref", "label": "Paciente", "class": "text-left", "width": "100px"},
-                {"field": "data_atendimento", "label": "Atendimento", "class": "center", "width": "90px", "format": "date"},
-                {"field": "status_conta", "label": "Status", "class": "center", "width": "100px"},
-                {"field": "valor_apresentado", "label": "Apresentado", "class": "currency", "width": "110px", "format": "currency"},
-                {"field": "valor_glosado", "label": "Glosado", "class": "currency", "width": "110px", "format": "currency"},
-                {"field": "valor_recuperado", "label": "Recuperado", "class": "currency", "width": "110px", "format": "currency"},
-                {"field": "valor_pago", "label": "Pago", "class": "currency", "width": "110px", "format": "currency"},
-                {"field": "saldo", "label": "Saldo", "class": "currency", "width": "110px", "format": "currency"},
-            ],
+            "totals_colspan": 5 if has_paciente_nome else 4,
+            "columns": columns,
         }
 
     def build_context_recebimentos(self, rows: list[dict], filtros: dict, meta: dict) -> dict:

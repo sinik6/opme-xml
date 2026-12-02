@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/auth/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
 import 'avatar_perfil.dart';
+import 'open_peeps_avatar.dart';
 import 'editorial_components.dart';
 
 class _TopNavItem {
@@ -31,7 +32,6 @@ class _TopNavItem {
 /// 3 menus principais no topo (máxima clareza, zero poluição visual):
 /// 1. Contas & Visão Geral (Contas Médicas, Visão Geral, Importações unificada, Busca Rápida)
 /// 2. Glosas & Relatórios (Conferência de Glosas, Relatórios, Tabela SERVIR)
-/// 3. Recebimentos Servir (Pagamentos / Recebimentos Servir)
 const List<_TopNavItem> _topNavItems = <_TopNavItem>[
   _TopNavItem(
     id: 'contas',
@@ -54,12 +54,6 @@ const List<_TopNavItem> _topNavItems = <_TopNavItem>[
       '/relatorios',
       '/classificacao',
     ],
-  ),
-  _TopNavItem(
-    id: 'recebimentos',
-    label: 'Recebimentos Servir',
-    path: '/recebimentos',
-    matchPrefixes: <String>['/recebimentos'],
   ),
 ];
 
@@ -113,6 +107,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           label: 'Busca Rápida',
           path: '/busca',
           active: location == '/busca',
+        ),
+        EditorialSubTabItem(
+          label: 'Tabela SERVIR',
+          path: '/relatorios/tabela-servir',
+          active: location == '/relatorios/tabela-servir',
         ),
       ];
     }
@@ -315,7 +314,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       tooltip: nome,
       offset: const Offset(0, 44),
       onSelected: (value) {
-        if (value == 'config') {
+        if (value == 'avatar') {
+          showAvatarCustomizerDialog(context, ref);
+        } else if (value == 'config') {
           context.go('/configuracoes');
         } else if (value == 'logout') {
           _handleLogout();
@@ -344,6 +345,16 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
         ),
         const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'avatar',
+          child: Row(
+            children: [
+              Icon(Icons.face_retouching_natural_rounded, size: 17),
+              SizedBox(width: 10),
+              Text('Personalizar avatar'),
+            ],
+          ),
+        ),
         const PopupMenuItem<String>(
           value: 'config',
           child: Row(

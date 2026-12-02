@@ -441,16 +441,8 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
   }
 
   Future<void> _generateReport(List<UnidadeOption> unidades) async {
-    final effectiveUnidadeId = _selectedUnidadeId ??
-        ref.read(selectedUnidadeIdProvider) ??
-        (unidades.isNotEmpty ? unidades.first.id : null);
-
-    if (effectiveUnidadeId == null) {
-      _showErrorSnackBar(
-        'Selecione uma unidade hospitalar antes de solicitar a exportação.',
-      );
-      return;
-    }
+    final effectiveUnidadeId =
+        _selectedUnidadeId ?? ref.read(selectedUnidadeIdProvider);
 
     if (_dataInicio != null &&
         _dataFim != null &&
@@ -473,7 +465,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
       tipo: _selectedTipo,
       formato: _selectedFormato,
       filtros: filtros,
-      unidadeId: effectiveUnidadeId.toString(),
+      unidadeId: effectiveUnidadeId?.toString(),
     );
 
     if (!mounted) return;
@@ -732,7 +724,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
     final podeEditar = authState.podeEditar;
 
     ref.listen<int?>(selectedUnidadeIdProvider, (prev, next) {
-      if (next != null && next != _selectedUnidadeId) {
+      if (next != _selectedUnidadeId) {
         setState(() => _selectedUnidadeId = next);
       }
     });
@@ -749,9 +741,8 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
     final motivos = motivosAsync.valueOrNull ?? const <Map<String, dynamic>>[];
     final filtrosSalvos = filtrosSalvosAsync.valueOrNull ?? const <FiltroSalvo>[];
 
-    final effectiveUnidadeId = _selectedUnidadeId ??
-        ref.watch(selectedUnidadeIdProvider) ??
-        (unidades.isNotEmpty ? unidades.first.id : null);
+    final effectiveUnidadeId =
+        _selectedUnidadeId ?? ref.watch(selectedUnidadeIdProvider);
 
     return Scaffold(
       backgroundColor: Colors.transparent,

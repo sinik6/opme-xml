@@ -108,7 +108,11 @@ class ItemContaListSerializer(serializers.ModelSerializer):
             "classificacao_origem_display",
             # "classificacao_score" REMOVIDO - apenas info interna backend/logs (INV-09)
             "classificacao_motivo",
+            "codigo_tabela",
+            "lote",
+            "fabricante",
             "quantidade",
+            "valor_unitario",
             "valor_total",
             "valor_liberado",
             "valor_glosado",
@@ -118,6 +122,9 @@ class ItemContaListSerializer(serializers.ModelSerializer):
             "data_utilizacao",
             "possivel_duplicidade",
             "registro_anvisa",
+            "codigo_operadora",
+            "motivo_glosa",
+            "justificativa",
         )
         read_only_fields = ("id", "glosa_liquida", "eh_opme")
 

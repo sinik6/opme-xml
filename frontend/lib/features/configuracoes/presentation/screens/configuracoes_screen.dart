@@ -8,7 +8,9 @@ import 'package:opme_frontend/core/network/api_client.dart';
 import 'package:opme_frontend/core/theme/app_theme.dart';
 import 'package:opme_frontend/core/utils/formatters.dart';
 import 'package:opme_frontend/shared/widgets/animations.dart';
+import 'package:opme_frontend/shared/widgets/avatar_perfil.dart';
 import 'package:opme_frontend/shared/widgets/filter_chips.dart';
+import 'package:opme_frontend/shared/widgets/open_peeps_avatar.dart';
 import 'package:opme_frontend/shared/widgets/paginated_table.dart';
 
 /// Tela executiva de Configurações da Plataforma, Saúde de Serviços, Segurança e RBAC (`SPEC.md`).
@@ -581,6 +583,48 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
               ],
             ),
             const SizedBox(height: AppSpacingLg),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadiusMd),
+                border: Border.all(color: cs.outlineVariant),
+              ),
+              child: Row(
+                children: [
+                  const AvatarPerfil(radius: 24),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ícone de Perfil (Open Peeps SVG)',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Personalize cabelo, expressão, acessórios e paleta em SVG.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => showAvatarCustomizerDialog(context, ref),
+                    icon: const Icon(Icons.face_retouching_natural_rounded,
+                        size: 18),
+                    label: const Text('Personalizar'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacingLg),
             Text(
               'Modo de Cor (Tema)',
               style: theme.textTheme.labelLarge?.copyWith(
@@ -881,6 +925,10 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
             const SizedBox(height: AppSpacingMd),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
+              switchInCurve:
+                  const Interval(0.45, 1.0, curve: Curves.easeOutCubic),
+              switchOutCurve:
+                  const Interval(0.55, 1.0, curve: Curves.easeInCubic),
               child: _lastHealthCheckAt == null && !_isTestingHealth
                   ? Container(
                       key: const ValueKey<String>('health_idle'),
@@ -1432,16 +1480,9 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            CircleAvatar(
+                            AvatarPerfil(
                               radius: 15,
-                              backgroundColor: cs.primaryContainer,
-                              child: Text(
-                                displayName.substring(0, 1).toUpperCase(),
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: cs.onPrimaryContainer,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                              config: AvatarConfig.fromSeed(username),
                             ),
                             const SizedBox(width: 10),
                             Column(

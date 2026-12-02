@@ -65,14 +65,13 @@
       inset: 0;
       z-index: 9999;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
       background:
-        radial-gradient(circle at 18% 20%, rgba(11, 74, 140, 0.08), transparent 42%),
-        radial-gradient(circle at 82% 80%, rgba(15, 118, 110, 0.08), transparent 42%),
+        radial-gradient(circle at 18% 20%, rgba(11, 74, 140, 0.03), transparent 45%),
+        radial-gradient(circle at 82% 80%, rgba(15, 118, 110, 0.025), transparent 45%),
         var(--bg-primary);
-      transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), visibility 320ms ease;
+      transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 220ms ease;
     }
 
     #opme-splash.opme-splash-hidden {
@@ -81,113 +80,23 @@
       pointer-events: none;
     }
 
-    .opme-splash-card {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 36px 44px;
-      border-radius: 20px;
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.12);
-      max-width: 340px;
-      text-align: center;
-    }
-
-    .opme-logo-badge {
-      position: relative;
-      width: 64px;
-      height: 64px;
-      border-radius: 16px;
-      background: linear-gradient(135deg, #0B4A8C 0%, #0F766E 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 20px;
-      box-shadow: 0 10px 24px -6px rgba(11, 74, 140, 0.4);
-    }
-
-    .opme-logo-badge::after {
-      content: '';
-      position: absolute;
-      inset: -4px;
-      border-radius: 20px;
-      border: 2px solid rgba(15, 118, 110, 0.35);
-      animation: opme-pulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
-    }
-
-    .opme-logo-badge svg {
-      width: 32px;
-      height: 32px;
-      fill: none;
-      stroke: #FFFFFF;
-      stroke-width: 2.2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .opme-title {
-      font-size: 19px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text-primary);
-      margin: 0 0 6px 0;
-    }
-
-    .opme-subtitle {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      margin: 0 0 24px 0;
-      line-height: 1.45;
-    }
-
-    .opme-progress-track {
-      width: 200px;
-      height: 4px;
+    .opme-spinner {
+      width: 28px;
+      height: 28px;
       border-radius: 999px;
-      background: var(--border-subtle);
-      overflow: hidden;
-      position: relative;
+      border: 2.5px solid var(--border-subtle);
+      border-top-color: var(--brand-primary);
+      animation: opme-spin 0.75s linear infinite;
     }
 
-    .opme-progress-bar {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 45%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, var(--brand-primary), var(--brand-teal));
-      animation: opme-indeterminate 1.35s infinite cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    @keyframes opme-indeterminate {
-      0% { left: -45%; width: 45%; }
-      50% { left: 30%; width: 55%; }
-      100% { left: 100%; width: 45%; }
-    }
-
-    @keyframes opme-pulse {
-      0%, 100% { transform: scale(1); opacity: 0.75; }
-      50% { transform: scale(1.08); opacity: 0.15; }
+    @keyframes opme-spin {
+      to { transform: rotate(360deg); }
     }
   </style>
 </head>
 <body>
-  <div id="opme-splash" role="status" aria-live="polite" aria-label="Carregando Sistema OPME">
-    <div class="opme-splash-card">
-      <div class="opme-logo-badge" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <path d="M12 5v14M5 12h14"/>
-          <rect x="3" y="3" width="18" height="18" rx="4"/>
-        </svg>
-      </div>
-      <h1 class="opme-title">Sistema OPME</h1>
-      <p class="opme-subtitle">Auditoria de Contas Médicas &amp; Gestão de Glosas</p>
-      <div class="opme-progress-track">
-        <div class="opme-progress-bar"></div>
-      </div>
-    </div>
+  <div id="opme-splash" role="status" aria-live="polite" aria-label="Carregando">
+    <div class="opme-spinner"></div>
   </div>
 
   <script>
