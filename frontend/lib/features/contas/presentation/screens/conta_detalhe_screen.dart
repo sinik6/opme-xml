@@ -305,40 +305,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     return apresentado - glosado + recuperado - pago;
   }
 
-  static (Color, IconData, String) _resolveContaStatus(
-    String? rawStatus,
-    BuildContext context,
-  ) {
-    final normalized = (rawStatus ?? '').trim().toLowerCase();
-    final cs = Theme.of(context).colorScheme;
-    final ext = context.appColors;
-
-    switch (normalized) {
-      case 'recebida':
-        return (ext.info, Icons.inbox_outlined, 'Recebida');
-      case 'processada':
-        return (cs.primary, Icons.fact_check_outlined, 'Processada');
-      case 'com_glosa':
-        return (
-          AppColors.statusGlosaAplicada,
-          Icons.warning_amber_rounded,
-          'Com Glosa',
-        );
-      case 'em_recurso':
-        return (AppColors.statusEmRecurso, Icons.gavel_rounded, 'Em Recurso');
-      case 'quitada':
-        return (ext.success, Icons.verified_outlined, 'Quitada');
-      case 'cancelada':
-        return (cs.onSurfaceVariant, Icons.cancel_outlined, 'Cancelada');
-      default:
-        return (
-          cs.onSurfaceVariant,
-          Icons.receipt_long_outlined,
-          formatSnakeLabelSafe(normalized, emptyFallback: 'Indefinida'),
-        );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
@@ -506,9 +472,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     final numeroGuia = (c['numero_guia']?.toString() ?? '').trim();
     final unidadeNome = (c['unidade_nome']?.toString() ?? '').trim();
     final convenioNome = (c['convenio_nome']?.toString() ?? '').trim();
-    final statusRaw = c['status_conta']?.toString();
-    final (statusColor, statusIcon, statusLabel) =
-        _resolveContaStatus(statusRaw, context);
     final saldo = _computeSaldo(c);
     final (importacaoId, importacaoNome) = _extractArquivoImportacao(c);
 
@@ -589,16 +552,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
-                      ),
-                      StatusChip(
-                        label:
-                            c['status_display']?.toString().trim().isNotEmpty ==
-                                    true
-                                ? c['status_display'].toString()
-                                : statusLabel,
-                        backgroundColor: statusColor.withValues(alpha: 0.14),
-                        textColor: statusColor,
-                        icon: statusIcon,
                       ),
                     ],
                   ),
@@ -1179,7 +1132,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Dados de Atendimento e Rastreabilidade',
+            'Dados da Conta e Rastreabilidade',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -1196,10 +1149,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
             value: (c['convenio_nome']?.toString() ?? '').trim().isEmpty
                 ? 'Não informado'
                 : c['convenio_nome'].toString(),
-          ),
-          _DetailInfoRow(
-            label: 'Data de Atendimento',
-            value: fmtDate(c['data_atendimento']),
           ),
           _DetailInfoRow(
             label: 'Data de Internação',
