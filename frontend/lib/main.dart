@@ -32,7 +32,10 @@ class OpmeApp extends ConsumerWidget {
       theme: effectiveLightTheme,
       darkTheme: effectiveDarkTheme,
       themeMode: themeMode,
-      themeAnimationDuration: const Duration(milliseconds: 250),
+      // Troca de tema instantânea: animar `themeAnimationDuration` interpola o
+      // `ThemeData` inteiro e reconstrói a árvore a cada frame, congelando a UI
+      // com tabelas grandes (contas/itens). `Duration.zero` troca sem animação.
+      themeAnimationDuration: Duration.zero,
       themeAnimationCurve: Curves.easeOutCubic,
       routerConfig: router,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

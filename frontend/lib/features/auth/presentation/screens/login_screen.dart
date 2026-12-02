@@ -313,7 +313,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const Spacer(),
                   Text(
-                    'Kora Saúde · Hub Norte — Ambiente Auditado WCAG 2.2 AA',
+                    'Sistema OPME · Ambiente Auditado WCAG 2.2 AA',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: Colors.white.withValues(alpha: 0.72),
                     ),
@@ -558,7 +558,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    'Sessão protegida JWT · Kora Hub Norte v1.0',
+                    'Sessão protegida JWT · Sistema OPME v1.0',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: cs.onSurfaceVariant.withValues(alpha: 0.75),
                     ),

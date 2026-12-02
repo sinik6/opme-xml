@@ -278,9 +278,12 @@ class Command(BaseCommand):
                 descricao = (linha.get(desc_col) or "").strip()
                 tipo_csv = (linha.get(tipo_col) or "").strip().lower()
 
+                valor_ref: Optional[Decimal] = None
                 if valor_col:
                     try:
-                        _parse_decimal_br(linha.get(valor_col) or "")
+                        raw_v = (linha.get(valor_col) or "").strip()
+                        if raw_v:
+                            valor_ref = _parse_decimal_br(raw_v)
                     except (InvalidOperation, ValueError):
                         contadores["linhas_erro"] += 1
                         self.stderr.write(f"  valor inválido na linha com código '{codigo}': {linha.get(valor_col)}")
@@ -327,6 +330,7 @@ class Command(BaseCommand):
                     codigo_tuss=codigo,
                     descricao=descricao,
                     tipo=tipo_cat,
+                    valor_referencia=valor_ref,
                     ativo=True,
                     vigencia_inicio=date.today(),
                     palavras_chave=[],
@@ -355,7 +359,7 @@ class Command(BaseCommand):
                     if catalogo_para_atualizar:
                         CatalogoOPME.objects.bulk_update(
                             catalogo_para_atualizar,
-                            ["descricao", "tipo", "ativo", "vigencia_inicio", "palavras_chave", "atualizado_em"],
+                            ["descricao", "tipo", "valor_referencia", "ativo", "vigencia_inicio", "palavras_chave", "atualizado_em"],
                             batch_size=batch_size,
                         )
 

@@ -1413,6 +1413,25 @@ class ApiClient {
       options: Options(responseType: ResponseType.bytes),
     );
   }
+
+  /// Listagem ultraleve e paginada da Tabela SERVIR (Código, Descrição, OPME, Valor).
+  Future<Map<String, dynamic>> getTabelaServir({
+    int page = 1,
+    int pageSize = 50,
+    bool? opme,
+    String? search,
+  }) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/catalogo/opme/tabela-servir/',
+      queryParameters: <String, dynamic>{
+        'page': page,
+        'page_size': pageSize,
+        if (opme != null) 'opme': opme ? 'true' : 'false',
+        if (_cleanStr(search) != null) 'search': _cleanStr(search),
+      },
+    );
+    return res.data ?? const <String, dynamic>{};
+  }
 }
 
 final apiClientProvider = Provider<ApiClient>((ref) {

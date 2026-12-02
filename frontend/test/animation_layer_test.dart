@@ -127,13 +127,19 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        // Cada linha de dados deve entrar com um wrapper de animação própria.
-        expect(
-          find.byType(PaginatedRowEntrance),
-          findsAtLeastNWidgets(rows.length),
-        );
         // A rolagem não pode quebrar: os dois ScrollControllers seguem presentes.
         expect(find.byType(DataTable), findsOneWidget);
+        // Desktop NÃO anima por linha/célula: `PaginatedRowEntrance` cria um
+        // `AnimationController` + `Timer` por instância e centenas deles dentro
+        // do `DataTable` congelam a lista. O isolamento de repaint continua via
+        // `RepaintBoundary` (sem vSync) por célula.
+        expect(
+          find.descendant(
+            of: find.byType(DataTable),
+            matching: find.byType(PaginatedRowEntrance),
+          ),
+          findsNothing,
+        );
       },
     );
 

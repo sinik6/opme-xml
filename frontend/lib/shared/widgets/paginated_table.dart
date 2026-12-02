@@ -265,31 +265,36 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
                       selectHandler = baseRow.onSelectChanged;
                     }
 
-                    final cells = (widget.showCheckboxColumn &&
-                            widget.onRowTap != null)
-                        ? baseRow.cells.map((cell) {
-                            if (cell.onTap != null) return cell;
-                            return DataCell(
-                              PaginatedRowEntrance(
-                                index: index,
-                                child: cell.child,
-                              ),
-                              placeholder: cell.placeholder,
-                              showEditIcon: cell.showEditIcon,
-                              onTap: () => widget.onRowTap!(item),
-                            );
-                          }).toList()
-                        : baseRow.cells.map((cell) {
-                            return DataCell(
-                              PaginatedRowEntrance(
-                                index: index,
-                                child: cell.child,
-                              ),
-                              placeholder: cell.placeholder,
-                              showEditIcon: cell.showEditIcon,
-                              onTap: cell.onTap,
-                            );
-                          }).toList();
+                    // Desktop: NÃO envolver cada célula em `PaginatedRowEntrance`.
+                    // Ele cria 1 `AnimationController` + 1 `Timer` por célula
+                    // (50 linhas × N colunas = centenas de controllers), tornando
+                    // qualquer rebuild (`setState`, scroll, tema) extremamente
+                    // caro — causa raiz do freeze na lista de Contas Médicas.
+                    // Mantemos apenas um `RepaintBoundary` por célula (barato e
+                    // sem vSync) e a animação de entrada fica restrita aos cards
+                    // mobile, onde `ListView.builder` já virtualiza.
+                    final rowTap = widget.onRowTap;
+                    final rowTapEnabled = rowTap != null;
+                    var cellIndex = 0;
+                    final cells = baseRow.cells.map((cell) {
+                      final Widget child = RepaintBoundary(
+                        key: ValueKey('row_${index}_cell_$cellIndex'),
+                        child: cell.child,
+                      );
+                      cellIndex++;
+                      final VoidCallback? onTap;
+                      if (rowTapEnabled && cell.onTap == null) {
+                        onTap = () => rowTap(item);
+                      } else {
+                        onTap = cell.onTap;
+                      }
+                      return DataCell(
+                        child,
+                        placeholder: cell.placeholder,
+                        showEditIcon: cell.showEditIcon,
+                        onTap: onTap,
+                      );
+                    }).toList();
 
                     return DataRow(
                       key: baseRow.key,

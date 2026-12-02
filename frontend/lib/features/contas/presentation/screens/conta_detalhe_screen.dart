@@ -60,16 +60,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     ),
   ];
 
-  static const List<FilterChipOption> _glosaStatusOptions = [
-    FilterChipOption(value: 'aplicada', label: 'Aplicada'),
-    FilterChipOption(value: 'nao_aceita', label: 'Não Aceita'),
-    FilterChipOption(value: 'em_recurso', label: 'Em Recurso'),
-    FilterChipOption(value: 'recuperada_parcial', label: 'Recup. Parcial'),
-    FilterChipOption(value: 'recuperada_total', label: 'Recup. Total'),
-    FilterChipOption(value: 'aceita', label: 'Aceita'),
-    FilterChipOption(value: 'encerrada', label: 'Encerrada'),
-  ];
-
   late final TabController _tabController;
   int _activeTabIndex = 0;
 
@@ -87,13 +77,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
   bool _onlyDuplicidade = false;
   final TextEditingController _itensSearchController = TextEditingController();
   Timer? _itensSearchDebounce;
-
-  // Aba 3 — Glosas da Conta
-  List<Map<String, dynamic>> _glosas = <Map<String, dynamic>>[];
-  bool _isLoadingGlosas = false;
-  String? _glosasNextCursor;
-  bool _glosasHasMore = false;
-  String? _selectedGlosaStatus;
 
   @override
   void initState() {
@@ -130,8 +113,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
   void _resetAllPagination() {
     _itensNextCursor = null;
     _itensHasMore = false;
-    _glosasNextCursor = null;
-    _glosasHasMore = false;
   }
 
   Future<void> _loadAll({required bool silent}) async {
@@ -157,10 +138,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
         _headerError = null;
       });
 
-      await Future.wait<void>([
-        _loadItens(append: false),
-        _loadGlosas(append: false),
-      ]);
+      await _loadItens(append: false);
     } catch (e) {
       final message = ApiClient.extractErrorMessage(
         e,
@@ -236,56 +214,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
             ApiClient.extractErrorMessage(
               e,
               fallback: 'Erro ao carregar os itens da conta.',
-            ),
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _loadGlosas({required bool append}) async {
-    if (_isLoadingGlosas) return;
-    if (append && (_glosasNextCursor == null || _glosasNextCursor!.isEmpty)) {
-      return;
-    }
-
-    setState(() => _isLoadingGlosas = true);
-
-    try {
-      final api = ref.read(apiClientProvider);
-      final pageSize = ref.read(pageSizeProvider);
-
-      final response = await api.getGlosas(
-        contaId: widget.contaId,
-        cursor: append ? _glosasNextCursor : null,
-        pageSize: pageSize,
-        status: _selectedGlosaStatus,
-      );
-
-      final rawResults = response['results'] as List? ?? const [];
-      final parsed = rawResults
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      final nextCursor = response['next_cursor'] as String?;
-
-      if (!mounted) return;
-      setState(() {
-        _glosas =
-            append ? <Map<String, dynamic>>[..._glosas, ...parsed] : parsed;
-        _glosasNextCursor = nextCursor;
-        _glosasHasMore = nextCursor != null && nextCursor.isNotEmpty;
-        _isLoadingGlosas = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoadingGlosas = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ApiClient.extractErrorMessage(
-              e,
-              fallback: 'Erro ao carregar as glosas da conta.',
             ),
           ),
         ),
@@ -377,40 +305,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     return apresentado - glosado + recuperado - pago;
   }
 
-  static (Color, IconData, String) _resolveContaStatus(
-    String? rawStatus,
-    BuildContext context,
-  ) {
-    final normalized = (rawStatus ?? '').trim().toLowerCase();
-    final cs = Theme.of(context).colorScheme;
-    final ext = context.appColors;
-
-    switch (normalized) {
-      case 'recebida':
-        return (ext.info, Icons.inbox_outlined, 'Recebida');
-      case 'processada':
-        return (cs.primary, Icons.fact_check_outlined, 'Processada');
-      case 'com_glosa':
-        return (
-          AppColors.statusGlosaAplicada,
-          Icons.warning_amber_rounded,
-          'Com Glosa',
-        );
-      case 'em_recurso':
-        return (AppColors.statusEmRecurso, Icons.gavel_rounded, 'Em Recurso');
-      case 'quitada':
-        return (ext.success, Icons.verified_outlined, 'Quitada');
-      case 'cancelada':
-        return (cs.onSurfaceVariant, Icons.cancel_outlined, 'Cancelada');
-      default:
-        return (
-          cs.onSurfaceVariant,
-          Icons.receipt_long_outlined,
-          formatSnakeLabelSafe(normalized, emptyFallback: 'Indefinida'),
-        );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
@@ -424,7 +318,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     ref.listen<int>(pageSizeProvider, (prev, next) {
       if (prev != next) {
         _loadItens(append: false);
-        _loadGlosas(append: false);
       }
     });
 
@@ -579,9 +472,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     final numeroGuia = (c['numero_guia']?.toString() ?? '').trim();
     final unidadeNome = (c['unidade_nome']?.toString() ?? '').trim();
     final convenioNome = (c['convenio_nome']?.toString() ?? '').trim();
-    final statusRaw = c['status_conta']?.toString();
-    final (statusColor, statusIcon, statusLabel) =
-        _resolveContaStatus(statusRaw, context);
     final saldo = _computeSaldo(c);
     final (importacaoId, importacaoNome) = _extractArquivoImportacao(c);
 
@@ -662,16 +552,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
-                      ),
-                      StatusChip(
-                        label:
-                            c['status_display']?.toString().trim().isNotEmpty ==
-                                    true
-                                ? c['status_display'].toString()
-                                : statusLabel,
-                        backgroundColor: statusColor.withValues(alpha: 0.14),
-                        textColor: statusColor,
-                        icon: statusIcon,
                       ),
                     ],
                   ),
@@ -763,9 +643,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
               children: [
                 const Icon(Icons.list_alt_rounded, size: 18),
                 const SizedBox(width: 8),
-                Text(
-                  'Itens & Glosas ($totalItensCount · ${_glosas.length}${_glosasHasMore ? '+' : ''} glosas)',
-                ),
+                Text('Itens da Conta ($totalItensCount)'),
               ],
             ),
           ),
@@ -792,25 +670,8 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     switch (_activeTabIndex) {
       case 0:
         return KeyedSubtree(
-          key: const ValueKey<String>('tab_itens_glosas'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildItensTab(context, authState),
-              const SizedBox(height: AppSpacingXl),
-              Divider(color: Theme.of(context).colorScheme.onSurface, height: 1),
-              const SizedBox(height: AppSpacingLg),
-              Text(
-                'Glosas e Recursos da Conta (${_glosas.length}${_glosasHasMore ? '+' : ''})',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.4,
-                    ),
-              ),
-              const SizedBox(height: AppSpacingMd),
-              _buildGlosasTab(context),
-            ],
-          ),
+          key: const ValueKey<String>('tab_itens'),
+          child: _buildItensTab(context, authState),
         );
       case 1:
         return KeyedSubtree(
@@ -1271,7 +1132,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Dados de Atendimento e Rastreabilidade',
+            'Dados da Conta e Rastreabilidade',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -1288,17 +1149,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
             value: (c['convenio_nome']?.toString() ?? '').trim().isEmpty
                 ? 'Não informado'
                 : c['convenio_nome'].toString(),
-          ),
-          _DetailInfoRow(
-            label: 'Paciente (Hash LGPD)',
-            value: pacienteRef.isEmpty
-                ? '—'
-                : StringFormatter.truncate(pacienteRef, 24),
-            monospace: true,
-          ),
-          _DetailInfoRow(
-            label: 'Data de Atendimento',
-            value: fmtDate(c['data_atendimento']),
           ),
           _DetailInfoRow(
             label: 'Data de Internação',
@@ -1630,192 +1480,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // ABA 3: Glosas da Conta (`getGlosas(contaId: widget.contaId)` -> `/glosas/$id`)
-  // ---------------------------------------------------------------------------
-
-  Widget _buildGlosasTab(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final ext = context.appColors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(AppSpacingMd),
-          decoration: BoxDecoration(
-            color: theme.cardTheme.color ?? cs.surfaceContainer,
-            borderRadius: BorderRadius.circular(AppRadiusLg),
-            border: Border.all(color: cs.outlineVariant),
-          ),
-          child: FilterChipGroup(
-            label: 'Filtrar por Status da Glosa',
-            multiSelect: false,
-            options: _glosaStatusOptions,
-            selectedValues: _selectedGlosaStatus != null
-                ? <String>{_selectedGlosaStatus!}
-                : const <String>{},
-            onChanged: (values) {
-              setState(() {
-                _selectedGlosaStatus = values.isEmpty ? null : values.first;
-                _glosasNextCursor = null;
-                _glosasHasMore = false;
-              });
-              _loadGlosas(append: false);
-            },
-          ),
-        ),
-        const SizedBox(height: AppSpacingMd),
-        PaginatedTable<Map<String, dynamic>>(
-          minWidth: 980,
-          isLoading: _isLoadingGlosas,
-          hasMore: _glosasHasMore,
-          onLoadMore: () => _loadGlosas(append: true),
-          emptyMessage: 'Nenhuma glosa registrada para esta conta',
-          emptySubtitle: _selectedGlosaStatus != null
-              ? 'Não há glosas neste status para a conta selecionada.'
-              : 'Todos os itens desta conta encontram-se sem contestações ativas.',
-          onRowTap: (glosa) {
-            final id = (glosa['id']?.toString() ?? '').trim();
-            if (id.isNotEmpty) {
-              context.go('/glosas/$id');
-            }
-          },
-          columns: const [
-            DataColumn(label: Text('Item Glosado')),
-            DataColumn(label: Text('Motivo Operadora')),
-            DataColumn(label: Text('Data Glosa')),
-            DataColumn(label: Text('Status')),
-            DataColumn(label: Text('Valor Glosado'), numeric: true),
-            DataColumn(label: Text('Recuperado'), numeric: true),
-            DataColumn(label: Text('Glosa Líquida'), numeric: true),
-            DataColumn(label: Text('Recurso')),
-          ],
-          data: _glosas,
-          rowBuilder: (glosa, index) {
-            final id = (glosa['id']?.toString() ?? '').trim();
-            final itemCod = (glosa['item_codigo']?.toString() ?? '').trim();
-            final itemDesc = (glosa['item_descricao']?.toString() ?? '').trim();
-            final codMotivo = (glosa['codigo_motivo']?.toString() ?? '').trim();
-            final descMotivo =
-                (glosa['descricao_motivo']?.toString() ?? '').trim();
-            final dataGlosa = DateFormatter.format(glosa['data_glosa']);
-            final status = glosa['status']?.toString();
-
-            final vGlosado =
-                CurrencyFormatter.toDecimal(glosa['valor_glosado']);
-            final vRecuperado =
-                CurrencyFormatter.toDecimal(glosa['valor_recuperado']);
-            final vLiquida = glosa['glosa_liquida'] != null
-                ? CurrencyFormatter.toDecimal(glosa['glosa_liquida'])
-                : (vGlosado - vRecuperado);
-
-            return DataRow(
-              cells: [
-                DataCell(
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 260),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          itemCod.isEmpty ? 'Item da Conta' : itemCod,
-                          style: AppTypography.code.copyWith(
-                            color: cs.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (itemDesc.isNotEmpty)
-                          Text(
-                            itemDesc,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                DataCell(
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 240),
-                    child: Text(
-                      codMotivo.isNotEmpty && descMotivo.isNotEmpty
-                          ? '$codMotivo — $descMotivo'
-                          : (descMotivo.isNotEmpty
-                              ? descMotivo
-                              : (codMotivo.isNotEmpty
-                                  ? codMotivo
-                                  : 'Não informado')),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    dataGlosa.isEmpty ? '—' : dataGlosa,
-                    style: AppTypography.code.copyWith(fontSize: 12),
-                  ),
-                ),
-                DataCell(GlosaStatusChips.build(status)),
-                DataCell(
-                  Text(
-                    CurrencyFormatter.format(vGlosado),
-                    style: AppTypography.monetary.copyWith(
-                      color: AppColors.statusGlosaAplicada,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    CurrencyFormatter.format(vRecuperado),
-                    style: AppTypography.monetary.copyWith(
-                      color: vRecuperado > Decimal.zero
-                          ? ext.success
-                          : cs.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    CurrencyFormatter.format(vLiquida),
-                    style: AppTypography.monetary.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: vLiquida > Decimal.zero ? ext.warning : ext.success,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  IconButton(
-                    tooltip: 'Abrir tratativa da glosa',
-                    icon: Icon(
-                      Icons.open_in_new_rounded,
-                      size: 18,
-                      color: cs.primary,
-                    ),
-                    onPressed:
-                        id.isEmpty ? null : () => context.go('/glosas/$id'),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // ABA 4: Pagamentos da Conta (`getPagamentos(contaId: widget.contaId)`)
-  // ---------------------------------------------------------------------------
-
-  }
+}
 
 class _MetaInlineBadge extends StatelessWidget {
   final IconData icon;

@@ -28,10 +28,14 @@ class _TopNavItem {
   }
 }
 
+/// 3 menus principais no topo (máxima clareza, zero poluição visual):
+/// 1. Contas & Visão Geral (Contas Médicas, Visão Geral, Importações unificada, Busca Rápida)
+/// 2. Glosas & Relatórios (Conferência de Glosas, Relatórios, Tabela SERVIR)
+/// 3. Recebimentos Servir (Pagamentos / Recebimentos Servir)
 const List<_TopNavItem> _topNavItems = <_TopNavItem>[
   _TopNavItem(
     id: 'contas',
-    label: 'Contas',
+    label: 'Contas & Visão Geral',
     path: '/contas',
     matchPrefixes: <String>[
       '/contas',
@@ -39,40 +43,28 @@ const List<_TopNavItem> _topNavItems = <_TopNavItem>[
       '/busca',
       '/importacoes',
       '/importar',
-      '/mapeamentos',
     ],
   ),
   _TopNavItem(
-    id: 'glosas',
-    label: 'Glosas',
+    id: 'glosas_relatorios',
+    label: 'Glosas & Relatórios',
     path: '/glosas',
-    matchPrefixes: <String>['/glosas'],
+    matchPrefixes: <String>[
+      '/glosas',
+      '/relatorios',
+      '/classificacao',
+    ],
   ),
   _TopNavItem(
-    id: 'relatorios',
-    label: 'Relatórios',
-    path: '/relatorios',
-    matchPrefixes: <String>['/relatorios'],
-  ),
-  _TopNavItem(
-    id: 'catalogo',
-    label: 'Catálogo OPME',
-    path: '/classificacao',
-    matchPrefixes: <String>['/classificacao'],
-  ),
-  _TopNavItem(
-    id: 'pagamentos',
-    label: 'Pagamentos',
+    id: 'recebimentos',
+    label: 'Recebimentos Servir',
     path: '/recebimentos',
     matchPrefixes: <String>['/recebimentos'],
   ),
 ];
 
-/// Shell editorial do Sistema OPME — fiel ao HTML referência:
-/// header horizontal único com 5 abas principais (`Contas`, `Glosas`,
-/// `Relatórios`, `Catálogo OPME`, `Pagamentos`), sub-abas contextuais
-/// (absorvendo Visão Geral, Busca, Importações e Mapeamentos em `Contas`),
-/// seletor global de Unidade, Light/Dark e menu de usuário.
+/// Shell editorial do Sistema OPME com 3 menus principais no topo,
+/// sub-abas contextuais limpas e seletor de Unidade protegido contra overflow.
 class AppShell extends ConsumerStatefulWidget {
   final Widget child;
   final String currentLocation;
@@ -97,9 +89,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
   }
 
-  List<EditorialSubTabItem> _subTabsFor(String location, AuthState auth) {
-    final canImport = auth.user == null ? true : auth.podeImportar;
-
+  List<EditorialSubTabItem> _subTabsFor(String location) {
     if (_topNavItems[0].matches(location)) {
       return <EditorialSubTabItem>[
         EditorialSubTabItem(
@@ -113,41 +103,37 @@ class _AppShellState extends ConsumerState<AppShell> {
           active: location == '/dashboard',
         ),
         EditorialSubTabItem(
+          label: 'Importações',
+          path: '/importacoes',
+          active: location == '/importacoes' ||
+              location.startsWith('/importacoes/') ||
+              location == '/importar',
+        ),
+        EditorialSubTabItem(
           label: 'Busca Rápida',
           path: '/busca',
           active: location == '/busca',
         ),
-        EditorialSubTabItem(
-          label: 'Importações',
-          path: '/importacoes',
-          active: location == '/importacoes' ||
-              location.startsWith('/importacoes/'),
-        ),
-        if (canImport)
-          EditorialSubTabItem(
-            label: 'Nova Importação',
-            path: '/importar',
-            active: location == '/importar',
-          ),
-        EditorialSubTabItem(
-          label: 'Mapeamentos',
-          path: '/mapeamentos',
-          active: location == '/mapeamentos',
-        ),
       ];
     }
 
-    if (_topNavItems[2].matches(location)) {
+    if (_topNavItems[1].matches(location)) {
       return <EditorialSubTabItem>[
         EditorialSubTabItem(
-          label: 'Exportações',
-          path: '/relatorios',
-          active: location == '/relatorios',
+          label: 'Conferência de Glosas',
+          path: '/glosas',
+          active: location == '/glosas' || location.startsWith('/glosas/'),
         ),
         EditorialSubTabItem(
-          label: 'Histórico',
-          path: '/relatorios/historico',
-          active: location == '/relatorios/historico',
+          label: 'Relatórios',
+          path: '/relatorios',
+          active: location == '/relatorios' ||
+              location == '/relatorios/historico',
+        ),
+        EditorialSubTabItem(
+          label: 'Tabela SERVIR',
+          path: '/relatorios/tabela-servir',
+          active: location == '/relatorios/tabela-servir',
         ),
       ];
     }
@@ -157,18 +143,17 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final cs = Theme.of(context).colorScheme;
     final authState = ref.watch(authProvider);
     final width = MediaQuery.sizeOf(context).width;
-    final isDesktop = width >= 960;
+    final isDesktop = width >= 920;
     final hPad = width >= 1200 ? 48.0 : (width >= 720 ? 28.0 : 16.0);
-    final subTabs = _subTabsFor(widget.currentLocation, authState);
+    final subTabs = _subTabsFor(widget.currentLocation);
 
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: cs.surface,
-      drawer: isDesktop ? null : _buildMobileDrawer(context, authState),
+      drawer: isDesktop ? null : _buildMobileDrawer(context),
       body: Column(
         children: [
           // Header horizontal editorial (border-bottom: 1px solid #111)
@@ -196,7 +181,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                       ),
                       const SizedBox(width: 8),
                     ],
-                    // Marca tipográfica OPME/XML
                     InkWell(
                       onTap: () => context.go('/contas'),
                       child: RichText(
@@ -231,7 +215,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                           child: Row(
                             children: [
                               for (var i = 0; i < _topNavItems.length; i++) ...[
-                                if (i > 0) const SizedBox(width: 28),
+                                if (i > 0) const SizedBox(width: 32),
                                 _buildTopTab(context, _topNavItems[i]),
                               ],
                             ],
@@ -240,30 +224,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                       ),
                     ] else
                       const Spacer(),
-                    // Lado direito: Convênio Servir · Unidade · Configurações · Tema · Usuário
-                    if (width >= 1120) ...[
-                      Text(
-                        'Convênio Servir',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
                     const _GlobalUnidadeSelector(),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      tooltip: 'Configurações',
-                      icon: Icon(
-                        Icons.tune_rounded,
-                        size: 19,
-                        color: widget.currentLocation == '/configuracoes'
-                            ? cs.onSurface
-                            : cs.onSurfaceVariant,
-                      ),
-                      onPressed: () => context.go('/configuracoes'),
-                    ),
+                    const SizedBox(width: 8),
                     _buildThemeToggle(context),
                     const SizedBox(width: 4),
                     _buildUserMenu(context, authState),
@@ -273,7 +235,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
           ),
 
-          // Sub-abas contextuais (Contas / Relatórios)
+          // Sub-abas contextuais limpas
           if (subTabs.isNotEmpty)
             Container(
               width: double.infinity,
@@ -285,7 +247,6 @@ class _AppShellState extends ConsumerState<AppShell> {
               ),
             ),
 
-          // Conteúdo da rota ativa
           Expanded(child: widget.child),
         ],
       ),
@@ -411,7 +372,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  Widget _buildMobileDrawer(BuildContext context, AuthState authState) {
+  Widget _buildMobileDrawer(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Drawer(
       backgroundColor: cs.surface,
@@ -499,8 +460,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-/// Seletor Global de Unidade Hospitalar (`CONST-012`), sincronizado com
-/// `selectedUnidadeIdProvider`.
+/// Seletor Global de Unidade Hospitalar (`CONST-012`), protegido contra
+/// overflow em nomes longos (`maxWidth: 220` + `isExpanded: true` + ellipsis).
 class _GlobalUnidadeSelector extends ConsumerWidget {
   const _GlobalUnidadeSelector();
 
@@ -515,10 +476,12 @@ class _GlobalUnidadeSelector extends ConsumerWidget {
     if (unidades.isEmpty) {
       final nomes = auth.user?.unidadesNomes ?? const <String>[];
       if (nomes.isNotEmpty) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 220),
           child: Text(
             nomes.first,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
           ),
         );
@@ -530,44 +493,51 @@ class _GlobalUnidadeSelector extends ConsumerWidget {
         ? selectedId
         : null;
 
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainer,
-        border: Border.all(color: cs.outlineVariant, width: 1),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<int?>(
-          value: effectiveValue,
-          isDense: true,
-          style: TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontSize: 12.5,
-            color: cs.onSurface,
-          ),
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            size: 16,
-            color: cs.onSurfaceVariant,
-          ),
-          items: <DropdownMenuItem<int?>>[
-            const DropdownMenuItem<int?>(
-              value: null,
-              child: Text('Todas as unidades'),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 220),
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainer,
+          border: Border.all(color: cs.outlineVariant, width: 1),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<int?>(
+            value: effectiveValue,
+            isDense: true,
+            isExpanded: true,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 12.5,
+              color: cs.onSurface,
             ),
-            ...unidades.map(
-              (u) => DropdownMenuItem<int?>(
-                value: u.id,
-                child: Text(u.nome, overflow: TextOverflow.ellipsis),
+            icon: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: cs.onSurfaceVariant,
+            ),
+            items: <DropdownMenuItem<int?>>[
+              const DropdownMenuItem<int?>(
+                value: null,
+                child: Text(
+                  'Todas as unidades',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-          ],
-          onChanged: (value) {
-            ref
-                .read(selectedUnidadeIdProvider.notifier)
-                .selectUnidade(value);
-          },
+              ...unidades.map(
+                (u) => DropdownMenuItem<int?>(
+                  value: u.id,
+                  child: Text(u.nome, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ],
+            onChanged: (value) {
+              ref
+                  .read(selectedUnidadeIdProvider.notifier)
+                  .selectUnidade(value);
+            },
+          ),
         ),
       ),
     );

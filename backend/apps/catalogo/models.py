@@ -169,6 +169,13 @@ class CatalogoOPME(models.Model):
         ],
     )
     palavras_chave = models.JSONField(_("palavras-chave/regex extras"), default=list, blank=True)
+    valor_referencia = models.DecimalField(
+        _("valor de referência"),
+        max_digits=14,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
     embedding = models.JSONField(_("embedding vetorial"), default=list, blank=True, null=True)
     vigencia_inicio = models.DateField(_("vigência início"), default=date.today)
     vigencia_fim = models.DateField(_("vigência fim"), null=True, blank=True)

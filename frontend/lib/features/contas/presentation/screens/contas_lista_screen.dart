@@ -9,7 +9,6 @@ import 'package:opme_frontend/core/network/api_client.dart';
 import 'package:opme_frontend/core/theme/app_theme.dart';
 import 'package:opme_frontend/core/utils/formatters.dart';
 import 'package:opme_frontend/shared/widgets/animations.dart';
-import 'package:opme_frontend/shared/widgets/filter_chips.dart';
 import 'package:opme_frontend/shared/widgets/paginated_table.dart';
 
 /// Tela executiva de listagem, auditoria financeira e conciliação de Contas Médicas (`SPEC.md`).
@@ -21,49 +20,7 @@ class ContasListaScreen extends ConsumerStatefulWidget {
 }
 
 class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
-  static const List<FilterChipOption> _statusOptions = [
-    FilterChipOption(
-      value: 'recebida',
-      label: 'Recebida',
-      icon: Icons.inbox_outlined,
-    ),
-    FilterChipOption(
-      value: 'processada',
-      label: 'Processada',
-      icon: Icons.fact_check_outlined,
-    ),
-    FilterChipOption(
-      value: 'com_glosa',
-      label: 'Com Glosa',
-      icon: Icons.warning_amber_rounded,
-    ),
-    FilterChipOption(
-      value: 'em_recurso',
-      label: 'Em Recurso',
-      icon: Icons.gavel_rounded,
-    ),
-    FilterChipOption(
-      value: 'quitada',
-      label: 'Quitada',
-      icon: Icons.verified_outlined,
-    ),
-    FilterChipOption(
-      value: 'cancelada',
-      label: 'Cancelada',
-      icon: Icons.cancel_outlined,
-    ),
-  ];
-
-  static const Map<String, String> _orderingOptions = {
-    '-data_atendimento': 'Atendimento (mais recente)',
-    'data_atendimento': 'Atendimento (mais antigo)',
-    '-valor_apresentado': 'Maior valor apresentado',
-    '-valor_glosado': 'Maior valor glosado',
-    '-criado_em': 'Importação (mais recente)',
-  };
-
   List<Map<String, dynamic>> _contas = <Map<String, dynamic>>[];
-  List<Map<String, dynamic>> _convenios = <Map<String, dynamic>>[];
 
   bool _isLoading = false;
   bool _isInitialLoading = true;
@@ -73,10 +30,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
   Map<String, dynamic>? _totais;
 
   int? _selectedConvenioId;
-  String? _selectedStatus;
-  DateTime? _dataInicio;
-  DateTime? _dataFim;
-  String _selectedOrdering = '-data_atendimento';
 
   final TextEditingController _searchController = TextEditingController();
   Timer? _searchDebounce;
@@ -84,7 +37,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
   @override
   void initState() {
     super.initState();
-    _loadAuxiliaryFilters();
     _loadContas(append: false);
   }
 
@@ -95,33 +47,13 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
     super.dispose();
   }
 
-  Future<void> _loadAuxiliaryFilters() async {
-    try {
-      final api = ref.read(apiClientProvider);
-      final res = await api.getConvenios(ativo: true, pageSize: 200);
-      final rawList = res['results'] as List? ?? const [];
-      final parsed = rawList
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      if (mounted) {
-        setState(() => _convenios = parsed);
-      }
-    } catch (_) {
-      // Mantém filtro funcional mesmo se a listagem auxiliar oscilar.
-    }
-  }
-
   Future<void> _reloadAll() async {
     _totais = null;
     setState(() {
       _nextCursor = null;
       _hasMore = false;
     });
-    await Future.wait<void>([
-      _loadAuxiliaryFilters(),
-      _loadContas(append: false),
-    ]);
+    await _loadContas(append: false);
   }
 
   Future<void> _loadContas({required bool append}) async {
@@ -140,18 +72,14 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
       final globalUnidadeId = ref.read(selectedUnidadeIdProvider);
       final query = _searchController.text.trim();
 
-      // Carrega TODOS os resultados de uma vez (sem paginacao de 50), para que
-      // a tabela mostre tudo e os cards KPI reflitam o recorte completo.
+      // Paginação leve de 50 registros por página (evita travamento ao abrir
+      // centenas/milhares de contas em DataTable); `totais` já cobre todo o recorte.
       final response = await api.getContas(
-        all: true,
+        cursor: append ? _nextCursor : null,
+        pageSize: 50,
         unidadeId: globalUnidadeId,
         convenioId: _selectedConvenioId,
-        status: _selectedStatus,
         search: query.isEmpty ? null : query,
-        dataInicio:
-            _dataInicio != null ? DateFormatter.formatForApi(_dataInicio) : null,
-        dataFim: _dataFim != null ? DateFormatter.formatForApi(_dataFim) : null,
-        ordering: _selectedOrdering,
       );
 
       final rawResults = response['results'] as List? ?? const [];
@@ -160,14 +88,14 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
       final totais = response['totais'] as Map<String, dynamic>?;
+      final nextCursor = response['next_cursor'] as String?;
 
       if (!mounted) return;
       setState(() {
         _contas = append ? <Map<String, dynamic>>[..._contas, ...parsed] : parsed;
-        _totais = totais;
-        // Com all=true nao ha paginacao: desabilita "carregar mais".
-        _nextCursor = null;
-        _hasMore = false;
+        _totais = totais ?? _totais;
+        _nextCursor = nextCursor;
+        _hasMore = nextCursor != null && nextCursor.isNotEmpty;
         _isLoading = false;
         _isInitialLoading = false;
       });
@@ -214,10 +142,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
     _searchDebounce?.cancel();
     setState(() {
       _selectedConvenioId = null;
-      _selectedStatus = null;
-      _dataInicio = null;
-      _dataFim = null;
-      _selectedOrdering = '-data_atendimento';
       _searchController.clear();
       _nextCursor = null;
       _hasMore = false;
@@ -225,54 +149,11 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
     _loadContas(append: false);
   }
 
-  Future<void> _pickDate({required bool isStart}) async {
-    final now = DateTime.now();
-    final initial = isStart
-        ? (_dataInicio ?? _dataFim ?? now)
-        : (_dataFim ?? _dataInicio ?? now);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(2018),
-      lastDate: DateTime(now.year + 2, 12, 31),
-      helpText: isStart
-          ? 'Data inicial do atendimento'
-          : 'Data final do atendimento',
-    );
-    if (picked == null || !mounted) return;
-
-    setState(() {
-      if (isStart) {
-        _dataInicio = picked;
-        if (_dataFim != null && _dataFim!.isBefore(picked)) {
-          _dataFim = picked;
-        }
-      } else {
-        _dataFim = picked;
-        if (_dataInicio != null && _dataInicio!.isAfter(picked)) {
-          _dataInicio = picked;
-        }
-      }
-    });
-    _onFiltersChanged();
-  }
-
   int get _activeFiltersCount {
     var count = 0;
     if (_selectedConvenioId != null) count++;
-    if (_selectedStatus != null && _selectedStatus!.isNotEmpty) count++;
     if (_searchController.text.trim().isNotEmpty) count++;
-    if (_dataInicio != null) count++;
-    if (_dataFim != null) count++;
-    if (_selectedOrdering != '-data_atendimento') count++;
     return count;
-  }
-
-  static String _formatPacienteRef(dynamic raw) {
-    final clean = (raw?.toString() ?? '').trim();
-    if (clean.isEmpty) return '—';
-    if (clean.length <= 10) return clean;
-    return '${clean.substring(0, 10)}…';
   }
 
   static Decimal _computeSaldo(Map<String, dynamic> item) {
@@ -284,44 +165,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
     final recuperado = CurrencyFormatter.toDecimal(item['valor_recuperado']);
     final pago = CurrencyFormatter.toDecimal(item['valor_pago']);
     return apresentado - glosado + recuperado - pago;
-  }
-
-  static (Color, IconData, String) _resolveContaStatus(
-    String? rawStatus,
-    BuildContext context,
-  ) {
-    final normalized = (rawStatus ?? '').trim().toLowerCase();
-    final cs = Theme.of(context).colorScheme;
-    final ext = context.appColors;
-
-    switch (normalized) {
-      case 'recebida':
-        return (ext.info, Icons.inbox_outlined, 'Recebida');
-      case 'processada':
-        return (cs.primary, Icons.fact_check_outlined, 'Processada');
-      case 'com_glosa':
-        return (
-          AppColors.statusGlosaAplicada,
-          Icons.warning_amber_rounded,
-          'Com Glosa',
-        );
-      case 'em_recurso':
-        return (
-          AppColors.statusEmRecurso,
-          Icons.gavel_rounded,
-          'Em Recurso',
-        );
-      case 'quitada':
-        return (ext.success, Icons.verified_outlined, 'Quitada');
-      case 'cancelada':
-        return (cs.onSurfaceVariant, Icons.cancel_outlined, 'Cancelada');
-      default:
-        return (
-          cs.onSurfaceVariant,
-          Icons.receipt_long_outlined,
-          formatSnakeLabelSafe(normalized, emptyFallback: 'Indefinida'),
-        );
-    }
   }
 
   @override
@@ -586,90 +429,8 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                       : null,
                 ),
               ),
-              const SizedBox(height: AppSpacingMd),
-              FilterChipGroup(
-                label: 'Status da Conta',
-                multiSelect: false,
-                options: _statusOptions,
-                selectedValues: _selectedStatus != null
-                    ? <String>{_selectedStatus!}
-                    : const <String>{},
-                onChanged: (values) {
-                  setState(() {
-                    _selectedStatus = values.isEmpty ? null : values.first;
-                  });
-                  _onFiltersChanged();
-                },
-              ),
             ],
           ),
-        ),
-        const SizedBox(height: AppSpacingSm + 2),
-        ExpandableFilterBar(
-          activeFiltersCount: _activeFiltersCount,
-          onClearAll: _clearAllFilters,
-          filters: [
-            SizedBox(
-              width: 210,
-              child: _DateFilterField(
-                label: 'Atendimento (Início)',
-                date: _dataInicio,
-                onTap: () => _pickDate(isStart: true),
-                onClear: _dataInicio == null
-                    ? null
-                    : () {
-                        setState(() => _dataInicio = null);
-                        _onFiltersChanged();
-                      },
-              ),
-            ),
-            SizedBox(
-              width: 210,
-              child: _DateFilterField(
-                label: 'Atendimento (Fim)',
-                date: _dataFim,
-                onTap: () => _pickDate(isStart: false),
-                onClear: _dataFim == null
-                    ? null
-                    : () {
-                        setState(() => _dataFim = null);
-                        _onFiltersChanged();
-                      },
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Ordenação',
-                  prefixIcon: Icon(Icons.swap_vert_rounded, size: 18),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _selectedOrdering,
-                    isExpanded: true,
-                    isDense: true,
-                    items: _orderingOptions.entries
-                        .map(
-                          (entry) => DropdownMenuItem<String>(
-                            value: entry.key,
-                            child: Text(
-                              entry.value,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val == null) return;
-                      setState(() => _selectedOrdering = val);
-                      _onFiltersChanged();
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ],
     );
@@ -717,7 +478,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
   Widget _buildContasTable(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final ext = context.appColors;
 
     return PaginatedTable<Map<String, dynamic>>(
       minWidth: 1080,
@@ -744,15 +504,12 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
       columns: const [
         DataColumn(label: Text('Conta / Guia')),
         DataColumn(label: Text('Unidade')),
-        DataColumn(label: Text('Convênio')),
-        DataColumn(label: Text('Atendimento')),
-        DataColumn(label: Text('Status')),
         DataColumn(label: Text('Apresentado'), numeric: true),
         DataColumn(label: Text('Glosado'), numeric: true),
         DataColumn(label: Text('Recuperado'), numeric: true),
         DataColumn(label: Text('Pago'), numeric: true),
         DataColumn(label: Text('Saldo'), numeric: true),
-        DataColumn(label: Text('Ações')),
+        DataColumn(label: Text('')),
       ],
       data: _contas,
       rowBuilder: (item, index) {
@@ -760,16 +517,9 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
         final numeroConta = (item['numero_conta']?.toString() ?? '').trim();
         final numeroGuia = (item['numero_guia']?.toString() ?? '').trim();
         final contaLabel = numeroConta.isEmpty ? '—' : numeroConta;
-        final guiaLabel = numeroGuia.isEmpty ? 'Sem guia' : 'Guia $numeroGuia';
-        final pacienteShort = _formatPacienteRef(item['paciente_ref']);
+        final guiaLabel = numeroGuia.isEmpty ? '' : 'Guia $numeroGuia';
 
         final unidadeNome = (item['unidade_nome']?.toString() ?? '').trim();
-        final convenioNome = (item['convenio_nome']?.toString() ?? '').trim();
-        final dataAtend = DateFormatter.format(item['data_atendimento']);
-
-        final statusRaw = item['status_conta']?.toString();
-        final (statusColor, statusIcon, statusLabel) =
-            _resolveContaStatus(statusRaw, context);
 
         final valorApresentado =
             CurrencyFormatter.toDecimal(item['valor_apresentado']);
@@ -790,18 +540,19 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                   Text(
                     contaLabel,
                     style: AppTypography.code.copyWith(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(
-                    '$guiaLabel • Pac: $pacienteShort',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
+                  if (guiaLabel.isNotEmpty)
+                    Text(
+                      guiaLabel,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
                 ],
               ),
             ),
@@ -810,33 +561,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 unidadeNome.isEmpty ? '—' : unidadeNome,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            DataCell(
-              Text(
-                convenioNome.isEmpty ? 'Particular / Não inf.' : convenioNome,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            DataCell(
-              Text(
-                dataAtend.isEmpty ? '—' : dataAtend,
-                style: AppTypography.code.copyWith(
-                  fontSize: 12,
-                  color: cs.onSurface,
-                ),
-              ),
-            ),
-            DataCell(
-              StatusChip(
-                label: item['status_display']?.toString().trim().isNotEmpty ==
-                        true
-                    ? item['status_display'].toString()
-                    : statusLabel,
-                backgroundColor: statusColor.withValues(alpha: 0.14),
-                textColor: statusColor,
-                icon: statusIcon,
               ),
             ),
             DataCell(
@@ -850,7 +574,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 CurrencyFormatter.format(valorGlosado),
                 style: AppTypography.monetary.copyWith(
                   color: valorGlosado > Decimal.zero
-                      ? AppColors.statusGlosaAplicada
+                      ? cs.onSurface
                       : cs.onSurfaceVariant,
                 ),
               ),
@@ -860,7 +584,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 CurrencyFormatter.format(valorRecuperado),
                 style: AppTypography.monetary.copyWith(
                   color: valorRecuperado > Decimal.zero
-                      ? ext.success
+                      ? cs.onSurface
                       : cs.onSurfaceVariant,
                 ),
               ),
@@ -875,10 +599,10 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
               Text(
                 CurrencyFormatter.format(saldo),
                 style: AppTypography.monetary.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: saldo < Decimal.zero
-                      ? cs.error
-                      : (saldo == Decimal.zero ? ext.success : ext.warning),
+                  fontWeight: FontWeight.w600,
+                  color: saldo == Decimal.zero
+                      ? cs.onSurfaceVariant
+                      : cs.onSurface,
                 ),
               ),
             ),
@@ -887,7 +611,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 tooltip: 'Abrir detalhes da conta',
                 icon: Icon(
                   Icons.chevron_right_rounded,
-                  color: cs.primary,
+                  color: cs.onSurfaceVariant,
                 ),
                 onPressed: id.isEmpty ? null : () => context.go('/contas/$id'),
               ),
@@ -895,57 +619,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
           ],
         );
       },
-    );
-  }
-
-  static int? _parseIntId(dynamic raw) {
-    if (raw is int) return raw;
-    if (raw == null) return null;
-    return int.tryParse(raw.toString());
-  }
-}
-
-class _DateFilterField extends StatelessWidget {
-  final String label;
-  final DateTime? date;
-  final VoidCallback onTap;
-  final VoidCallback? onClear;
-
-  const _DateFilterField({
-    required this.label,
-    required this.date,
-    required this.onTap,
-    this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final hasDate = date != null;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadiusMd),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: const Icon(Icons.calendar_today_outlined, size: 17),
-          suffixIcon: onClear != null
-              ? IconButton(
-                  tooltip: 'Limpar data',
-                  icon: const Icon(Icons.close_rounded, size: 16),
-                  onPressed: onClear,
-                )
-              : null,
-        ),
-        child: Text(
-          hasDate ? DateFormatter.format(date) : 'Selecionar',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: hasDate ? cs.onSurface : cs.onSurfaceVariant,
-              ),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
     );
   }
 }
