@@ -458,9 +458,29 @@ class AppTheme {
   static final ThemeData lightTheme = buildTheme(brightness: Brightness.light);
   static final ThemeData darkTheme = buildTheme(brightness: Brightness.dark);
 
+  /// Cache de temas por `(brightness, compact)`.
+  ///
+  /// Um `ThemeData` só depende destes dois fatores; recriá-lo a cada build
+  /// (ex.: toggle de tema ou de modo compacto) invalida a árvore inteira e
+  /// congela a UI com tabelas grandes. Memoizar garante identidade estável.
+  static final Map<(Brightness, bool), ThemeData> _cache = {};
+
   static ThemeData buildTheme({
     required Brightness brightness,
     bool compact = false,
+  }) {
+    final key = (brightness, compact);
+    final cached = _cache[key];
+    if (cached != null) return cached;
+
+    final theme = _buildTheme(brightness: brightness, compact: compact);
+    _cache[key] = theme;
+    return theme;
+  }
+
+  static ThemeData _buildTheme({
+    required Brightness brightness,
+    required bool compact,
   }) {
     final isDark = brightness == Brightness.dark;
     final visualDensity =
