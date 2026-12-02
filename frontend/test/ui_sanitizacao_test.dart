@@ -15,9 +15,16 @@ import 'package:opme_frontend/features/contas/presentation/screens/conta_detalhe
 /// exibir aba/sessão de Glosas.
 ///
 /// Estratégia: `Dio` com `HttpClientAdapter` falso (zero rede) respondendo os
-/// contratos reais de `getConta`, `getContaResumo`, `getItensConta` e
-/// `getGlosas` (este último presente DE PROPÓSITO para provar que o dado de
-/// glosa não vira sessão visual na conta).
+/// contratos reais consumidos pela tela:
+///   - `getConta`       → `GET /api/v1/contas/<id>/`
+///   - `getContaResumo` → `GET /api/v1/contas/<id>/resumo/`
+///   - `getItensConta`  → `GET /api/v1/contas/itens/?conta=<id>`
+///   - `getGlosas`      → `GET /api/v1/glosas/` (presente DE PROPÓSITO para
+///     provar que o dado de glosa não vira sessão visual na conta).
+///
+/// As rotas abaixo são os caminhos canônicos de `api_client.dart`; qualquer
+/// requisição fora delas cai no `404` do fallback e o teste deixa de cobrir o
+/// caminho de sucesso.
 
 class _AdapterFake implements HttpClientAdapter {
   final List<MapEntry<String, Object?>> rotas;
@@ -67,25 +74,42 @@ const _respostaConta = <String, dynamic>{
   'valor_glosado': '0.00',
   'valor_recuperado': '0.00',
   'valor_pago': '0.00',
-  'total_itens': 0,
+  'total_itens': 1,
   'competencia': '01/2026',
 };
 
 const _respostaResumo = <String, dynamic>{
-  'total_itens': 0,
+  'total_itens': 1,
   'total_glosas': 0,
   'valor_apresentado': '1500.00',
   'valor_glosado': '0.00',
   'valor_recuperado': '0.00',
   'valor_pago': '0.00',
+  'por_tipo_item': <dynamic>[],
   'composicao': <dynamic>[],
 };
 
 const _respostaItens = <String, dynamic>{
-  'count': 0,
+  'next_cursor': null,
   'next': null,
   'previous': null,
-  'results': <dynamic>[],
+  'results': <dynamic>[
+    <String, dynamic>{
+      'id': 'item-uuid-1',
+      'linha_origem': 1,
+      'codigo_item': 'TUSS-00123456',
+      'descricao': 'Prótese de quadril cimentada',
+      'tipo_item': 'opme',
+      'quantidade': 1,
+      'valor_total': '1500.00',
+      'valor_glosado': '0.00',
+      'valor_recuperado': '0.00',
+      'classificacao_origem': 'automatica',
+      'classificacao_origem_display': 'Automática',
+      'possivel_duplicidade': false,
+      'registro_anvisa': '80000000001',
+    },
+  ],
 };
 
 const _respostaGlosas = <String, dynamic>{
@@ -110,11 +134,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final api = _apiCom(<MapEntry<String, Object?>>[
-      const MapEntry('/api/v1/contas/contas/conta-uuid-1/resumo/', _respostaResumo),
-      const MapEntry('/contas/conta-uuid-1/resumo/', _respostaResumo),
-      const MapEntry('/contas/itens/', _respostaItens),
-      const MapEntry('/glosas/', _respostaGlosas),
-      const MapEntry('/contas/conta-uuid-1/', _respostaConta),
+      // Caminhos canônicos de `api_client.dart` (com o prefixo `/api/v1/`).
+      const MapEntry('/api/v1/contas/conta-uuid-1/resumo/', _respostaResumo),
+      const MapEntry('/api/v1/contas/itens/', _respostaItens),
+      const MapEntry('/api/v1/glosas/', _respostaGlosas),
+      // `getConta` por último: o sufixo `/` também casa com `/resumo/`.
+      const MapEntry('/api/v1/contas/conta-uuid-1/', _respostaConta),
     ]);
 
     await tester.pumpWidget(
@@ -132,8 +157,14 @@ void main() {
 
     expect(tester.takeException(), isNull);
 
+    // Caminho de SUCESSO: a tela renderizou o conteúdo populado (as duas abas).
+    expect(find.text('Itens da Conta (1)'), findsOneWidget);
+    expect(find.text('Resumo & Composição'), findsOneWidget);
+
     // A conta renderizou (sanity) e não há qualquer sessão de Glosas.
     expect(find.textContaining('Conta'), findsWidgets);
+    expect(find.text('Conta 2026001234'), findsOneWidget);
+    expect(find.text('Conta médica indisponível'), findsNothing);
     expect(find.textContaining('Glosas'), findsNothing);
     expect(find.textContaining('glosas'), findsNothing);
   });

@@ -1531,11 +1531,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // ABA 4: Pagamentos da Conta (`getPagamentos(contaId: widget.contaId)`)
-  // ---------------------------------------------------------------------------
-
-  }
+}
 
 class _MetaInlineBadge extends StatelessWidget {
   final IconData icon;
