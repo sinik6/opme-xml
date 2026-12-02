@@ -215,11 +215,6 @@ class _ImportacoesListaScreenState
                       onPressed: _isLoading ? null : _resetAndLoad,
                       icon: const Icon(Icons.refresh_rounded, size: 19),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: () => context.go('/mapeamentos'),
-                      icon: const Icon(Icons.account_tree_outlined, size: 18),
-                      label: const Text('Perfis de Mapeamento'),
-                    ),
                     if (authState.podeImportar)
                       PopupMenuButton<String>(
                         tooltip: 'Nova Importação',

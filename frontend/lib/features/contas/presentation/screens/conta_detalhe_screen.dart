@@ -1290,13 +1290,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
                 : c['convenio_nome'].toString(),
           ),
           _DetailInfoRow(
-            label: 'Paciente (Hash LGPD)',
-            value: pacienteRef.isEmpty
-                ? '—'
-                : StringFormatter.truncate(pacienteRef, 24),
-            monospace: true,
-          ),
-          _DetailInfoRow(
             label: 'Data de Atendimento',
             value: fmtDate(c['data_atendimento']),
           ),

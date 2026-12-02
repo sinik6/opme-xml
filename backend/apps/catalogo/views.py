@@ -170,6 +170,65 @@ class CatalogoOPMEViewSet(viewsets.ModelViewSet):
         ClassificadorAvancado().invalidate_cache()
         return Response({"status": "Cache invalidado"})
 
+    @action(detail=False, methods=["get"], url_path="tabela-servir")
+    def tabela_servir(self, request):
+        """Listagem ultraleve e paginada dos itens da Tabela SERVIR (132k+).
+
+        Retorna somente 4 campos essenciais (codigo, descricao, eh_opme, valor)
+        com page_size fixo (default 50, máx 100) para evitar lentidão no front.
+        """
+        qs = CatalogoOPME.objects.filter(ativo=True).only(
+            "id", "codigo_tuss", "descricao", "tipo", "valor_referencia"
+        )
+        opme_param = (request.query_params.get("opme") or "").strip().lower()
+        if opme_param in ("true", "1", "sim", "opme"):
+            qs = qs.filter(tipo="opme")
+        elif opme_param in ("false", "0", "nao", "não"):
+            qs = qs.exclude(tipo="opme")
+
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            from django.db.models import Q
+
+            qs = qs.filter(
+                Q(codigo_tuss__icontains=search) | Q(descricao__icontains=search)
+            )
+
+        try:
+            page = max(1, int(request.query_params.get("page", 1)))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            page_size = min(100, max(10, int(request.query_params.get("page_size", 50))))
+        except (TypeError, ValueError):
+            page_size = 50
+
+        offset = (page - 1) * page_size
+        # Busca page_size + 1 para saber se há próxima página sem COUNT(*) caro em 132k linhas
+        rows = list(qs.order_by("codigo_tuss")[offset : offset + page_size + 1])
+        has_next = len(rows) > page_size
+        rows = rows[:page_size]
+
+        results = [
+            {
+                "codigo": r.codigo_tuss,
+                "descricao": r.descricao,
+                "eh_opme": r.tipo == "opme",
+                "tipo": r.tipo,
+                "valor": str(r.valor_referencia) if r.valor_referencia is not None else None,
+            }
+            for r in rows
+        ]
+        return Response(
+            {
+                "page": page,
+                "page_size": page_size,
+                "has_next": has_next,
+                "has_prev": page > 1,
+                "results": results,
+            }
+        )
+
 
 class RegraClassificacaoViewSet(viewsets.ModelViewSet):
     queryset = RegraClassificacao.objects.all()

@@ -232,7 +232,7 @@ class TipoItemChip extends StatelessWidget {
   });
 
   static const Map<String, (Color, IconData, String)> tipoConfig = {
-    'opme': (AppColors.primary, Icons.medical_services_outlined, 'OPME'),
+    'opme': (Color(0xFF3B82F6), Icons.medical_services_outlined, 'OPME'),
     'medicamento': (AppColors.secondary, Icons.medication_outlined, 'Medicamento'),
     'material_comum': (Color(0xFF0284C7), Icons.inventory_2_outlined, 'Material Comum'),
     'material': (Color(0xFF0284C7), Icons.inventory_2_outlined, 'Material Comum'),

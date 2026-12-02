@@ -84,7 +84,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
   @override
   void initState() {
     super.initState();
-    _loadAuxiliaryFilters();
     _loadContas(append: false);
   }
 
@@ -95,33 +94,13 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
     super.dispose();
   }
 
-  Future<void> _loadAuxiliaryFilters() async {
-    try {
-      final api = ref.read(apiClientProvider);
-      final res = await api.getConvenios(ativo: true, pageSize: 200);
-      final rawList = res['results'] as List? ?? const [];
-      final parsed = rawList
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-      if (mounted) {
-        setState(() => _convenios = parsed);
-      }
-    } catch (_) {
-      // Mantém filtro funcional mesmo se a listagem auxiliar oscilar.
-    }
-  }
-
   Future<void> _reloadAll() async {
     _totais = null;
     setState(() {
       _nextCursor = null;
       _hasMore = false;
     });
-    await Future.wait<void>([
-      _loadAuxiliaryFilters(),
-      _loadContas(append: false),
-    ]);
+    await _loadContas(append: false);
   }
 
   Future<void> _loadContas({required bool append}) async {
@@ -140,10 +119,11 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
       final globalUnidadeId = ref.read(selectedUnidadeIdProvider);
       final query = _searchController.text.trim();
 
-      // Carrega TODOS os resultados de uma vez (sem paginacao de 50), para que
-      // a tabela mostre tudo e os cards KPI reflitam o recorte completo.
+      // Paginação leve de 50 registros por página (evita travamento ao abrir
+      // centenas/milhares de contas em DataTable); `totais` já cobre todo o recorte.
       final response = await api.getContas(
-        all: true,
+        cursor: append ? _nextCursor : null,
+        pageSize: 50,
         unidadeId: globalUnidadeId,
         convenioId: _selectedConvenioId,
         status: _selectedStatus,
@@ -160,14 +140,14 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
       final totais = response['totais'] as Map<String, dynamic>?;
+      final nextCursor = response['next_cursor'] as String?;
 
       if (!mounted) return;
       setState(() {
         _contas = append ? <Map<String, dynamic>>[..._contas, ...parsed] : parsed;
-        _totais = totais;
-        // Com all=true nao ha paginacao: desabilita "carregar mais".
-        _nextCursor = null;
-        _hasMore = false;
+        _totais = totais ?? _totais;
+        _nextCursor = nextCursor;
+        _hasMore = nextCursor != null && nextCursor.isNotEmpty;
         _isLoading = false;
         _isInitialLoading = false;
       });
@@ -286,41 +266,23 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
     return apresentado - glosado + recuperado - pago;
   }
 
-  static (Color, IconData, String) _resolveContaStatus(
-    String? rawStatus,
-    BuildContext context,
-  ) {
+  static String _resolveContaStatusGlyph(String? rawStatus) {
     final normalized = (rawStatus ?? '').trim().toLowerCase();
-    final cs = Theme.of(context).colorScheme;
-    final ext = context.appColors;
-
     switch (normalized) {
-      case 'recebida':
-        return (ext.info, Icons.inbox_outlined, 'Recebida');
-      case 'processada':
-        return (cs.primary, Icons.fact_check_outlined, 'Processada');
       case 'com_glosa':
-        return (
-          AppColors.statusGlosaAplicada,
-          Icons.warning_amber_rounded,
-          'Com Glosa',
-        );
+        return '● Com glosa';
       case 'em_recurso':
-        return (
-          AppColors.statusEmRecurso,
-          Icons.gavel_rounded,
-          'Em Recurso',
-        );
+        return '◐ Em recurso';
       case 'quitada':
-        return (ext.success, Icons.verified_outlined, 'Quitada');
+        return '○ Quitada';
+      case 'processada':
+        return '○ Processada';
+      case 'recebida':
+        return '○ Recebida';
       case 'cancelada':
-        return (cs.onSurfaceVariant, Icons.cancel_outlined, 'Cancelada');
+        return '× Cancelada';
       default:
-        return (
-          cs.onSurfaceVariant,
-          Icons.receipt_long_outlined,
-          formatSnakeLabelSafe(normalized, emptyFallback: 'Indefinida'),
-        );
+        return formatSnakeLabelSafe(normalized, emptyFallback: '—');
     }
   }
 
@@ -744,15 +706,12 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
       columns: const [
         DataColumn(label: Text('Conta / Guia')),
         DataColumn(label: Text('Unidade')),
-        DataColumn(label: Text('Convênio')),
-        DataColumn(label: Text('Atendimento')),
-        DataColumn(label: Text('Status')),
         DataColumn(label: Text('Apresentado'), numeric: true),
         DataColumn(label: Text('Glosado'), numeric: true),
         DataColumn(label: Text('Recuperado'), numeric: true),
         DataColumn(label: Text('Pago'), numeric: true),
         DataColumn(label: Text('Saldo'), numeric: true),
-        DataColumn(label: Text('Ações')),
+        DataColumn(label: Text('')),
       ],
       data: _contas,
       rowBuilder: (item, index) {
@@ -760,16 +719,9 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
         final numeroConta = (item['numero_conta']?.toString() ?? '').trim();
         final numeroGuia = (item['numero_guia']?.toString() ?? '').trim();
         final contaLabel = numeroConta.isEmpty ? '—' : numeroConta;
-        final guiaLabel = numeroGuia.isEmpty ? 'Sem guia' : 'Guia $numeroGuia';
-        final pacienteShort = _formatPacienteRef(item['paciente_ref']);
+        final guiaLabel = numeroGuia.isEmpty ? '' : 'Guia $numeroGuia';
 
         final unidadeNome = (item['unidade_nome']?.toString() ?? '').trim();
-        final convenioNome = (item['convenio_nome']?.toString() ?? '').trim();
-        final dataAtend = DateFormatter.format(item['data_atendimento']);
-
-        final statusRaw = item['status_conta']?.toString();
-        final (statusColor, statusIcon, statusLabel) =
-            _resolveContaStatus(statusRaw, context);
 
         final valorApresentado =
             CurrencyFormatter.toDecimal(item['valor_apresentado']);
@@ -790,18 +742,19 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                   Text(
                     contaLabel,
                     style: AppTypography.code.copyWith(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(
-                    '$guiaLabel • Pac: $pacienteShort',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
+                  if (guiaLabel.isNotEmpty)
+                    Text(
+                      guiaLabel,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
                 ],
               ),
             ),
@@ -810,33 +763,6 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 unidadeNome.isEmpty ? '—' : unidadeNome,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            DataCell(
-              Text(
-                convenioNome.isEmpty ? 'Particular / Não inf.' : convenioNome,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            DataCell(
-              Text(
-                dataAtend.isEmpty ? '—' : dataAtend,
-                style: AppTypography.code.copyWith(
-                  fontSize: 12,
-                  color: cs.onSurface,
-                ),
-              ),
-            ),
-            DataCell(
-              StatusChip(
-                label: item['status_display']?.toString().trim().isNotEmpty ==
-                        true
-                    ? item['status_display'].toString()
-                    : statusLabel,
-                backgroundColor: statusColor.withValues(alpha: 0.14),
-                textColor: statusColor,
-                icon: statusIcon,
               ),
             ),
             DataCell(
@@ -850,7 +776,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 CurrencyFormatter.format(valorGlosado),
                 style: AppTypography.monetary.copyWith(
                   color: valorGlosado > Decimal.zero
-                      ? AppColors.statusGlosaAplicada
+                      ? cs.onSurface
                       : cs.onSurfaceVariant,
                 ),
               ),
@@ -860,7 +786,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 CurrencyFormatter.format(valorRecuperado),
                 style: AppTypography.monetary.copyWith(
                   color: valorRecuperado > Decimal.zero
-                      ? ext.success
+                      ? cs.onSurface
                       : cs.onSurfaceVariant,
                 ),
               ),
@@ -875,10 +801,10 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
               Text(
                 CurrencyFormatter.format(saldo),
                 style: AppTypography.monetary.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: saldo < Decimal.zero
-                      ? cs.error
-                      : (saldo == Decimal.zero ? ext.success : ext.warning),
+                  fontWeight: FontWeight.w600,
+                  color: saldo == Decimal.zero
+                      ? cs.onSurfaceVariant
+                      : cs.onSurface,
                 ),
               ),
             ),
@@ -887,7 +813,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 tooltip: 'Abrir detalhes da conta',
                 icon: Icon(
                   Icons.chevron_right_rounded,
-                  color: cs.primary,
+                  color: cs.onSurfaceVariant,
                 ),
                 onPressed: id.isEmpty ? null : () => context.go('/contas/$id'),
               ),

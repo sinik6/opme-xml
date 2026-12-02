@@ -31,6 +31,8 @@ import '../../features/relatorios/presentation/screens/relatorios_historico_scre
     deferred as relatorios_historico;
 import '../../features/relatorios/presentation/screens/relatorios_screen.dart'
     deferred as relatorios;
+import '../../features/relatorios/presentation/screens/tabela_servir_screen.dart'
+    deferred as tabela_servir;
 import '../../shared/widgets/animations.dart';
 import '../../shared/widgets/app_shell.dart';
 import '../auth/auth_provider.dart';
@@ -238,6 +240,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                 loader: relatorios_historico.loadLibrary,
                 builder: (_) =>
                     relatorios_historico.RelatoriosHistoricoScreen(),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/relatorios/tabela-servir',
+            pageBuilder: (context, state) => buildSmoothTransitionPage(
+              state: state,
+              child: DeferredScreen(
+                libraryKey: 'tabela_servir',
+                loader: tabela_servir.loadLibrary,
+                builder: (_) => tabela_servir.TabelaServirScreen(),
               ),
             ),
           ),

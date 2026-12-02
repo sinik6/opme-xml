@@ -28,14 +28,15 @@ class AppColors {
   static const Color tertiaryContainer = Color(0xFFEBEAE6);
   static const Color onTertiaryContainer = Color(0xFF111111);
 
-  // Status Semânticos de Glosa (sobriedade editorial)
-  static const Color statusGlosaAplicada = Color(0xFF111111);
-  static const Color statusGlosaAceita = Color(0xFF575757);
-  static const Color statusGlosaNaoAceita = Color(0xFFB45309);
-  static const Color statusEmRecurso = Color(0xFF333333);
-  static const Color statusRecuperadaParcial = Color(0xFF15803D);
-  static const Color statusRecuperadaTotal = Color(0xFF15803D);
-  static const Color statusEncerrada = Color(0xFF575757);
+  // Status Semânticos — calibrados para contraste WCAG AA tanto em Light (#F5F5F3)
+  // quanto em Dark (#0E0E0D), evitando texto/ícone invisível no fundo escuro.
+  static const Color statusGlosaAplicada = Color(0xFFD9463E);
+  static const Color statusGlosaAceita = Color(0xFF787670);
+  static const Color statusGlosaNaoAceita = Color(0xFFD97706);
+  static const Color statusEmRecurso = Color(0xFF3B82F6);
+  static const Color statusRecuperadaParcial = Color(0xFF16A34A);
+  static const Color statusRecuperadaTotal = Color(0xFF16A34A);
+  static const Color statusEncerrada = Color(0xFF787670);
 
   // Superfícies Light — Papel Quente Editorial (#F5F5F3)
   static const Color surface = Color(0xFFF5F5F3);
