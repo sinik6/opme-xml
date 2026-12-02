@@ -562,3 +562,35 @@ Com a planilha de Palmas Medical como fixture:
 - **Best Practices (81)**: limitado por 2 fatores do próprio Flutter Web em produção: `valid-source-maps` (build usa `--no-source-maps` intencionalmente) e 1 aviso interno do SDK (`Intl.v8BreakIterator` no runtime `main.dart.mjs`).
 - **HTTP/2 e Brotli (produção)**: habilitar `http2 on` quando houver TLS na porta 443 e, opcionalmente, usar imagem nginx com `ngx_brotli` (~20–25% menor em wasm/js).
 - **Profiling em telas densas**: se houver lentidão em uso real em `relatorios_screen`/`configuracoes_screen`, rodar `flutter run --profile -d chrome` antes de refatorar `ref.watch` com `.select()`.
+
+---
+
+## 23. Desempenho do Frontend (Contas/Tema) & Remoção de Glosa/Status/Atendimento
+
+> Spec: `.specs/perf-frontend-contas-tema-sanitizacao/SPEC.md`. Última atualização: 01/12/2026.
+> Execução: subagent-driven (TDD por tarefa + revisão independente). Commits `9ecc061..dc7524d` no branch `perf-contas-glosa-atendimento` (mergeada em `main`).
+
+### 23.1 Problemas resolvidos
+
+| Problema | Causa raiz | Correção |
+| :--- | :--- | :--- |
+| Freeze ao selecionar/rolar **Contas Médicas** | `PaginatedRowEntrance` (1 `AnimationController` + 1 `Timer`) por **célula** no `DataTable` — ~400 controllers por página | Desktop usa `RepaintBoundary` por célula (sem vSync); animação só nos cards mobile (`ListView.builder`) |
+| Freeze ao mudar para **modo claro/escuro** | `themeAnimationDuration: 250ms` anima a árvore inteira; `buildTheme` recria `ThemeData` a cada build | `themeAnimationDuration: Duration.zero`; `buildTheme` memoizado por `(brightness, compact)` |
+| **Aba/sessão de Glosas** ainda no detalhe da conta | `_buildGlosasTab`, estado `_glosas*`, tab "Itens & Glosas" | Removidos; restam 2 abas: "Itens da Conta" e "Resumo & Composição" |
+| **Status e Atendimento** nas telas de contas | filtro "Status da Conta", ordenação por `data_atendimento`, `_DateFilterField`, linha "Data de Atendimento" | Removidos; card retitulado "Dados da Conta e Rastreabilidade" |
+
+### 23.2 Arquivos alterados
+
+- `frontend/lib/shared/widgets/paginated_table.dart` — desktop: `RepaintBoundary` por célula; mobile: `PaginatedRowEntrance` preservado.
+- `frontend/lib/shared/widgets/animations.dart` — doc de `PaginatedRowEntrance` (uso restrito a listas virtualizadas).
+- `frontend/lib/features/contas/presentation/screens/contas_lista_screen.dart` — Status/Atendimento/ordenação removidos; página fixada em 50.
+- `frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.dart` — aba/sessão de Glosas removida; linha "Data de Atendimento" removida.
+- `frontend/lib/core/theme/app_theme.dart` — cache `(Brightness, bool) → ThemeData`.
+- `frontend/lib/main.dart` — `themeAnimationDuration: Duration.zero`.
+- Testes novos: `performance_contas_test.dart`, `theme_switch_performance_test.dart`, `ui_sanitizacao_test.dart`.
+
+### 23.3 Validação
+
+- `cd frontend && flutter test` → **45/45 PASS**.
+- `flutter analyze` nos arquivos tocados → limpo (apenas avisos pré-existentes).
+- Gate SDD: `python3 ~/.agents/skills/spec-driven-development/scripts/sdd_gate.py .specs/perf-frontend-contas-tema-sanitizacao` → `exit 0`.

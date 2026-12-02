@@ -1,0 +1,98 @@
+{
+  "slug": "perf-frontend-contas-tema-sanitizacao",
+  "title": "Desempenho do Frontend (Contas/Tema) e Remoção de Glosa/Status/Atendimento",
+  "stack": ["frontend"],
+  "spec_path": ".specs/perf-frontend-contas-tema-sanitizacao/SPEC.md",
+  "test_commands": [
+    "cd frontend && flutter test",
+    "cd frontend && flutter analyze lib/features/contas/presentation/screens/contas_lista_screen.dart lib/features/contas/presentation/screens/conta_detalhe_screen.dart lib/shared/widgets/paginated_table.dart lib/main.dart lib/core/theme/app_theme.dart test/performance_contas_test.dart test/theme_switch_performance_test.dart test/ui_sanitizacao_test.dart"
+  ],
+  "tasks": [
+    {
+      "id": "TDD-RED-P1",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Criar suíte TDD RED em frontend/test/performance_contas_test.dart: PaginatedTable desktop sem PaginatedRowEntrance descendente do DataTable e render de 120 linhas sem timeout, cobrindo AC-P1 e AC-P1b",
+      "depends_on": [],
+      "owned_files": ["frontend/test/performance_contas_test.dart"],
+      "acceptance_refs": ["AC-P1", "AC-P1b"]
+    },
+    {
+      "id": "BUILD-FE-P1",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Refinar PaginatedTable (desktop: RepaintBoundary por célula sem AnimationController; mobile mantém PaginatedRowEntrance em ListView.builder), atualizar animation_layer_test.dart AC-03 e ajustar contas_lista_screen.dart para página de 50 registros",
+      "depends_on": ["TDD-RED-P1"],
+      "owned_files": [
+        "frontend/lib/shared/widgets/paginated_table.dart",
+        "frontend/lib/shared/widgets/animations.dart",
+        "frontend/lib/features/contas/presentation/screens/contas_lista_screen.dart",
+        "frontend/test/animation_layer_test.dart"
+      ],
+      "acceptance_refs": ["AC-P1", "AC-P1b"]
+    },
+    {
+      "id": "TDD-RED-P2",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Criar suíte TDD RED em frontend/test/theme_switch_performance_test.dart: buildTheme memoizado (identical), combos distintos não-idênticos e themeAnimationDuration == Duration.zero, cobrindo AC-P2",
+      "depends_on": ["BUILD-FE-P1"],
+      "owned_files": ["frontend/test/theme_switch_performance_test.dart"],
+      "acceptance_refs": ["AC-P2"]
+    },
+    {
+      "id": "BUILD-FE-P2",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Memoizar AppTheme.buildTheme por (Brightness, bool) com cache estático e definir themeAnimationDuration: Duration.zero no MaterialApp.router em main.dart",
+      "depends_on": ["TDD-RED-P2"],
+      "owned_files": [
+        "frontend/lib/core/theme/app_theme.dart",
+        "frontend/lib/main.dart"
+      ],
+      "acceptance_refs": ["AC-P2"]
+    },
+    {
+      "id": "TDD-RED-R1",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-red",
+      "summary": "Criar suíte TDD RED em frontend/test/ui_sanitizacao_test.dart: ContaDetalheScreen sem texto 'Glosas'/'glosas' (fake HttpClientAdapter com rotas reais /api/v1/contas/...), cobrindo AC-R1",
+      "depends_on": ["BUILD-FE-P2"],
+      "owned_files": ["frontend/test/ui_sanitizacao_test.dart"],
+      "acceptance_refs": ["AC-R1", "AC-R2"]
+    },
+    {
+      "id": "BUILD-FE-R1",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Remover do conta_detalhe_screen.dart a aba/sessão de Glosas: _glosaStatusOptions, estado _glosas*, _loadGlosas, _buildGlosasTab, bloco 'Glosas e Recursos da Conta', tab 'Itens & Glosas' -> 'Itens da Conta'; manter 2 abas",
+      "depends_on": ["TDD-RED-R1"],
+      "owned_files": [
+        "frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.dart"
+      ],
+      "acceptance_refs": ["AC-R1"]
+    },
+    {
+      "id": "BUILD-FE-R2",
+      "agent": "02-frontend-dev",
+      "phase": "build",
+      "summary": "Remover Status e Atendimento: em contas_lista_screen.dart (_statusOptions, filtro 'Status da Conta', _orderingOptions, _DateFilterField Atendimento, _pickDate, _selectedStatus/_dataInicio/_dataFim/_selectedOrdering, dead code associado) e em conta_detalhe_screen.dart (linha 'Data de Atendimento', retitular 'Dados da Conta e Rastreabilidade')",
+      "depends_on": ["BUILD-FE-R1"],
+      "owned_files": [
+        "frontend/lib/features/contas/presentation/screens/contas_lista_screen.dart",
+        "frontend/lib/features/contas/presentation/screens/conta_detalhe_screen.dart",
+        "frontend/test/ui_sanitizacao_test.dart"
+      ],
+      "acceptance_refs": ["AC-R2"]
+    },
+    {
+      "id": "TDD-GREEN",
+      "agent": "05-qa-test-engineer",
+      "phase": "tdd-green",
+      "summary": "Executar frontend/test completa (performance_contas, theme_switch_performance, ui_sanitizacao + demais) e flutter analyze nos arquivos tocados confirmando AC-05 sem regressão",
+      "depends_on": ["BUILD-FE-R2"],
+      "owned_files": [],
+      "acceptance_refs": ["AC-P1", "AC-P1b", "AC-P2", "AC-R1", "AC-R2", "AC-05"]
+    }
+  ]
+}
