@@ -197,7 +197,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final api = _apiCom([
+      final api = _apiCom(const [
         MapEntry('/itens-mais-glosados', _respostaItens),
         MapEntry('/materiais', _respostaMateriais),
       ]);
@@ -234,7 +234,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final api = _apiCom([
+      final api = _apiCom(const [
         MapEntry('/itens-mais-glosados', _respostaItens),
         MapEntry('/materiais', _respostaMateriais),
       ]);
@@ -260,7 +260,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final api = _apiCom([
+      final api = _apiCom(const [
         MapEntry('/materiais', _respostaMateriais),
         MapEntry('/contas', _respostaContas),
         MapEntry('/itens-mais-glosados', _respostaItens),
@@ -286,7 +286,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final api = _apiCom([
+      final api = _apiCom(const [
         MapEntry('/itens-mais-glosados', _respostaItens),
         MapEntry('/materiais', _respostaMateriais),
       ]);
@@ -348,7 +348,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final api = _apiCom([
+      final api = _apiCom(const [
         MapEntry('/itens-mais-glosados', <String, dynamic>{
           'count': 0,
           'next': null,

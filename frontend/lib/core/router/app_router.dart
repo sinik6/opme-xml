@@ -280,9 +280,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
                 const SizedBox(height: 20),
                 FilledButton.icon(
-                  onPressed: () => context.go('/dashboard'),
-                  icon: const Icon(Icons.space_dashboard_rounded, size: 18),
-                  label: const Text('Voltar ao Dashboard'),
+                  onPressed: () => context.go('/contas'),
+                  icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                  label: const Text('Voltar às Contas Médicas'),
                 ),
               ],
             ),

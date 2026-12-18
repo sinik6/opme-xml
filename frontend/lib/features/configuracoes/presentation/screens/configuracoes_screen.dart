@@ -430,7 +430,7 @@ class _ConfiguracoesScreenState extends ConsumerState<ConfiguracoesScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacingLg),
+        padding: AppSpacing.pageInsets(context),
         child: StaggeredEntrance(
           children: [
             _buildPageHeader(context, authState),

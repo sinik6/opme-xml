@@ -101,7 +101,11 @@ class _TabelaServirScreenState extends ConsumerState<TabelaServirScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final width = MediaQuery.sizeOf(context).width;
-    final hPad = width >= 1200 ? 48.0 : (width >= 720 ? 28.0 : 16.0);
+    final hPad = AppSpacing.pageHorizontal(width);
+    final isCompactCols = width < 640;
+    final codeColW = isCompactCols ? 92.0 : 126.0;
+    final classColW = isCompactCols ? 88.0 : 120.0;
+    final valColW = isCompactCols ? 96.0 : 120.0;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -146,33 +150,41 @@ class _TabelaServirScreenState extends ConsumerState<TabelaServirScreen> {
                     SizedBox(
                       width: 280,
                       height: 40,
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: _onSearchChanged,
-                        style: TextStyle(fontSize: 13.5, color: cs.onSurface),
-                        decoration: InputDecoration(
-                          hintText: 'Buscar código ou descrição...',
-                          prefixIcon: const Icon(Icons.search, size: 18),
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          filled: true,
-                          fillColor: cs.surfaceContainer,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.zero,
-                            borderSide: BorderSide(color: cs.onSurface),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.zero,
-                            borderSide: BorderSide(color: cs.outlineVariant),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.zero,
-                            borderSide: BorderSide(color: cs.onSurface, width: 1.4),
-                          ),
-                        ),
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _searchController,
+                        builder: (context, val, _) {
+                          return TextField(
+                            controller: _searchController,
+                            onChanged: _onSearchChanged,
+                            onSubmitted: (_) {
+                              _debounce?.cancel();
+                              _load(page: 1);
+                            },
+                            style: TextStyle(fontSize: 13.5, color: cs.onSurface),
+                            decoration: InputDecoration(
+                              hintText: 'Buscar código ou descrição...',
+                              prefixIcon: const Icon(Icons.search, size: 18),
+                              suffixIcon: val.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Limpar busca',
+                                      icon: const Icon(Icons.close, size: 16),
+                                      onPressed: () {
+                                        _debounce?.cancel();
+                                        _searchController.clear();
+                                        _load(page: 1);
+                                      },
+                                    ),
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              filled: true,
+                              fillColor: cs.surfaceContainer,
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -194,18 +206,21 @@ class _TabelaServirScreenState extends ConsumerState<TabelaServirScreen> {
               child: Row(
                 children: [
                   SizedBox(
-                    width: 126,
+                    width: codeColW,
                     child: Text('CÓDIGO', style: _headerStyle(cs)),
                   ),
                   Expanded(
                     child: Text('DESCRIÇÃO DO ITEM', style: _headerStyle(cs)),
                   ),
                   SizedBox(
-                    width: 120,
-                    child: Text('CLASSIFICAÇÃO', style: _headerStyle(cs)),
+                    width: classColW,
+                    child: Text(
+                      isCompactCols ? 'TIPO' : 'CLASSIFICAÇÃO',
+                      style: _headerStyle(cs),
+                    ),
                   ),
                   SizedBox(
-                    width: 120,
+                    width: valColW,
                     child: Text(
                       'VALOR',
                       textAlign: TextAlign.right,
@@ -247,99 +262,110 @@ class _TabelaServirScreenState extends ConsumerState<TabelaServirScreen> {
                                 style: TextStyle(color: cs.onSurfaceVariant),
                               ),
                             )
-                          : ListView.builder(
-                              itemCount: _items.length,
-                              itemExtent: 52,
-                              itemBuilder: (context, index) {
-                                final item = _items[index];
-                                final codigo =
-                                    (item['codigo']?.toString() ?? '').trim();
-                                final desc =
-                                    (item['descricao']?.toString() ?? '').trim();
-                                final ehOpme = item['eh_opme'] == true;
-                                final rawValor = item['valor'];
-                                final valorText = rawValor != null &&
-                                        rawValor.toString().trim().isNotEmpty
-                                    ? CurrencyFormatter.format(
-                                        CurrencyFormatter.toDecimal(rawValor),
-                                      )
-                                    : '—';
+                          : RepaintBoundary(
+                              child: ListView.builder(
+                                itemCount: _items.length,
+                                itemExtent: 52,
+                                itemBuilder: (context, index) {
+                                  final item = _items[index];
+                                  final codigo =
+                                      (item['codigo']?.toString() ?? '').trim();
+                                  final desc =
+                                      (item['descricao']?.toString() ?? '')
+                                          .trim();
+                                  final ehOpme = item['eh_opme'] == true;
+                                  final rawValor = item['valor'];
+                                  final hasValor = rawValor != null &&
+                                      rawValor.toString().trim().isNotEmpty;
+                                  final Decimal valorDec = hasValor
+                                      ? CurrencyFormatter.toDecimal(rawValor)
+                                      : Decimal.zero;
+                                  final valorText = hasValor
+                                      ? CurrencyFormatter.format(valorDec)
+                                      : '—';
 
-                                return Container(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 4),
-                                  decoration: BoxDecoration(
-                                    border: Border(
-                                      bottom: BorderSide(
-                                        color: cs.outlineVariant,
-                                        width: 1,
-                                      ),
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
                                     ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 126,
-                                        child: Text(
-                                          codigo,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTypography.code.copyWith(
-                                            color: cs.onSurfaceVariant,
-                                          ),
+                                    decoration: BoxDecoration(
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: cs.outlineVariant,
+                                          width: 1,
                                         ),
                                       ),
-                                      Expanded(
-                                        child: Tooltip(
-                                          message: desc,
-                                          waitDuration:
-                                              const Duration(milliseconds: 500),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        SizedBox(
+                                          width: codeColW,
                                           child: Text(
-                                            desc,
+                                            codigo,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w500,
-                                              color: cs.onSurface,
+                                            style: AppTypography.code.copyWith(
+                                              color: cs.onSurfaceVariant,
                                             ),
                                           ),
                                         ),
-                                      ),
-                                      SizedBox(
-                                        width: 120,
-                                        child: Text(
-                                          ehOpme ? '● OPME' : '○ Não OPME',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: ehOpme
-                                                ? FontWeight.w600
-                                                : FontWeight.w400,
-                                            color: ehOpme
-                                                ? cs.onSurface
-                                                : cs.onSurfaceVariant,
+                                        Expanded(
+                                          child: Tooltip(
+                                            message: desc,
+                                            waitDuration: const Duration(
+                                              milliseconds: 500,
+                                            ),
+                                            child: Text(
+                                              desc,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: cs.onSurface,
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      SizedBox(
-                                        width: 120,
-                                        child: Text(
-                                          valorText,
-                                          textAlign: TextAlign.right,
-                                          style: AppTypography.monetary.copyWith(
-                                            color: rawValor != null &&
-                                                    CurrencyFormatter.toDecimal(
-                                                            rawValor) >
-                                                        Decimal.zero
-                                                ? cs.onSurface
-                                                : cs.onSurfaceVariant,
+                                        SizedBox(
+                                          width: classColW,
+                                          child: Text(
+                                            ehOpme
+                                                ? '● OPME'
+                                                : (isCompactCols
+                                                    ? '○ Outros'
+                                                    : '○ Não OPME'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: ehOpme
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w400,
+                                              color: ehOpme
+                                                  ? cs.onSurface
+                                                  : cs.onSurfaceVariant,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
+                                        SizedBox(
+                                          width: valColW,
+                                          child: Text(
+                                            valorText,
+                                            textAlign: TextAlign.right,
+                                            style:
+                                                AppTypography.monetary.copyWith(
+                                              color: valorDec > Decimal.zero
+                                                  ? cs.onSurface
+                                                  : cs.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
             ),
 

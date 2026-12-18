@@ -230,7 +230,6 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
   }
 
   void _onItensSearchChanged(String _) {
-    setState(() {});
     _itensSearchDebounce?.cancel();
     _itensSearchDebounce = Timer(const Duration(milliseconds: 350), () {
       if (mounted) {
@@ -347,7 +346,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
       onRefresh: () => _loadAll(silent: true),
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacingLg),
+        padding: AppSpacing.pageInsets(context),
         child: StaggeredEntrance(
           children: [
             _buildHeaderCard(context, c),
@@ -374,7 +373,7 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
 
   Widget _buildLoadingSkeleton() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacingLg),
+      padding: AppSpacing.pageInsets(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1248,30 +1247,38 @@ class _ContaDetalheScreenState extends ConsumerState<ContaDetalheScreen>
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _itensSearchController,
-                      onChanged: _onItensSearchChanged,
-                      onSubmitted: (_) {
-                        _itensSearchDebounce?.cancel();
-                        _onItensFiltersChanged();
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _itensSearchController,
+                      builder: (context, value, _) {
+                        return TextField(
+                          controller: _itensSearchController,
+                          onChanged: _onItensSearchChanged,
+                          onSubmitted: (_) {
+                            _itensSearchDebounce?.cancel();
+                            _onItensFiltersChanged();
+                          },
+                          decoration: InputDecoration(
+                            labelText: 'Filtrar itens desta conta',
+                            hintText:
+                                'Código TUSS/interno, descrição, registro ANVISA ou lote...',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: value.text.isNotEmpty
+                                ? IconButton(
+                                    tooltip: 'Limpar busca',
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                    ),
+                                    onPressed: () {
+                                      _itensSearchDebounce?.cancel();
+                                      _itensSearchController.clear();
+                                      _onItensFiltersChanged();
+                                    },
+                                  )
+                                : null,
+                          ),
+                        );
                       },
-                      decoration: InputDecoration(
-                        labelText: 'Filtrar itens desta conta',
-                        hintText:
-                            'Código TUSS/interno, descrição, registro ANVISA ou lote...',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        suffixIcon: _itensSearchController.text.isNotEmpty
-                            ? IconButton(
-                                tooltip: 'Limpar busca',
-                                icon: const Icon(Icons.close_rounded, size: 18),
-                                onPressed: () {
-                                  _itensSearchDebounce?.cancel();
-                                  _itensSearchController.clear();
-                                  _onItensFiltersChanged();
-                                },
-                              )
-                            : null,
-                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacingMd),
@@ -1791,12 +1798,10 @@ class _ItemDetailField extends StatelessWidget {
 class _DetailInfoRow extends StatelessWidget {
   final String label;
   final String value;
-  final bool monospace;
 
   const _DetailInfoRow({
     required this.label,
     required this.value,
-    this.monospace = false,
   });
 
   @override
@@ -1821,11 +1826,9 @@ class _DetailInfoRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: monospace
-                  ? AppTypography.code.copyWith(color: cs.onSurface)
-                  : theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

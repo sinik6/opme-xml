@@ -480,26 +480,33 @@ class EditorialSubTabBar extends StatelessWidget {
           children: [
             for (var i = 0; i < items.length; i++) ...[
               if (i > 0) const SizedBox(width: 24),
-              InkWell(
-                onTap: () => onSelect(items[i].path),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: items[i].active
-                      ? BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(color: cs.onSurface, width: 2),
-                          ),
-                        )
-                      : null,
-                  child: Text(
-                    items[i].label,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight:
-                          items[i].active ? FontWeight.w600 : FontWeight.w400,
-                      color: items[i].active
-                          ? cs.onSurface
-                          : cs.onSurfaceVariant,
+              Semantics(
+                button: true,
+                selected: items[i].active,
+                label: items[i].label,
+                child: InkWell(
+                  onTap: () => onSelect(items[i].path),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 42),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: items[i].active
+                        ? BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: cs.onSurface, width: 2),
+                            ),
+                          )
+                        : null,
+                    child: Text(
+                      items[i].label,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight:
+                            items[i].active ? FontWeight.w600 : FontWeight.w400,
+                        color: items[i].active
+                            ? cs.onSurface
+                            : cs.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),

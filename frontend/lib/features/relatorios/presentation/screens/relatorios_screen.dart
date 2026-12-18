@@ -747,7 +747,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacingLg),
+        padding: AppSpacing.pageInsets(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

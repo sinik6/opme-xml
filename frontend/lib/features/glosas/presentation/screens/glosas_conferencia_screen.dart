@@ -13,6 +13,7 @@ import '../../../../../core/utils/formatters.dart';
 import '../../../../../core/utils/web_download.dart';
 import '../../../../../shared/widgets/animations.dart';
 import '../../../../../shared/widgets/editorial_components.dart';
+import '../../../../../shared/widgets/paginated_table.dart';
 
 /// Tela final de Glosas — "Conferência de Itens Mais Glosados — SERVIR"
 /// (`specs/features/019-glosas-controle-passivo/spec.md`).
@@ -90,8 +91,9 @@ class ItemGlosadoAgg {
       qtdOcorrencias: (map['qtd_ocorrencias'] as num?)?.toInt() ?? 0,
       valorGlosado: glosado,
       valorRecuperado: recuperado,
-      glosaLiquida: CurrencyFormatter.toDecimal(map['glosa_liquida_total']) ??
-          (glosado - recuperado),
+      glosaLiquida: map['glosa_liquida_total'] != null
+          ? CurrencyFormatter.toDecimal(map['glosa_liquida_total'])
+          : (glosado - recuperado),
       contasRelacionadas: (map['contas_relacionadas_count'] as num?)?.toInt() ?? 0,
     );
   }
@@ -244,6 +246,7 @@ class _GlosasConferenciaScreenState
 
   // Materiais & Glosas (tab 2)
   List<MateriaisRow> _materiais = <MateriaisRow>[];
+  int _materiaisVisibleLimit = 50;
   MateriaisTotais? _materiaisTotais;
   bool _isLoadingMateriais = false;
   String? _materiaisError;
@@ -348,6 +351,7 @@ class _GlosasConferenciaScreenState
             .whereType<Map>()
             .map((m) => MateriaisRow.fromMap(Map<String, dynamic>.from(m)))
             .toList();
+        _materiaisVisibleLimit = 50;
         _materiaisTotais = totaisMap is Map
             ? MateriaisTotais.fromMap(Map<String, dynamic>.from(totaisMap))
             : null;
@@ -406,9 +410,8 @@ class _GlosasConferenciaScreenState
   }
 
   void _onBuscaChanged(String _) {
-    setState(() {});
     _buscaDebounce?.cancel();
-    _buscaDebounce = Timer(const Duration(milliseconds: 300), () {
+    _buscaDebounce = Timer(const Duration(milliseconds: 220), () {
       if (mounted) setState(() {});
     });
   }
@@ -500,16 +503,18 @@ class _GlosasConferenciaScreenState
       }
     });
 
+    final hPad = AppSpacing.pageHorizontal(MediaQuery.sizeOf(context).width);
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
+                hPad,
                 AppSpacingLg,
-                AppSpacingLg,
-                AppSpacingLg,
+                hPad,
                 AppSpacingMd,
               ),
               child: Column(
@@ -527,6 +532,7 @@ class _GlosasConferenciaScreenState
             delegate: _StickyTabBarDelegate(
               backgroundColor: theme.scaffoldBackgroundColor,
               borderColor: cs.outlineVariant,
+              horizontalPadding: hPad,
               tabBar: TabBar(
                 controller: _tabController,
                 isScrollable: true,
@@ -587,7 +593,8 @@ class _GlosasConferenciaScreenState
         SizedBox(
           width: 220,
           child: DropdownButtonFormField<String>(
-            value: _competencia,
+            key: ValueKey('comp_$_competencia'),
+            initialValue: _competencia,
             isDense: true,
             isExpanded: true,
             decoration: const InputDecoration(
@@ -738,27 +745,34 @@ class _GlosasConferenciaScreenState
     final cs = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacingLg),
+      padding: AppSpacing.pageInsets(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _buscaController,
-            onChanged: _onBuscaChanged,
-            decoration: InputDecoration(
-              hintText: 'Filtrar por código, descrição ou registro ANVISA (competência carregada)',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _buscaController.text.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () {
-                        _buscaController.clear();
-                        setState(() {});
-                      },
-                    ),
-              border: const OutlineInputBorder(),
-            ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _buscaController,
+            builder: (context, value, _) {
+              return TextField(
+                controller: _buscaController,
+                onChanged: _onBuscaChanged,
+                decoration: InputDecoration(
+                  hintText:
+                      'Filtrar por código, descrição ou registro ANVISA (competência carregada)',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: value.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpar filtro',
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _buscaDebounce?.cancel();
+                            _buscaController.clear();
+                            setState(() {});
+                          },
+                        ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: AppSpacingMd),
           if (_itensError != null && _itens.isEmpty)
@@ -800,20 +814,20 @@ class _GlosasConferenciaScreenState
           Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacingMd, vertical: 12),
             color: cs.surfaceContainerHigh,
-            child: Row(
+            child: const Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 36,
                   child: Text('#', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
-                const SizedBox(
+                SizedBox(
                   width: 110,
                   child: Text('Código', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
-                const Expanded(
+                Expanded(
                   child: Text('Descrição', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
-                const SizedBox(
+                SizedBox(
                   width: 110,
                   child: Text('Tipo', style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
@@ -821,94 +835,112 @@ class _GlosasConferenciaScreenState
                   width: 80,
                   child: Text('Ocorr.',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
                 SizedBox(
                   width: 130,
                   child: Text('Vl. Glosado',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
-                const SizedBox(width: 44),
+                SizedBox(width: 44),
               ],
             ),
           ),
           ...List.generate(itens.length, (i) {
             final item = itens[i];
-            return Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacingMd, vertical: 10),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: cs.outlineVariant)),
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 36,
-                    child: Text(
-                      '${baseIndex + i + 1}',
-                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+            return RepaintBoundary(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => _abrirDrawerContas(item),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacingMd,
+                      vertical: 10,
                     ),
-                  ),
-                  SizedBox(
-                    width: 110,
-                    child: Text(
-                      item.codigoItem,
-                      style: const TextStyle(
-                        fontFamily: 'JetBrains Mono',
-                        fontSize: 12,
-                      ),
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: cs.outlineVariant)),
                     ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Text(
-                          item.descricao,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (item.registroAnvisa != null &&
-                            item.registroAnvisa!.isNotEmpty)
-                          Text(
-                            'ANVISA ${item.registroAnvisa}',
-                            style: TextStyle(
-                              fontSize: 11,
+                        SizedBox(
+                          width: 36,
+                          child: Text(
+                            '${baseIndex + i + 1}',
+                            style: AppTypography.code.copyWith(
                               color: cs.onSurfaceVariant,
+                              fontSize: 11.5,
                             ),
                           ),
+                        ),
+                        SizedBox(
+                          width: 110,
+                          child: Text(
+                            item.codigoItem,
+                            style: AppTypography.code.copyWith(
+                              color: cs.onSurface,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.descricao,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (item.registroAnvisa != null &&
+                                  item.registroAnvisa!.isNotEmpty)
+                                Text(
+                                  'ANVISA ${item.registroAnvisa}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 110,
+                          child: _buildTipoBadge(context, cs, item.tipoItem),
+                        ),
+                        SizedBox(
+                          width: 80,
+                          child: Text(
+                            NumberFormatter.formatInteger(item.qtdOcorrencias),
+                            textAlign: TextAlign.right,
+                            style: AppTypography.code.copyWith(
+                              color: cs.onSurface,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 130,
+                          child: Text(
+                            CurrencyFormatter.format(item.valorGlosado),
+                            textAlign: TextAlign.right,
+                            style: AppTypography.monetary.copyWith(
+                              color: cs.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 44,
+                          child: IconButton(
+                            tooltip: 'Ver contas vinculadas',
+                            icon: const Icon(Icons.chevron_right, size: 20),
+                            onPressed: () => _abrirDrawerContas(item),
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  SizedBox(width: 110, child: _buildTipoBadge(context, cs, item.tipoItem)),
-                  SizedBox(
-                    width: 80,
-                    child: Text(
-                      NumberFormatter.formatInteger(item.qtdOcorrencias),
-                      textAlign: TextAlign.right,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 130,
-                    child: Text(
-                      CurrencyFormatter.format(item.valorGlosado),
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        color: cs.error,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 44,
-                    child: IconButton(
-                      tooltip: 'Ver contas vinculadas',
-                      icon: const Icon(Icons.chevron_right, size: 20),
-                      onPressed: () => _abrirDrawerContas(item),
-                    ),
-                  ),
-                ],
+                ),
               ),
             );
           }),
@@ -996,7 +1028,7 @@ class _GlosasConferenciaScreenState
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: isOpme ? cs.primary.withValues(alpha: 0.08) : Colors.transparent,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppRadiusSm),
         border: Border.all(
           color: isOpme ? cs.primary.withValues(alpha: 0.4) : cs.outlineVariant,
         ),
@@ -1088,10 +1120,13 @@ class _GlosasConferenciaScreenState
 
   Widget _buildMateriaisTab(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final theme = Theme.of(context);
+    final visibleMateriais = _materiais.length > _materiaisVisibleLimit
+        ? _materiais.sublist(0, _materiaisVisibleLimit)
+        : _materiais;
+    final hasMoreMateriais = _materiais.length > _materiaisVisibleLimit;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacingLg),
+      padding: AppSpacing.pageInsets(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1106,7 +1141,6 @@ class _GlosasConferenciaScreenState
                   controller: _codigoGlosaController,
                   decoration: const InputDecoration(
                     labelText: 'Código da glosa',
-                    border: OutlineInputBorder(),
                     isDense: true,
                   ),
                   onSubmitted: (_) => _loadMateriais(),
@@ -1115,18 +1149,24 @@ class _GlosasConferenciaScreenState
               SizedBox(
                 width: 200,
                 child: DropdownButtonFormField<String>(
-                  value: _statusGlosa,
+                  key: ValueKey('status_$_statusGlosa'),
+                  initialValue: _statusGlosa,
                   isDense: true,
                   isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Status de glosa',
-                    border: OutlineInputBorder(),
                     isDense: true,
                   ),
                   items: const [
                     DropdownMenuItem<String>(value: null, child: Text('Todos')),
-                    DropdownMenuItem<String>(value: 'com_glosa', child: Text('Com glosa')),
-                    DropdownMenuItem<String>(value: 'sem_glosa', child: Text('Sem glosa')),
+                    DropdownMenuItem<String>(
+                      value: 'com_glosa',
+                      child: Text('Com glosa'),
+                    ),
+                    DropdownMenuItem<String>(
+                      value: 'sem_glosa',
+                      child: Text('Sem glosa'),
+                    ),
                   ],
                   onChanged: (value) {
                     setState(() => _statusGlosa = value);
@@ -1160,41 +1200,40 @@ class _GlosasConferenciaScreenState
           ),
           const SizedBox(height: AppSpacingMd),
           if (_materiaisTotais != null) ...[
-            FadeSlideIn(
-              child: Container(
-                padding: const EdgeInsets.all(AppSpacingMd),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(AppRadiusLg),
-                  border: Border.all(color: cs.outlineVariant),
-                ),
-                child: Wrap(
-                  spacing: AppSpacingLg,
-                  runSpacing: AppSpacingSm,
-                  children: [
-                    _buildTotalItem(
-                      context,
-                      'Valor',
-                      CurrencyFormatter.format(_materiaisTotais!.valor),
-                    ),
-                    _buildTotalItem(
-                      context,
-                      'Valor Glosa',
-                      CurrencyFormatter.format(_materiaisTotais!.valorGlosa),
-                      color: cs.error,
-                    ),
-                    _buildTotalItem(
-                      context,
-                      'Valor Líquido',
-                      CurrencyFormatter.format(_materiaisTotais!.valorLiquido),
-                      color: cs.primary,
-                    ),
-                    Text(
-                      '${NumberFormatter.formatInteger(_materiais.length)} itens',
-                      style: TextStyle(color: cs.onSurfaceVariant),
-                    ),
-                  ],
-                ),
+            Container(
+              padding: const EdgeInsets.all(AppSpacingMd),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(AppRadiusLg),
+                border: Border.all(color: cs.outlineVariant),
+              ),
+              child: Wrap(
+                spacing: AppSpacingLg,
+                runSpacing: AppSpacingSm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _buildTotalItem(
+                    context,
+                    'Valor',
+                    CurrencyFormatter.format(_materiaisTotais!.valor),
+                  ),
+                  _buildTotalItem(
+                    context,
+                    'Valor Glosa',
+                    CurrencyFormatter.format(_materiaisTotais!.valorGlosa),
+                    color: cs.error,
+                  ),
+                  _buildTotalItem(
+                    context,
+                    'Valor Líquido',
+                    CurrencyFormatter.format(_materiaisTotais!.valorLiquido),
+                    color: cs.primary,
+                  ),
+                  Text(
+                    '${NumberFormatter.formatInteger(_materiais.length)} itens',
+                    style: TextStyle(color: cs.onSurfaceVariant),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppSpacingMd),
@@ -1206,59 +1245,59 @@ class _GlosasConferenciaScreenState
           else if (_materiais.isEmpty)
             _buildEmptyState(context, cs)
           else
-            FadeSlideIn(
-              delay: const Duration(milliseconds: 60),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: theme.cardTheme.color ?? cs.surfaceContainer,
-                  borderRadius: BorderRadius.circular(AppRadiusLg),
-                  border: Border.all(color: cs.outlineVariant),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    headingRowColor:
-                        WidgetStatePropertyAll(cs.surfaceContainerHigh),
-                    headingTextStyle: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
+            PaginatedTable<MateriaisRow>(
+              minWidth: 780,
+              data: visibleMateriais,
+              hasMore: hasMoreMateriais,
+              onLoadMore: () {
+                setState(() => _materiaisVisibleLimit += 50);
+              },
+              columns: const [
+                DataColumn(label: Text('Código do Item')),
+                DataColumn(label: Text('Nome do Item')),
+                DataColumn(label: Text('Valor'), numeric: true),
+                DataColumn(label: Text('Código da Glosa')),
+                DataColumn(label: Text('Valor Glosa'), numeric: true),
+              ],
+              rowBuilder: (row, index) {
+                return DataRow(
+                  key: ValueKey('mat_${row.codigoItem}_$index'),
+                  cells: [
+                    DataCell(
+                      Text(
+                        row.codigoItem,
+                        style: AppTypography.code.copyWith(color: cs.onSurface),
+                      ),
                     ),
-                    columns: const [
-                      DataColumn(label: Text('Código do Item')),
-                      DataColumn(label: Text('Nome do Item')),
-                      DataColumn(label: Text('Valor'), numeric: true),
-                      DataColumn(label: Text('Código da Glosa')),
-                      DataColumn(label: Text('Valor Glosa'), numeric: true),
-                    ],
-                    rows: _materiais.map((row) {
-                      return DataRow(
-                        cells: [
-                          DataCell(Text(
-                            row.codigoItem,
-                            style: const TextStyle(fontFamily: 'JetBrains Mono', fontSize: 12),
-                          )),
-                          DataCell(Text(row.nomeItem)),
-                          DataCell(Text(
-                            CurrencyFormatter.format(row.valor),
-                            style: const TextStyle(
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          )),
-                          DataCell(Text(row.codigoGlosa ?? '—')),
-                          DataCell(Text(
-                            CurrencyFormatter.format(row.valorGlosa),
-                            style: TextStyle(
-                              color: row.valorGlosa > Decimal.zero ? cs.error : null,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          )),
-                        ],
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ),
+                    DataCell(Text(row.nomeItem)),
+                    DataCell(
+                      Text(
+                        CurrencyFormatter.format(row.valor),
+                        style:
+                            AppTypography.monetary.copyWith(color: cs.onSurface),
+                      ),
+                    ),
+                    DataCell(
+                      Text(
+                        row.codigoGlosa ?? '—',
+                        style: AppTypography.code.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    DataCell(
+                      Text(
+                        CurrencyFormatter.format(row.valorGlosa),
+                        style: AppTypography.monetary.copyWith(
+                          color: row.valorGlosa > Decimal.zero
+                              ? cs.error
+                              : cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
         ],
       ),
@@ -1360,18 +1399,17 @@ class _ContasDialog extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Contas onde ${item?.codigoItem ?? ''} foi glosado',
+                      'Contas onde ${item.codigoItem} foi glosado',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (item != null)
-                      Text(
-                        item.descricao,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
-                      ),
+                    Text(
+                      item.descricao,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+                    ),
                   ],
                 ),
               ),
@@ -1516,11 +1554,13 @@ class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
   final TabBar tabBar;
   final Color backgroundColor;
   final Color borderColor;
+  final double horizontalPadding;
 
   const _StickyTabBarDelegate({
     required this.tabBar,
     required this.backgroundColor,
     required this.borderColor,
+    this.horizontalPadding = AppSpacingLg,
   });
 
   @override
@@ -1540,7 +1580,7 @@ class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
         color: backgroundColor,
         border: Border(bottom: BorderSide(color: borderColor)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacingLg),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       child: tabBar,
     );
   }
@@ -1549,6 +1589,7 @@ class _StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(covariant _StickyTabBarDelegate oldDelegate) {
     return tabBar != oldDelegate.tabBar ||
         backgroundColor != oldDelegate.backgroundColor ||
-        borderColor != oldDelegate.borderColor;
+        borderColor != oldDelegate.borderColor ||
+        horizontalPadding != oldDelegate.horizontalPadding;
   }
 }

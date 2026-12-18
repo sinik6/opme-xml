@@ -299,7 +299,7 @@ class _MapeamentosScreenState extends ConsumerState<MapeamentosScreen> {
     return Material(
       color: theme.scaffoldBackgroundColor,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacingLg),
+        padding: AppSpacing.pageInsets(context, bottom: AppSpacingLg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

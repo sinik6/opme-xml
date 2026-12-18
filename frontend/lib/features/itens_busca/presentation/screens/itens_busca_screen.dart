@@ -153,24 +153,27 @@ class _ItensBuscaScreenState extends ConsumerState<ItensBuscaScreen> {
   }
 
   void _onQueryChanged(String value) {
-    setState(() {});
     _debounceTimer?.cancel();
 
     final trimmed = value.trim();
     if (trimmed.length < 2) {
       _activeRequestToken++;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = null;
-        if (trimmed.isEmpty) {
-          _hasSearched = false;
-          _results = <Map<String, dynamic>>[];
-          _nextCursor = null;
-          _hasMore = false;
-          _tipoBusca = null;
-          _totalEncontrado = 0;
-        }
-      });
+      if (_isLoading ||
+          _errorMessage != null ||
+          (trimmed.isEmpty && (_hasSearched || _results.isNotEmpty))) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = null;
+          if (trimmed.isEmpty) {
+            _hasSearched = false;
+            _results = <Map<String, dynamic>>[];
+            _nextCursor = null;
+            _hasMore = false;
+            _tipoBusca = null;
+            _totalEncontrado = 0;
+          }
+        });
+      }
       return;
     }
 
@@ -442,7 +445,7 @@ class _ItensBuscaScreenState extends ConsumerState<ItensBuscaScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacingLg),
+        padding: AppSpacing.pageInsets(context),
         child: StaggeredEntrance(
           children: [
             _buildHeader(context),
@@ -530,57 +533,63 @@ class _ItensBuscaScreenState extends ConsumerState<ItensBuscaScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
-                controller: _searchController,
-                onChanged: _onQueryChanged,
-                onSubmitted: (_) => _triggerFreshSearch(),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  labelText: 'Pesquisar item em todas as contas autorizadas',
-                  hintText:
-                      'Digite código TUSS/interno, descrição do OPME/medicamento, registro ANVISA...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_isLoading)
-                        const Padding(
-                          padding: EdgeInsets.only(right: 8),
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      if (_searchController.text.isNotEmpty)
-                        IconButton(
-                          tooltip: 'Limpar pesquisa',
-                          icon: const Icon(Icons.close_rounded, size: 19),
-                          onPressed: () {
-                            _debounceTimer?.cancel();
-                            _searchController.clear();
-                            _onQueryChanged('');
-                          },
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: FilledButton(
-                          onPressed: _searchController.text.trim().length >= 2
-                              ? _triggerFreshSearch
-                              : null,
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _searchController,
+                builder: (context, val, _) {
+                  return TextField(
+                    controller: _searchController,
+                    onChanged: _onQueryChanged,
+                    onSubmitted: (_) => _triggerFreshSearch(),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      labelText: 'Pesquisar item em todas as contas autorizadas',
+                      hintText:
+                          'Digite código TUSS/interno, descrição do OPME/medicamento, registro ANVISA...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_isLoading)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 8),
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              ),
                             ),
-                            visualDensity: VisualDensity.compact,
+                          if (val.text.isNotEmpty)
+                            IconButton(
+                              tooltip: 'Limpar pesquisa',
+                              icon: const Icon(Icons.close_rounded, size: 19),
+                              onPressed: () {
+                                _debounceTimer?.cancel();
+                                _searchController.clear();
+                                _onQueryChanged('');
+                              },
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: FilledButton(
+                              onPressed: val.text.trim().length >= 2
+                                  ? _triggerFreshSearch
+                                  : null,
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: const Text('Buscar'),
+                            ),
                           ),
-                          child: const Text('Buscar'),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: AppSpacingMd),
               FilterChipGroup(

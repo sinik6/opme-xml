@@ -394,6 +394,24 @@ class AppSpacing {
   static const double xl = AppSpacingXl;
   static const double xxl = AppSpacingXxl;
   static const double xxxl = AppSpacingXxxl;
+
+  /// Gutter horizontal responsivo compartilhado entre `AppShell` e todas as telas
+  /// para manter bordas esquerda/direita rigorosamente alinhadas (equal edges).
+  static double pageHorizontal(double width) {
+    if (width >= 1200) return 48.0;
+    if (width >= 720) return 28.0;
+    return 16.0;
+  }
+
+  /// `EdgeInsets` padrão de página alinhado ao cabeçalho editorial.
+  static EdgeInsets pageInsets(
+    BuildContext context, {
+    double top = AppSpacingLg,
+    double bottom = AppSpacingXl,
+  }) {
+    final h = pageHorizontal(MediaQuery.sizeOf(context).width);
+    return EdgeInsets.fromLTRB(h, top, h, bottom);
+  }
 }
 
 class AppRadius {
@@ -406,15 +424,15 @@ class AppRadius {
 }
 
 class AppShadows {
-  // Elevação 1 — cards em repouso
+  // Elevação 1 — cards em repouso (tinta editorial quente, sem azulado)
   static const List<BoxShadow> elevation1 = [
     BoxShadow(
-      color: Color(0x0A0F172A),
+      color: Color(0x0A111111),
       blurRadius: 3,
       offset: Offset(0, 1),
     ),
     BoxShadow(
-      color: Color(0x060F172A),
+      color: Color(0x05111111),
       blurRadius: 2,
       offset: Offset(0, 1),
     ),
@@ -423,12 +441,12 @@ class AppShadows {
   // Elevação 2 — hover de card interativo (lift 2px)
   static const List<BoxShadow> elevation2 = [
     BoxShadow(
-      color: Color(0x120F172A),
+      color: Color(0x12111111),
       blurRadius: 10,
       offset: Offset(0, 4),
     ),
     BoxShadow(
-      color: Color(0x080F172A),
+      color: Color(0x08111111),
       blurRadius: 4,
       offset: Offset(0, 2),
     ),
@@ -437,7 +455,7 @@ class AppShadows {
   // Elevação 3 — dropdowns, menus, modais
   static const List<BoxShadow> elevation3 = [
     BoxShadow(
-      color: Color(0x160F172A),
+      color: Color(0x18111111),
       blurRadius: 20,
       offset: Offset(0, 8),
     ),
@@ -446,7 +464,7 @@ class AppShadows {
   // Elevação 4 — drawers, sidebars
   static const List<BoxShadow> elevation4 = [
     BoxShadow(
-      color: Color(0x1F0F172A),
+      color: Color(0x22111111),
       blurRadius: 32,
       offset: Offset(0, 14),
     ),
@@ -611,14 +629,14 @@ class AppTheme {
         ),
       ),
       // UM PAR DE BOTÕES: Filled (ação primária) + Outlined (secundária)
-      // TextButton apenas para ações terciárias/links
+      // TextButton apenas para ações terciárias/links — touch target >= 44px no modo padrão
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           elevation: 0,
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
           padding: EdgeInsets.symmetric(horizontal: AppSpacingLg, vertical: vPad),
-          minimumSize: const Size(0, 40), // touch target 44px
+          minimumSize: Size(0, compact ? 38 : 44),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadiusMd),
           ),
@@ -628,9 +646,9 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: colorScheme.primary,
-          side: BorderSide(color: colorScheme.outline, width: 1.2),
+          side: BorderSide(color: colorScheme.outline, width: 1.1),
           padding: EdgeInsets.symmetric(horizontal: AppSpacingLg, vertical: vPad),
-          minimumSize: const Size(0, 40),
+          minimumSize: Size(0, compact ? 38 : 44),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadiusMd),
           ),
@@ -644,7 +662,7 @@ class AppTheme {
             horizontal: AppSpacingMd,
             vertical: AppSpacingSm,
           ),
-          minimumSize: const Size(0, 40),
+          minimumSize: Size(0, compact ? 38 : 44),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadiusSm),
           ),
@@ -658,15 +676,15 @@ class AppTheme {
         contentPadding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadiusMd),
-          borderSide: BorderSide(color: colorScheme.outline),
+          borderSide: BorderSide(color: borderSubtle),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadiusMd),
-          borderSide: BorderSide(color: colorScheme.outline),
+          borderSide: BorderSide(color: borderSubtle),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadiusMd),
-          borderSide: BorderSide(color: colorScheme.primary, width: 2),
+          borderSide: BorderSide(color: colorScheme.primary, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadiusMd),
@@ -674,11 +692,11 @@ class AppTheme {
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadiusMd),
-          borderSide: BorderSide(color: colorScheme.error, width: 2),
+          borderSide: BorderSide(color: colorScheme.error, width: 1.8),
         ),
         labelStyle: AppTypography.bodyMedium.copyWith(color: mutedColor),
         hintStyle: AppTypography.bodyMedium.copyWith(
-          color: mutedColor.withValues(alpha: 0.7),
+          color: mutedColor.withValues(alpha: 0.72),
         ),
         errorStyle: AppTypography.bodySmall.copyWith(color: colorScheme.error),
         floatingLabelBehavior: FloatingLabelBehavior.auto,
@@ -691,12 +709,12 @@ class AppTheme {
         columnSpacing: AppSpacingLg,
         dividerThickness: 1,
         headingRowColor: WidgetStatePropertyAll(
-          isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF1F5F9),
+          isDark ? AppColors.darkSurfaceElevated : AppColors.surfaceVariant,
         ),
         headingTextStyle: AppTypography.labelMedium.copyWith(
           color: mutedColor,
           fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
+          letterSpacing: 0.6,
         ),
         dataTextStyle: AppTypography.bodyMedium.copyWith(color: textColor),
       ),
@@ -757,18 +775,28 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
-        contentTextStyle: AppTypography.bodyMedium.copyWith(color: Colors.white),
+        backgroundColor: isDark ? AppColors.darkSurfaceElevated : AppColors.primary,
+        contentTextStyle: AppTypography.bodyMedium.copyWith(
+          color: isDark ? const Color(0xFFF5F5F3) : Colors.white,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadiusMd),
+          side: isDark
+              ? const BorderSide(color: AppColors.darkOutline)
+              : BorderSide.none,
         ),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: const Color(0xFF0F172A).withValues(alpha: 0.94),
+          color: isDark
+              ? AppColors.darkSurfaceElevated.withValues(alpha: 0.96)
+              : AppColors.primary.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(AppRadiusSm),
+          border: isDark ? Border.all(color: AppColors.darkOutline) : null,
         ),
-        textStyle: AppTypography.bodySmall.copyWith(color: Colors.white),
+        textStyle: AppTypography.bodySmall.copyWith(
+          color: isDark ? const Color(0xFFF5F5F3) : Colors.white,
+        ),
       ),
     );
   }

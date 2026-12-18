@@ -146,7 +146,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final authState = ref.watch(authProvider);
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= 920;
-    final hPad = width >= 1200 ? 48.0 : (width >= 720 ? 28.0 : 16.0);
+    final hPad = AppSpacing.pageHorizontal(width);
     final subTabs = _subTabsFor(widget.currentLocation);
 
     return Scaffold(
@@ -224,7 +224,21 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ] else
                       const Spacer(),
                     const _GlobalUnidadeSelector(),
-                    const SizedBox(width: 8),
+                    if (isDesktop) ...[
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: 'Busca rápida de itens',
+                        icon: Icon(
+                          Icons.search_rounded,
+                          size: 19,
+                          color: widget.currentLocation == '/busca'
+                              ? cs.onSurface
+                              : cs.onSurfaceVariant,
+                        ),
+                        onPressed: () => context.go('/busca'),
+                      ),
+                    ],
+                    const SizedBox(width: 4),
                     _buildThemeToggle(context),
                     const SizedBox(width: 4),
                     _buildUserMenu(context, authState),
@@ -255,25 +269,30 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _buildTopTab(BuildContext context, _TopNavItem item) {
     final cs = Theme.of(context).colorScheme;
     final active = item.matches(widget.currentLocation);
-    return InkWell(
-      onTap: () => context.go(item.path),
-      child: Container(
-        height: 64,
-        alignment: Alignment.center,
-        decoration: active
-            ? BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: cs.onSurface, width: 2),
-                ),
-              )
-            : null,
-        child: Text(
-          item.label,
-          style: TextStyle(
-            fontFamily: AppTypography.fontFamily,
-            fontSize: 14,
-            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            color: active ? cs.onSurface : cs.onSurfaceVariant,
+    return Semantics(
+      button: true,
+      selected: active,
+      label: item.label,
+      child: InkWell(
+        onTap: () => context.go(item.path),
+        child: Container(
+          height: 64,
+          alignment: Alignment.center,
+          decoration: active
+              ? BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: cs.onSurface, width: 2),
+                  ),
+                )
+              : null,
+          child: Text(
+            item.label,
+            style: TextStyle(
+              fontFamily: AppTypography.fontFamily,
+              fontSize: 14,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              color: active ? cs.onSurface : cs.onSurfaceVariant,
+            ),
           ),
         ),
       ),
@@ -425,36 +444,76 @@ class _AppShellState extends ConsumerState<AppShell> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 children: [
-                  for (final item in _topNavItems)
-                    ListTile(
-                      title: Text(
-                        item.label,
-                        style: TextStyle(
-                          fontWeight: item.matches(widget.currentLocation)
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: item.matches(widget.currentLocation)
-                              ? cs.onSurface
-                              : cs.onSurfaceVariant,
-                        ),
-                      ),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        context.go(item.path);
-                      },
-                    ),
+                  _buildDrawerSectionTitle(cs, 'CONTAS & OPERAÇÃO'),
+                  _buildDrawerLink(
+                    context,
+                    cs: cs,
+                    label: 'Contas Médicas',
+                    path: '/contas',
+                    active: widget.currentLocation == '/contas' ||
+                        widget.currentLocation.startsWith('/contas/'),
+                  ),
+                  _buildDrawerLink(
+                    context,
+                    cs: cs,
+                    label: 'Visão Geral',
+                    path: '/dashboard',
+                    active: widget.currentLocation == '/dashboard',
+                  ),
+                  _buildDrawerLink(
+                    context,
+                    cs: cs,
+                    label: 'Importações',
+                    path: '/importacoes',
+                    active: widget.currentLocation == '/importacoes' ||
+                        widget.currentLocation.startsWith('/importacoes/') ||
+                        widget.currentLocation == '/importar',
+                  ),
+                  _buildDrawerLink(
+                    context,
+                    cs: cs,
+                    label: 'Busca Rápida',
+                    path: '/busca',
+                    active: widget.currentLocation == '/busca',
+                  ),
                   Divider(color: cs.outlineVariant, height: 24),
-                  ListTile(
-                    title: const Text('Configurações'),
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      context.go('/configuracoes');
-                    },
+                  _buildDrawerSectionTitle(cs, 'GLOSAS & CATÁLOGO'),
+                  _buildDrawerLink(
+                    context,
+                    cs: cs,
+                    label: 'Conferência de Glosas',
+                    path: '/glosas',
+                    active: widget.currentLocation == '/glosas' ||
+                        widget.currentLocation.startsWith('/glosas/'),
+                  ),
+                  _buildDrawerLink(
+                    context,
+                    cs: cs,
+                    label: 'Relatórios',
+                    path: '/relatorios',
+                    active: widget.currentLocation == '/relatorios' ||
+                        widget.currentLocation == '/relatorios/historico',
+                  ),
+                  _buildDrawerLink(
+                    context,
+                    cs: cs,
+                    label: 'Tabela SERVIR',
+                    path: '/relatorios/tabela-servir',
+                    active:
+                        widget.currentLocation == '/relatorios/tabela-servir',
+                  ),
+                  Divider(color: cs.outlineVariant, height: 24),
+                  _buildDrawerLink(
+                    context,
+                    cs: cs,
+                    label: 'Configurações',
+                    path: '/configuracoes',
+                    active: widget.currentLocation == '/configuracoes',
                   ),
                   ListTile(
                     title: Text(
                       'Encerrar sessão',
-                      style: TextStyle(color: cs.error),
+                      style: TextStyle(color: cs.error, fontSize: 14),
                     ),
                     onTap: () {
                       Navigator.of(context).pop();
@@ -465,6 +524,56 @@ class _AppShellState extends ConsumerState<AppShell> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerSectionTitle(ColorScheme cs, String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontFamily: AppTypography.fontFamily,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 1.4,
+          color: cs.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerLink(
+    BuildContext context, {
+    required ColorScheme cs,
+    required String label,
+    required String path,
+    required bool active,
+  }) {
+    return InkWell(
+      onTap: () {
+        Navigator.of(context).pop();
+        context.go(path);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: active
+            ? BoxDecoration(
+                color: cs.surfaceContainerHigh,
+                border: Border(
+                  left: BorderSide(color: cs.onSurface, width: 3),
+                ),
+              )
+            : null,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            color: active ? cs.onSurface : cs.onSurfaceVariant,
+          ),
         ),
       ),
     );

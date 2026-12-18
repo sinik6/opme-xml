@@ -135,7 +135,8 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
   }
 
   void _onSearchChanged(String _) {
-    setState(() {});
+    // Evita `setState` na tela inteira a cada tecla digitada (o botão de limpar
+    // escuta apenas `_searchController` via `ValueListenableBuilder`).
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
       if (mounted) {
@@ -272,7 +273,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
         onRefresh: _reloadAll,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacingLg),
+          padding: AppSpacing.pageInsets(context),
           child: StaggeredEntrance(
             children: [
               _buildHeaderToolbar(context),
@@ -486,30 +487,35 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
-                controller: _searchController,
-                onChanged: _onSearchChanged,
-                onSubmitted: (_) {
-                  _searchDebounce?.cancel();
-                  _onFiltersChanged();
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _searchController,
+                builder: (context, value, _) {
+                  return TextField(
+                    controller: _searchController,
+                    onChanged: _onSearchChanged,
+                    onSubmitted: (_) {
+                      _searchDebounce?.cancel();
+                      _onFiltersChanged();
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Pesquisar conta médica ou guia',
+                      hintText:
+                          'Digite nº da conta, nº da guia/senha ou referência do paciente...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: value.text.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Limpar busca',
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                _searchDebounce?.cancel();
+                                _searchController.clear();
+                                _onFiltersChanged();
+                              },
+                            )
+                          : null,
+                    ),
+                  );
                 },
-                decoration: InputDecoration(
-                  labelText: 'Pesquisar conta médica ou guia',
-                  hintText:
-                      'Digite nº da conta, nº da guia/senha ou referência do paciente...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _searchController.text.isNotEmpty
-                      ? IconButton(
-                          tooltip: 'Limpar busca',
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () {
-                            _searchDebounce?.cancel();
-                            _searchController.clear();
-                            _onFiltersChanged();
-                          },
-                        )
-                      : null,
-                ),
               ),
               const SizedBox(height: AppSpacingSm + 2),
               Wrap(
@@ -822,7 +828,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 CurrencyFormatter.format(valorGlosado),
                 style: AppTypography.monetary.copyWith(
                   color: valorGlosado > Decimal.zero
-                      ? cs.onSurface
+                      ? AppColors.statusGlosaAplicada
                       : cs.onSurfaceVariant,
                 ),
               ),
@@ -832,7 +838,7 @@ class _ContasListaScreenState extends ConsumerState<ContasListaScreen> {
                 CurrencyFormatter.format(valorRecuperado),
                 style: AppTypography.monetary.copyWith(
                   color: valorRecuperado > Decimal.zero
-                      ? cs.onSurface
+                      ? context.appColors.success
                       : cs.onSurfaceVariant,
                 ),
               ),

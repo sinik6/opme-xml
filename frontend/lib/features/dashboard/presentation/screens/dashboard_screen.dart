@@ -152,7 +152,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         onRefresh: _loadDashboard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacingLg),
+          padding: AppSpacing.pageInsets(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -483,7 +483,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         subtitle: 'Recebimentos liquidados',
         icon: Icons.payments_outlined,
         accentColor: cs.secondary,
-        onTap: () => context.go('/pagamentos'),
+        onTap: () => context.go('/contas'),
       ),
       AnimatedKpiCard(
         title: '% Glosa',
@@ -578,7 +578,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     lineTouchData: LineTouchData(
                       handleBuiltInTouches: true,
                       touchTooltipData: LineTouchTooltipData(
-                        getTooltipColor: (_) => const Color(0xFF0F172A),
+                        getTooltipColor: (_) => AppColors.primary,
                         getTooltipItems: (touchedSpots) {
                           return touchedSpots.map((spot) {
                             final idx = spot.x.round().clamp(0, items.length - 1);
@@ -791,7 +791,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF0F172A),
+                                      color: AppColors.primary,
                                       borderRadius:
                                           BorderRadius.circular(AppRadiusSm),
                                     ),
@@ -1068,7 +1068,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         _ShortcutSpec(
           icon: Icons.cloud_upload_outlined,
           title: 'Importar Demonstrativo',
-          subtitle: 'Enviar XLSX ou XML TISS com validação SHA-256',
+          subtitle: 'Enviar XLSX, XML TISS ou PDF com validação SHA-256',
           route: '/importar',
           color: cs.primary,
         )
@@ -1089,8 +1089,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
       const _ShortcutSpec(
         icon: Icons.gavel_outlined,
-        title: 'Gestão de Glosas',
-        subtitle: 'Recursos em lote, justificativas e histórico',
+        title: 'Conferência de Glosas',
+        subtitle: 'Itens mais glosados por competência e materiais SERVIR',
         route: '/glosas',
         color: AppColors.statusGlosaAplicada,
       ),
@@ -1292,7 +1292,7 @@ class _ChartCardContainer extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacingMd),
-            child,
+            RepaintBoundary(child: child),
           ],
         ),
       ),

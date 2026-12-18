@@ -30,8 +30,6 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
   PlatformFile? _selectedFile;
   int? _selectedUnidadeId;
   int? _selectedConvenioId;
-  List<Map<String, dynamic>> _convenios = const [];
-  bool _loadingConvenios = false;
 
   bool _isUploading = false;
   double _uploadProgress = 0;
@@ -43,28 +41,6 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
   void initState() {
     super.initState();
     _selectedUnidadeId = ref.read(selectedUnidadeIdProvider);
-    Future.microtask(_loadConvenios);
-  }
-
-  Future<void> _loadConvenios() async {
-    if (!mounted) return;
-    setState(() => _loadingConvenios = true);
-    try {
-      final api = ref.read(apiClientProvider);
-      final res = await api.getConvenios(ativo: true);
-      final raw = res['results'] as List? ?? const [];
-      if (!mounted) return;
-      setState(() {
-        _convenios = raw
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-        _loadingConvenios = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loadingConvenios = false);
-    }
   }
 
   Future<void> _pickFile() async {
@@ -448,7 +424,7 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
     return Material(
       color: theme.scaffoldBackgroundColor,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacingLg),
+        padding: AppSpacing.pageInsets(context),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 820),
@@ -752,7 +728,6 @@ class _ImportarScreenState extends ConsumerState<ImportarScreen> {
                         const SizedBox(height: AppSpacingMd),
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            final sideBySide = constraints.maxWidth >= 560;
                             final unidadeField = InputDecorator(
                               decoration: const InputDecoration(
                                 labelText: 'Unidade Hospitalar *',

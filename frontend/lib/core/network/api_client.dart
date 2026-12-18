@@ -1227,7 +1227,7 @@ class ApiClient {
           'conta__convenio': _cleanId(convenioId),
         if (_cleanStr(search) != null) 'search': _cleanStr(search),
         if (_cleanStr(ordering) != null) 'ordering': _cleanStr(ordering),
-        if (ano != null) 'conta__competencia': '${ano.toString().padLeft(4, '0')}',
+        if (ano != null) 'conta__competencia': ano.toString().padLeft(4, '0'),
       },
     );
     return _asCollection(response.data);

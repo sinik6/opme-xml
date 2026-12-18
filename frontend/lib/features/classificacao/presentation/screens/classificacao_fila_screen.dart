@@ -158,15 +158,6 @@ class _ClassificacaoFilaScreenState
         .toList();
   }
 
-  int _parseScore(dynamic raw) {
-    if (raw == null) return 0;
-    if (raw is int) return raw.clamp(0, 100);
-    if (raw is num) return raw.round().clamp(0, 100);
-    final parsed = double.tryParse(raw.toString().trim());
-    if (parsed == null) return 0;
-    return parsed.round().clamp(0, 100);
-  }
-
   double _parseMetricDouble(dynamic raw) {
     if (raw == null) return 0;
     if (raw is num) return raw.toDouble();
@@ -886,10 +877,9 @@ class _ClassificacaoFilaScreenState
   Widget _buildRevisaoTab(BuildContext context, AuthState authState) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final appColors = context.appColors;
 
     return Padding(
-      padding: const EdgeInsets.all(AppSpacingLg),
+      padding: AppSpacing.pageInsets(context, bottom: AppSpacingLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

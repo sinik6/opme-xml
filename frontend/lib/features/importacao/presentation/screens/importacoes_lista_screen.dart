@@ -27,7 +27,6 @@ class _ImportacoesListaScreenState
   Timer? _debounceTimer;
 
   List<Map<String, dynamic>> _importacoes = const [];
-  List<Map<String, dynamic>> _convenios = const [];
 
   bool _isLoading = true;
   bool _hasMore = false;
@@ -41,10 +40,7 @@ class _ImportacoesListaScreenState
   @override
   void initState() {
     super.initState();
-    Future.microtask(() {
-      _loadConvenios();
-      _loadImportacoes();
-    });
+    Future.microtask(_loadImportacoes);
   }
 
   @override
@@ -52,23 +48,6 @@ class _ImportacoesListaScreenState
     _debounceTimer?.cancel();
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadConvenios() async {
-    try {
-      final api = ref.read(apiClientProvider);
-      final res = await api.getConvenios(ativo: true);
-      final raw = res['results'] as List? ?? const [];
-      if (!mounted) return;
-      setState(() {
-        _convenios = raw
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-      });
-    } catch (_) {
-      // Mantém filtro de convênio vazio caso falhe silenciosamente.
-    }
   }
 
   Future<void> _loadImportacoes({
@@ -171,7 +150,7 @@ class _ImportacoesListaScreenState
     return Material(
       color: theme.scaffoldBackgroundColor,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacingLg),
+        padding: AppSpacing.pageInsets(context, bottom: AppSpacingLg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -276,26 +255,36 @@ class _ImportacoesListaScreenState
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: _onSearchChanged,
-                    onSubmitted: (_) => _resetAndLoad(),
-                    decoration: InputDecoration(
-                      hintText:
-                          'Pesquisar por nome original do arquivo ou hash SHA-256...',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      isDense: true,
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              tooltip: 'Limpar busca',
-                              icon: const Icon(Icons.clear_rounded, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                _resetAndLoad();
-                              },
-                            )
-                          : null,
-                    ),
+                  child: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _searchController,
+                    builder: (context, val, _) {
+                      return TextField(
+                        controller: _searchController,
+                        onChanged: _onSearchChanged,
+                        onSubmitted: (_) {
+                          _debounceTimer?.cancel();
+                          _resetAndLoad();
+                        },
+                        decoration: InputDecoration(
+                          hintText:
+                              'Pesquisar por nome original do arquivo ou hash SHA-256...',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          isDense: true,
+                          suffixIcon: val.text.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Limpar busca',
+                                  icon:
+                                      const Icon(Icons.clear_rounded, size: 18),
+                                  onPressed: () {
+                                    _debounceTimer?.cancel();
+                                    _searchController.clear();
+                                    _resetAndLoad();
+                                  },
+                                )
+                              : null,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],

@@ -351,8 +351,10 @@ class _PaginatedRowEntranceState extends State<PaginatedRowEntrance>
   }
 }
 
-/// Interpola suavemente valores numéricos/monetários em cards executivos (`TweenAnimationBuilder`).
-class AnimatedKpiValue extends StatelessWidget {
+/// Interpola suavemente valores numéricos/monetários em cards executivos (`TweenAnimationBuilder`),
+/// memorizando o valor anterior para não reiniciar do zero em rebuilds irrelevantes
+/// e respeitando `prefersReducedMotion` (`UX-04`).
+class AnimatedKpiValue extends StatefulWidget {
   final double value;
   final String Function(double value)? formatter;
   final bool isCurrency;
@@ -374,29 +376,55 @@ class AnimatedKpiValue extends StatelessWidget {
     this.duration = const Duration(milliseconds: 300),
   });
 
+  @override
+  State<AnimatedKpiValue> createState() => _AnimatedKpiValueState();
+}
+
+class _AnimatedKpiValueState extends State<AnimatedKpiValue> {
+  double _previousValue = 0;
+
+  @override
+  void didUpdateWidget(covariant AnimatedKpiValue oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      _previousValue = oldWidget.value;
+    }
+  }
+
   String _formatValue(double v) {
-    if (formatter != null) return formatter!(v);
-    if (isCompactCurrency) return CurrencyFormatter.formatCompact(v);
-    if (isCurrency) return CurrencyFormatter.format(v);
-    if (isPercent) return NumberFormatter.formatPercent(v, decimalDigits: 2);
-    if (isInteger) return NumberFormatter.formatInteger(v.round());
+    if (widget.formatter != null) return widget.formatter!(v);
+    if (widget.isCompactCurrency) return CurrencyFormatter.formatCompact(v);
+    if (widget.isCurrency) return CurrencyFormatter.format(v);
+    if (widget.isPercent) {
+      return NumberFormatter.formatPercent(v, decimalDigits: 2);
+    }
+    if (widget.isInteger) return NumberFormatter.formatInteger(v.round());
     return NumberFormatter.formatDecimal(v, decimalDigits: 2);
   }
 
   @override
   Widget build(BuildContext context) {
-    final effectiveStyle = style ??
+    final effectiveStyle = widget.style ??
         AppTypography.monetaryHero
             .copyWith(color: context.colorScheme.onSurface);
 
+    if (_prefersReducedMotion(context) || _previousValue == widget.value) {
+      return Text(
+        _formatValue(widget.value),
+        style: effectiveStyle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+
     return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: value),
-      duration: duration,
+      tween: Tween<double>(begin: _previousValue, end: widget.value),
+      duration: widget.duration,
       curve: Curves.easeOutCubic,
       builder: (context, animatedValue, _) {
-        final targetReached = (animatedValue - value).abs() < 0.005;
+        final targetReached = (animatedValue - widget.value).abs() < 0.005;
         return Text(
-          _formatValue(targetReached ? value : animatedValue),
+          _formatValue(targetReached ? widget.value : animatedValue),
           style: effectiveStyle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -454,118 +482,167 @@ class _AnimatedKpiCardState extends State<AnimatedKpiCard> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final accent = widget.accentColor ?? cs.primary;
+    final reducedMotion = _prefersReducedMotion(context);
+    final isInteractive = widget.onTap != null;
+    final highlighted = _hovered || _focused;
 
-    return FocusableActionDetector(
-      onShowFocusHighlight: (focused) => setState(() => _focused = focused),
-      onShowHoverHighlight: (hovered) => setState(() => _hovered = hovered),
-      mouseCursor:
-          widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
-      actions: {
-        if (widget.onTap != null)
-          ActivateAction: CallbackAction<ActivateIntent>(
-            onInvoke: (intent) => widget.onTap!(),
-          ),
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
-        padding: const EdgeInsets.all(AppSpacingLg),
-        decoration: BoxDecoration(
-          color: theme.cardTheme.color ?? cs.surfaceContainer,
-          borderRadius: BorderRadius.circular(AppRadiusLg),
-          border: Border.all(
-            color: _hovered || _focused
-                ? accent.withValues(alpha: 0.5)
-                : cs.outlineVariant,
-            width: (_hovered || _focused) ? 1.5 : 1,
-          ),
-          boxShadow: _hovered ? AppShadows.elevation2 : AppShadows.elevation1,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
+    final cardContent = Padding(
+      padding: const EdgeInsets.all(AppSpacingLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
+                    color: accent.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(AppRadiusMd),
+                    border: Border.all(
+                      color: accent.withValues(alpha: 0.22),
+                    ),
                   ),
-                  child: Icon(widget.icon, size: 19, color: accent),
+                  child: Icon(widget.icon, size: 18, color: accent),
                 ),
-                const SizedBox(width: AppSpacingSm + 2),
-                Expanded(
+              ),
+              const SizedBox(width: AppSpacingSm + 2),
+              Expanded(
+                child: Text(
+                  widget.title,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (widget.badgeText != null) ...[
+                const SizedBox(width: AppSpacingXs),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(AppRadiusSm),
+                    border: Border.all(color: accent.withValues(alpha: 0.28)),
+                  ),
                   child: Text(
-                    widget.title,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                    widget.badgeText!,
+                    style: AppTypography.monetarySmall.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (widget.badgeText != null) ...[
-                  const SizedBox(width: AppSpacingXs),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppRadiusFull),
-                    ),
-                    child: Text(
-                      widget.badgeText!,
-                      style: AppTypography.monetarySmall.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
               ],
-            ),
-            const SizedBox(height: AppSpacingMd),
-            if (widget.formattedValue != null)
-              Text(
-                widget.formattedValue!,
-                style: AppTypography.monetaryHero.copyWith(
-                  color: cs.onSurface,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              )
-            else if (widget.numericValue != null)
-              AnimatedKpiValue(
-                value: widget.numericValue!,
-                isCurrency: widget.isCurrency,
-                isPercent: widget.isPercent,
-                isInteger: widget.isInteger,
-              )
-            else
-              Text(
-                '—',
-                style: AppTypography.monetaryHero
-                    .copyWith(color: cs.onSurfaceVariant),
-              ),
-            if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                widget.subtitle!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
             ],
+          ),
+          const SizedBox(height: AppSpacingMd),
+          if (widget.formattedValue != null)
+            Text(
+              widget.formattedValue!,
+              style: AppTypography.monetaryHero.copyWith(
+                color: cs.onSurface,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )
+          else if (widget.numericValue != null)
+            AnimatedKpiValue(
+              value: widget.numericValue!,
+              isCurrency: widget.isCurrency,
+              isPercent: widget.isPercent,
+              isInteger: widget.isInteger,
+            )
+          else
+            Text(
+              '—',
+              style: AppTypography.monetaryHero
+                  .copyWith(color: cs.onSurfaceVariant),
+            ),
+          if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              widget.subtitle!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ],
+        ],
+      ),
+    );
+
+    return RepaintBoundary(
+      child: Semantics(
+        button: isInteractive,
+        label: widget.title,
+        child: FocusableActionDetector(
+          onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+          onShowHoverHighlight: (hovered) => setState(() => _hovered = hovered),
+          mouseCursor:
+              isInteractive ? SystemMouseCursors.click : MouseCursor.defer,
+          actions: {
+            if (isInteractive)
+              ActivateAction: CallbackAction<ActivateIntent>(
+                onInvoke: (intent) => widget.onTap!(),
+              ),
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.translationValues(
+              0,
+              (_hovered && !reducedMotion) ? -2 : 0,
+              0,
+            ),
+            decoration: BoxDecoration(
+              color: theme.cardTheme.color ?? cs.surfaceContainer,
+              borderRadius: BorderRadius.circular(AppRadiusLg),
+              border: Border(
+                top: BorderSide(
+                  color: highlighted ? accent : cs.outlineVariant,
+                  width: highlighted ? 2.0 : 1.0,
+                ),
+                left: BorderSide(
+                  color: highlighted
+                      ? accent.withValues(alpha: 0.55)
+                      : cs.outlineVariant,
+                ),
+                right: BorderSide(
+                  color: highlighted
+                      ? accent.withValues(alpha: 0.55)
+                      : cs.outlineVariant,
+                ),
+                bottom: BorderSide(
+                  color: highlighted
+                      ? accent.withValues(alpha: 0.55)
+                      : cs.outlineVariant,
+                ),
+              ),
+              boxShadow:
+                  _hovered ? AppShadows.elevation2 : AppShadows.elevation1,
+            ),
+            child: isInteractive
+                ? Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: widget.onTap,
+                      borderRadius: BorderRadius.circular(AppRadiusLg),
+                      child: cardContent,
+                    ),
+                  )
+                : cardContent,
+          ),
         ),
       ),
     );
@@ -696,11 +773,11 @@ class _ShimmerBoxState extends State<ShimmerBox>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final baseColor =
-        isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+        isDark ? const Color(0xFF1F1F1C) : const Color(0xFFE6E5E0);
     final highlightColor =
-        isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9);
+        isDark ? const Color(0xFF2B2B27) : const Color(0xFFF2F1ED);
 
-    if (!widget.animate) {
+    if (!widget.animate || _prefersReducedMotion(context)) {
       return Container(
         width: widget.width,
         height: widget.height,

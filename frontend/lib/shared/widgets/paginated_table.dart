@@ -207,7 +207,7 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
       decoration: BoxDecoration(
         color: Colors.transparent,
         border: Border(
-          top: BorderSide(color: cs.onSurface, width: 1),
+          top: BorderSide(color: cs.onSurface, width: 1.2),
           bottom: BorderSide(color: cs.outlineVariant, width: 1),
         ),
       ),
@@ -227,92 +227,84 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
                   minWidth: targetMinWidth,
                   maxWidth: widget.maxWidth ?? double.infinity,
                 ),
-                child: DataTable(
-                  columns: widget.columns,
-                  showCheckboxColumn: widget.showCheckboxColumn,
-                  headingRowHeight: isCompact ? 38 : 44,
-                  dataRowMinHeight: isCompact ? 40 : 52,
-                  dataRowMaxHeight: isCompact ? 50 : 64,
-                  horizontalMargin: 4,
-                  columnSpacing: AppSpacingLg,
-                  dividerThickness: 1,
-                  headingTextStyle: TextStyle(
-                    fontFamily: AppTypography.fontFamily,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 1.4,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  headingRowColor: const WidgetStatePropertyAll(
-                    Colors.transparent,
-                  ),
-                  rows: widget.data.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final item = entry.value;
-                    final baseRow = widget.rowBuilder(item, index);
-                    final isSelected =
-                        baseRow.selected || widget.selectedItems.contains(item);
+                child: RepaintBoundary(
+                  child: DataTable(
+                    columns: widget.columns,
+                    showCheckboxColumn: widget.showCheckboxColumn,
+                    headingRowHeight: isCompact ? 38 : 44,
+                    dataRowMinHeight: isCompact ? 40 : 50,
+                    dataRowMaxHeight: isCompact ? 50 : 62,
+                    horizontalMargin: 8,
+                    columnSpacing: AppSpacingLg,
+                    dividerThickness: 1,
+                    headingTextStyle: TextStyle(
+                      fontFamily: AppTypography.fontFamily,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.2,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    headingRowColor: WidgetStatePropertyAll(
+                      cs.surfaceContainerLow,
+                    ),
+                    rows: List<DataRow>.generate(widget.data.length, (index) {
+                      final item = widget.data[index];
+                      final baseRow = widget.rowBuilder(item, index);
+                      final isSelected = baseRow.selected ||
+                          widget.selectedItems.contains(item);
 
-                    ValueChanged<bool?>? selectHandler;
-                    if (widget.showCheckboxColumn &&
-                        widget.onSelectionChanged != null) {
-                      selectHandler = (selected) =>
-                          widget.onSelectionChanged!(item, selected ?? false);
-                    } else if (!widget.showCheckboxColumn &&
-                        widget.onRowTap != null) {
-                      selectHandler = (_) => widget.onRowTap!(item);
-                    } else {
-                      selectHandler = baseRow.onSelectChanged;
-                    }
-
-                    // Desktop: NÃO envolver cada célula em `PaginatedRowEntrance`.
-                    // Ele cria 1 `AnimationController` + 1 `Timer` por célula
-                    // (50 linhas × N colunas = centenas de controllers), tornando
-                    // qualquer rebuild (`setState`, scroll, tema) extremamente
-                    // caro — causa raiz do freeze na lista de Contas Médicas.
-                    // Mantemos apenas um `RepaintBoundary` por célula (barato e
-                    // sem vSync) e a animação de entrada fica restrita aos cards
-                    // mobile, onde `ListView.builder` já virtualiza.
-                    final rowTap = widget.onRowTap;
-                    final rowTapEnabled = rowTap != null;
-                    var cellIndex = 0;
-                    final cells = baseRow.cells.map((cell) {
-                      final Widget child = RepaintBoundary(
-                        key: ValueKey('row_${index}_cell_$cellIndex'),
-                        child: cell.child,
-                      );
-                      cellIndex++;
-                      final VoidCallback? onTap;
-                      if (rowTapEnabled && cell.onTap == null) {
-                        onTap = () => rowTap(item);
+                      ValueChanged<bool?>? selectHandler;
+                      if (widget.showCheckboxColumn &&
+                          widget.onSelectionChanged != null) {
+                        selectHandler = (selected) =>
+                            widget.onSelectionChanged!(item, selected ?? false);
+                      } else if (!widget.showCheckboxColumn &&
+                          widget.onRowTap != null) {
+                        selectHandler = (_) => widget.onRowTap!(item);
                       } else {
-                        onTap = cell.onTap;
+                        selectHandler = baseRow.onSelectChanged;
                       }
-                      return DataCell(
-                        child,
-                        placeholder: cell.placeholder,
-                        showEditIcon: cell.showEditIcon,
-                        onTap: onTap,
-                      );
-                    }).toList();
 
-                    return DataRow(
-                      key: baseRow.key,
-                      selected: isSelected,
-                      onSelectChanged: selectHandler,
-                      onLongPress: baseRow.onLongPress,
-                      color: WidgetStateProperty.resolveWith((states) {
-                        if (states.contains(WidgetState.selected)) {
-                          return cs.primaryContainer.withValues(alpha: 0.35);
-                        }
-                        if (states.contains(WidgetState.hovered)) {
-                          return cs.primary.withValues(alpha: 0.045);
-                        }
-                        return null;
-                      }),
-                      cells: cells,
-                    );
-                  }).toList(),
+                      final rowTap = widget.onRowTap;
+                      final rowTapEnabled = rowTap != null;
+                      final rawCells = baseRow.cells;
+                      final cells =
+                          List<DataCell>.generate(rawCells.length, (cellIndex) {
+                        final cell = rawCells[cellIndex];
+                        final Widget child = RepaintBoundary(
+                          key: ValueKey('row_${index}_cell_$cellIndex'),
+                          child: cell.child,
+                        );
+                        final VoidCallback? onTap =
+                            (rowTapEnabled && cell.onTap == null)
+                                ? () => rowTap(item)
+                                : cell.onTap;
+                        return DataCell(
+                          child,
+                          placeholder: cell.placeholder,
+                          showEditIcon: cell.showEditIcon,
+                          onTap: onTap,
+                        );
+                      });
+
+                      return DataRow(
+                        key: baseRow.key,
+                        selected: isSelected,
+                        onSelectChanged: selectHandler,
+                        onLongPress: baseRow.onLongPress,
+                        color: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return cs.primaryContainer.withValues(alpha: 0.35);
+                          }
+                          if (states.contains(WidgetState.hovered)) {
+                            return cs.primary.withValues(alpha: 0.045);
+                          }
+                          return null;
+                        }),
+                        cells: cells,
+                      );
+                    }),
+                  ),
                 ),
               ),
             ),
@@ -373,7 +365,6 @@ class _PaginatedTableState<T> extends ConsumerState<PaginatedTable<T>> {
     return ListView.builder(
       controller: _verticalController,
       shrinkWrap: true,
-      cacheExtent: 400,
       itemCount: widget.data.length + ((widget.hasMore || widget.isLoading) ? 1 : 0),
       itemBuilder: (context, index) {
         if (index >= widget.data.length) {
