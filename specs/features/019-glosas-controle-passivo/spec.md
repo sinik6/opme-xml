@@ -1,5 +1,6 @@
 # Feature 019: Glosas — Conferência de Itens Mais Glosados e Controle Passivo de Materiais (Frontend)
 
+> **Status:** Concluída (Fechada em 2026-12-18).
 > **Fontes de verdade:** `.specs/opme-xml-refactor-2026/SPEC.md` (§2.3, INV-01, AC-02/AC-03),
 > `.specs/controle-passivo-materiais-glosas/SPEC.md` (INV-01 a INV-06, AC-01 a AC-05),
 > `specs/constitution.md` (CONST-001, CONST-002, CONST-006, CONST-012).

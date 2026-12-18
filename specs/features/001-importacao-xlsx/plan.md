@@ -275,13 +275,13 @@ paths:
 
 ## Checklist de Integração
 
-- [ ] Models criados + migrações aplicadas
-- [ ] Parser XLSX streaming funcionando com fixture real
-- [ ] Task Celery processa + atualiza progresso
-- [ ] Conferência de totais bate (AC-002 a AC-005)
-- [ ] Erros vão para LinhaImportacaoErro (não perdidos)
-- [ ] Duplicidade por hash retorna 409
-- [ ] Force=true reimporta + auditoria
-- [ ] Endpoints documentados no OpenAPI (drf-spectacular)
-- [ ] Flutter: upload + polling progresso + tela conferência
-- [ ] Testes de aceite passando (pytest + golden file)
+- [x] Models criados + migrações aplicadas
+- [x] Parser XLSX streaming funcionando com fixture real
+- [x] Task Celery processa + atualiza progresso
+- [x] Conferência de totais bate (AC-002 a AC-005)
+- [x] Erros vão para LinhaImportacaoErro (não perdidos)
+- [x] Duplicidade por hash retorna 409
+- [x] Force=true reimporta + auditoria
+- [x] Endpoints documentados no OpenAPI (drf-spectacular)
+- [x] Flutter: upload + polling progresso + tela conferência
+- [x] Testes de aceite passando (pytest + golden file)

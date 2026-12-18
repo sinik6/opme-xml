@@ -1,5 +1,7 @@
 # Feature 007: Geração de Relatórios PDF com Filtros Avançados
 
+> **Status:** Concluída (Fechada em 2026-12-18).
+
 ## Contexto e Objetivo
 
 Implementar a **geração real de relatórios em PDF** (hoje apenas preview JSON) com **filtros avançados**, permitindo exportar para impressão dados filtrados como:

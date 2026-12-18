@@ -1,5 +1,7 @@
 # Feature 002: Perfis de Mapeamento de Colunas
 
+> **Status:** Concluída (Fechada em 2026-12-18).
+
 ## Contexto e Objetivo
 
 Permitir que usuários configurem e salvem perfis de mapeamento de colunas (coluna do arquivo → campo do sistema) por combinação **unidade + convênio + tipo de arquivo**, eliminando a necessidade de remapear a cada importação.

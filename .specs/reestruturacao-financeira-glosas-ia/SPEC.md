@@ -1,9 +1,10 @@
 # SPEC-010: Reestruturação do Módulo de Liquidação, Inteligência de Glosas, Ingestão Resiliente e Classificação OPME com Aprendizado Contínuo
 
 - **Slug:** `reestruturacao-financeira-glosas-ia`
-- **Status:** `APPROVED`
+- **Status:** `CLOSED`
 - **Versão:** `2.0.0`
 - **Data:** `2026-11-19`
+- **Fechada em:** `2026-12-18`
 - **Autores:** `Principal Enterprise Architect & SDD Orchestrator (01-tech-lead)`
 - **Constituição Vigente:** `specs/constitution.md` (`CONST-001` a `CONST-012`)
 - **Arquitetura Alvo:** Django 6.1 (DRF) / Celery 5 / PostgreSQL 16 (pg_trgm + tsvector) / Redis 7 / Flutter 3.x Web (Riverpod)

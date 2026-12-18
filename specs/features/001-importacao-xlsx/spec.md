@@ -1,5 +1,7 @@
 # Feature 001: Importação XLSX com Conferência de Totais
 
+> **Status:** Concluída (Fechada em 2026-12-18).
+
 ## Contexto e Objetivo
 
 Permitir que o usuário faça upload de arquivos XLSX de contas médicas (layout "confirmados-itens" do Palmas Medical e futuros layouts), processe-os em background com Celery, grave os dados normalizados no banco e apresente um **resumo de conferência** onde a soma dos valores do arquivo **bata exatamente** com a soma gravada no banco.

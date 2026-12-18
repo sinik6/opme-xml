@@ -496,20 +496,20 @@ paths:
 
 ## Checklist de Integração
 
-- [ ] `XMLParser` implementado com `iterparse` streaming
-- [ ] Task `processar_xml` criada e registrada no Celery
-- [ ] Upload detecta `.xml` → dispara `processar_xml`
-- [ ] `/mapeamentos/detectar` retorna mapeamento fixo TISS para `tipo_arquivo=xml`
-- [ ] Parser extrai todos os campos contextuais (protocolo, lote, demonstrativo, operadora, prestador)
-- [ ] Glosa explícita (`relacaoGlosa`) tem prioridade sobre cálculo
-- [ ] Classificação camadas 1-2 funcionando (88888883 → AGREGADO, tabela 19/20, TUSS 8d)
-- [ ] Conferência de totais bate nos 3 fixtures (AC-002 a AC-004)
-- [ ] Regra processado-liberado=glosa passa em 100% dos itens (AC-005)
-- [ ] Itens OPME agregados detectados corretamente (AC-007, AC-008, AC-012)
-- [ ] Hash duplicidade funciona para XML (AC-013, AC-014)
-- [ ] Testes automatizados passando (pytest + golden files)
-- [ ] `openapi.yaml` atualizado com `tipo_arquivo` e endpoint detectar XML
-- [ ] Flutter: upload aceita .xml, lista filtra por tipo_arquivo
+- [x] `XMLParser` implementado com `iterparse` streaming
+- [x] Task `processar_xml` criada e registrada no Celery
+- [x] Upload detecta `.xml` → dispara `processar_xml`
+- [x] `/mapeamentos/detectar` retorna mapeamento fixo TISS para `tipo_arquivo=xml`
+- [x] Parser extrai todos os campos contextuais (protocolo, lote, demonstrativo, operadora, prestador)
+- [x] Glosa explícita (`relacaoGlosa`) tem prioridade sobre cálculo
+- [x] Classificação camadas 1-2 funcionando (88888883 → AGREGADO, tabela 19/20, TUSS 8d)
+- [x] Conferência de totais bate nos 3 fixtures (AC-002 a AC-004)
+- [x] Regra processado-liberado=glosa passa em 100% dos itens (AC-005)
+- [x] Itens OPME agregados detectados corretamente (AC-007, AC-008, AC-012)
+- [x] Hash duplicidade funciona para XML (AC-013, AC-014)
+- [x] Testes automatizados passando (pytest + golden files)
+- [x] `openapi.yaml` atualizado com `tipo_arquivo` e endpoint detectar XML
+- [x] Flutter: upload aceita .xml, lista filtra por tipo_arquivo
 
 ---
 

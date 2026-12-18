@@ -2,7 +2,7 @@
 
 > **Base:** `.specs/inteligencia-analitica-multi-tenancy-ui/SPEC.md` (SPEC-011, §2.3/§3.2/§4 INV-01 a INV-06, §6, §7 AC-04 a AC-09 e AC-21).
 > **Escopo simplificado:** sem conciliação bancária nem controle de recebíveis complexo; operação inicial focada em **um único convênio (Servir)**.
-> **Status:** Planejada.
+> **Status:** Concluída / Substituída por `opme-xml-refactor-2026` (Fechada em 2026-12-18).
 
 ---
 

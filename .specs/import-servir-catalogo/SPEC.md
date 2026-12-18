@@ -1,7 +1,8 @@
 # SPEC: Importação de Catálogo Servir para Classificação OPME (`import-servir-catalogo`)
 
-- **Status:** `APPROVED`
+- **Status:** `CLOSED`
 - **Data:** `2026-11-29`
+- **Fechada em:** `2026-12-18`
 - **Arquitetura Alvo:** `Backend (Django 6.1 / DRF / PostgreSQL 16)` — management command + serviços de classificação
 
 ## 1. Contexto & Objetivo

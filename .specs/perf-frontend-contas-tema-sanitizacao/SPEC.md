@@ -1,7 +1,8 @@
 # SPEC: Desempenho do Frontend & Remoção de Glosa/Status/Atendimento (`perf-frontend-contas-tema-sanitizacao`)
 
-- **Status:** `APPROVED`
+- **Status:** `CLOSED`
 - **Data:** `2026-12-01`
+- **Fechada em:** `2026-12-18`
 - **Arquitetura Alvo:** `Frontend (Flutter 3.x / Web / Riverpod / GoRouter)`
 
 ## 1. Contexto & Objetivo

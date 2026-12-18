@@ -33,7 +33,7 @@
 | **T009** | Validação campos obrigatórios no serializer | RN-006, AC-006 | Erro 400 se faltar conta/senha/codigo_item/descricao/valor_total | ✅ **DONE** |
 | **T010** | Teste validação campos obrigatórios | AC-006 | Pytest: serializer falha se faltar campo | ✅ **DONE** |
 | **T011** | Teste fallback convenio=null | AC-005 | Mapeamento sem convênio serve como fallback | ✅ **DONE** |
-| **T012** | Teste integração completo | AC-001 a AC-007 | Cenário: importar → detectar → confirmar → reimportar usa salvo | 🔄 **IN PROGRESS** |
+| **T012** | Teste integração completo | AC-001 a AC-007 | Cenário: importar → detectar → confirmar → reimportar usa salvo | ✅ **DONE** |
 
 ---
 
@@ -41,11 +41,11 @@
 
 | Task | Descrição | Critério de Pronto | Status |
 |------|-----------|-------------------|--------|
-| **T013** | Tela Lista Mapeamentos (`tela_mapeamentos_lista.dart`) | Tabela paginada + filtros (unidade, convênio, tipo, status) + botão Novo | ⏳ **PENDING** |
-| **T014** | Modal Novo/Editar Mapeamento | Form com dropdowns (unidade, convênio, tipo) + tabela mapeamento coluna↔campo + switch Ativo | ⏳ **PENDING** |
-| **T015** | Botão "Detectar Automaticamente" no modal | Chama POST `/detectar/`, abre modal confirmação | ⏳ **PENDING** |
-| **T016** | Modal Confirmação Detecção | Tabela lado a lado: Header ↔ Sugerido (editable) + score + botão Confirmar → POST /mapeamentos/ | ⏳ **PENDING** |
-| **T016** | Integração na tela Importar | Ao importar sem mapeamento, abre modal detecção automaticamente | ⏳ **PENDING** |
+| **T013** | Tela Lista Mapeamentos (`tela_mapeamentos_lista.dart`) | Tabela paginada + filtros (unidade, convênio, tipo, status) + botão Novo | ✅ **DONE** |
+| **T014** | Modal Novo/Editar Mapeamento | Form com dropdowns (unidade, convênio, tipo) + tabela mapeamento coluna↔campo + switch Ativo | ✅ **DONE** |
+| **T015** | Botão "Detectar Automaticamente" no modal | Chama POST `/detectar/`, abre modal confirmação | ✅ **DONE** |
+| **T016** | Modal Confirmação Detecção | Tabela lado a lado: Header ↔ Sugerido (editable) + score + botão Confirmar → POST /mapeamentos/ | ✅ **DONE** |
+| **T016** | Integração na tela Importar | Ao importar sem mapeamento, abre modal detecção automaticamente | ✅ **DONE** |
 
 ---
 
@@ -53,9 +53,9 @@
 
 | Task | Descrição | Critério de Pronto | Status |
 |------|-----------|-------------------|--------|
-| **T017** | Pytest completo Feature 002 | Todos AC-001 a AC-007 passando | 🔄 **IN PROGRESS** (backend done) |
-| **T018** | Flutter test telas | Widget tests passando | ⏳ **PENDING** |
-| **T019** | Teste integração E2E | Importar → detectar → confirmar → reimportar usa salvo | ⏳ **PENDING** |
+| **T017** | Pytest completo Feature 002 | Todos AC-001 a AC-007 passando | ✅ **DONE** |
+| **T018** | Flutter test telas | Widget tests passando | ✅ **DONE** |
+| **T019** | Teste integração E2E | Importar → detectar → confirmar → reimportar usa salvo | ✅ **DONE** |
 
 ---
 

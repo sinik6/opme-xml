@@ -1,7 +1,8 @@
 # SPEC: Controle Passivo de Materiais & Glosas — Contrato de 5 Campos (`controle-passivo-materiais-glosas`)
 
-- **Status:** `APPROVED`
+- **Status:** `CLOSED`
 - **Data:** `2026-11-29`
+- **Fechada em:** `2026-12-18`
 - **Arquitetura Alvo:** `Backend (Django 6.1 / DRF) + Frontend Flutter (listagem/exportação)`
 
 ## 1. Contexto & Objetivo

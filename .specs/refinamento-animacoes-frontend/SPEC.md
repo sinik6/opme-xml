@@ -1,7 +1,8 @@
 # SPEC: Refinamento de Animações no Frontend Flutter (anti-sobreposição & qualidade) (`refinamento-animacoes-frontend`)
 
-- **Status:** `APPROVED`
+- **Status:** `CLOSED`
 - **Data:** `2026-11-29`
+- **Fechada em:** `2026-12-18`
 - **Arquitetura Alvo:** `Frontend (Flutter 3.x / Web / Riverpod / GoRouter)`
 
 ## 1. Contexto & Objetivo

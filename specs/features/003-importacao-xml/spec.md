@@ -1,5 +1,7 @@
 # Feature 003: Importação XML TISS (DEMONSTRATIVO_ANALISE_CONTA)
 
+> **Status:** Concluída (Fechada em 2026-12-18).
+
 ## Contexto e Objetivo
 
 Permitir que o usuário faça **upload de arquivos XML no padrão TISS** (DEMONSTRATIVO_ANALISE_CONTA v4.03.00) — o formato oficial da ANS para retorno de análise de contas —, processe-os em background com Celery, grave os dados normalizados no banco e apresente um **resumo de conferência** idêntico ao Feature 001, onde a soma dos valores do arquivo **bata exatamente** com a soma gravada no banco.

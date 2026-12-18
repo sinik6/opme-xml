@@ -1,7 +1,8 @@
 # SPEC: Remediação Completa de Auditoria, Segurança/LGPD, Integridade Financeira, Frontend Flutter Web Moderno e Infraestrutura de Produção (`remediacao-auditoria-completa`)
 
-- **Status:** `APPROVED`
+- **Status:** `CLOSED`
 - **Data:** `2026-11-18`
+- **Fechada em:** `2026-12-18`
 - **Arquitetura Alvo:** `Fullstack (Backend Django 6.1 / DRF / Celery 5 / PostgreSQL 16 / Redis 7 + Frontend Flutter 3.x Web / Riverpod / GoRouter + Infra Docker / Nginx)`
 
 ---

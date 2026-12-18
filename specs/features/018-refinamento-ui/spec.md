@@ -2,7 +2,7 @@
 
 > **Base:** `.specs/inteligencia-analitica-multi-tenancy-ui/SPEC.md` (SPEC-011 — princípios de sobriedade, restrição cromática e micro-interações de interface).
 > **Depende:** Design System existente (`app_theme.dart`, `app_shell.dart`, `animations.dart`, `filter_chips.dart`).
-> **Status:** Planejada.
+> **Status:** Concluída (Fechada em 2026-12-18).
 
 ---
 

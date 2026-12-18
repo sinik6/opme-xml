@@ -2,7 +2,7 @@
 
 > **Base:** `.specs/inteligencia-analitica-multi-tenancy-ui/SPEC.md` (SPEC-011, §2.3/§3.2, §4 INV-01 a INV-06, §5 Relatórios, §7 AC-04 a AC-21).
 > **Depende:** Feature 015 (Multi-tenancy por owner) — `owner` no `FiltroSalvo`/`RelatorioExportacao` é pré-requisito.
-> **Status:** Planejada.
+> **Status:** Concluída (Fechada em 2026-12-18).
 
 ---
 

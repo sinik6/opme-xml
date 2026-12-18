@@ -130,7 +130,7 @@ backend/apps/relatorios/
 
 ## Próximos Passos (Fase 4)
 
-- [ ] T020: Endpoint `GET /relatorios/{id}/download/` (FileResponse streaming)
-- [ ] T021: Endpoint `GET /relatorios/{id}/preview/` (JSON 100 registros)
-- [ ] T022: Permissões de download (só unidade do usuário)
-- [ ] T023: Testes de views
+- [x] T020: Endpoint `GET /relatorios/{id}/download/` (FileResponse streaming)
+- [x] T021: Endpoint `GET /relatorios/{id}/preview/` (JSON 100 registros)
+- [x] T022: Permissões de download (só unidade do usuário)
+- [x] T023: Testes de views

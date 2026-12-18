@@ -2,7 +2,7 @@
 
 > **Base:** `.specs/inteligencia-analitica-multi-tenancy-ui/SPEC.md` (SPEC-011, §2.3/§3.2/§4 INV-01 a INV-06, §6, §7 AC-04 a AC-09 e AC-21).
 > **Depende:** Feature 015 (Multi-tenancy por owner) — o `owner` da edição de itens e filtros é pré-requisito.
-> **Status:** Planejada.
+> **Status:** Concluída (Fechada em 2026-12-18).
 
 ---
 

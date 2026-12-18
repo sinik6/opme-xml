@@ -1,5 +1,7 @@
 # Feature 004: Classificação Avançada de Itens (OPME vs Materiais vs Medicamentos)
 
+> **Status:** Concluída (Fechada em 2026-12-18).
+
 ## Contexto e Objetivo
 
 Implementar classificação inteligente e automatizada de itens médicos para distinguir **OPME** (Órteses, Próteses e Materiais Especiais) de **Materiais Comuns** e **Medicamentos**, baseada em múltiplas fontes de evidência.

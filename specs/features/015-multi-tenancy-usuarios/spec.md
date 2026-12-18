@@ -2,7 +2,7 @@
 
 > **Base:** `.specs/inteligencia-analitica-multi-tenancy-ui/SPEC.md` (SPEC-011) e decisão do usuário.
 > **Dependência base:** Feature 012 (Contas TISS) consome o `owner` de edições de itens e filtros.
-> **Status:** Planejada.
+> **Status:** Concluída (Fechada em 2026-12-18).
 
 ---
 

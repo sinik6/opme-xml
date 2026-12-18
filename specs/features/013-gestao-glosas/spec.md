@@ -1,5 +1,7 @@
 # Feature 013: Gestão de Glosas — KPIs Consolidadas e Drill-Down de Ofensores (Pareto)
 
+> **Status:** Concluída / Substituída por Feature 019 (Fechada em 2026-12-18).
+
 ## Contexto e Objetivo
 
 Implementar a aba **Gestão de Glosas** com visão principal minimalista de KPIs macro e um **drill-down analítico (análise de Pareto)** por código/motivo de glosa, com correlação de recuperabilidade histórica e listagem vinculada de contas por causa-raiz.

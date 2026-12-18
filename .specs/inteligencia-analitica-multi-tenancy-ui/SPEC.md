@@ -1,7 +1,8 @@
 # SPEC-011: Inteligência Analítica, Multi-tenancy por Usuário e Refinamento de UI
 
-- **Status:** `APPROVED`
+- **Status:** `CLOSED`
 - **Data:** `2026-11-26`
+- **Fechada em:** `2026-12-18`
 - **Arquitetura Alvo:** Fullstack (Django 6.1 / DRF / Celery 5 / PostgreSQL 16 / Redis 7 / Flutter 3.x Web + Riverpod)
 - **Slug:** `inteligencia-analitica-multi-tenancy-ui`
 - **Constituição Vigente:** `specs/constitution.md` (`CONST-001` a `CONST-012`)

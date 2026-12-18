@@ -1,7 +1,8 @@
 # SPEC: Otimizações de Desempenho Web — Frontend Flutter + Infra (`otimizacoes-desempenho-web`)
 
-- **Status:** `APPROVED`
+- **Status:** `CLOSED`
 - **Data:** `2026-11-30`
+- **Fechada em:** `2026-12-18`
 - **Arquitetura Alvo:** `Frontend (Flutter 3.50 Web / dart2js+Skia) + Infra (nginx / docker-compose)`
 - **Baseline (Lighthouse 13.6, página de login `:8080`, 2026-11-30):**
 
