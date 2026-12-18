@@ -36,6 +36,12 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from apps.importacao.parsers.pdf_ocr import (
+    MAX_PAGINAS_OCR,
+    ocr_disponivel,
+    ocr_pagina_pdf,
+    precisa_ocr,
+)
 from apps.importacao.parsers.xlsx_parser import ParseError, ValidationError
 from apps.importacao.parsers.xml_parser import XMLParser
 
@@ -53,7 +59,7 @@ PDF_MAGIC = b"%PDF-"
 _NUM = r"\d[\d.]*,\d{2}"  # número pt-BR: 1.525,45 | 3798,00 | 0,00
 _RE_ITEM = re.compile(
     rf"^(?P<data>\d{{2}}/\d{{2}}/\d{{4}})\s+(?P<descricao>.+)\s+(?P<tabela>\d+)\s+"
-    rf"(?P<codigo>\S+)\s+(?P<grau>\d+)\s+(?P<qtd>{_NUM})\s+(?P<proc>{_NUM})\s+"
+    rf"(?P<codigo>\S+)\s+(?P<grau>[0-9Oo©]+)\s+(?P<qtd>{_NUM})\s+(?P<proc>{_NUM})\s+"
     rf"(?P<lib>{_NUM})\s+(?P<glosa>{_NUM})(?:\s+(?P<cod_glosa>\S+))?$"
 )
 _RE_CABECALHO_PAGINA = re.compile(
@@ -150,6 +156,7 @@ class ConferenciaPDF:
     """Conferência dos totais impressos no PDF contra a soma dos itens extraídos."""
 
     paginas: int = 0
+    paginas_ocr: int = 0
     guias: int = 0
     lotes: int = 0
     itens: int = 0
@@ -161,6 +168,7 @@ class ConferenciaPDF:
     def como_dict(self) -> dict[str, Any]:
         return {
             "paginas": self.paginas,
+            "paginas_ocr": self.paginas_ocr,
             "guias": self.guias,
             "lotes": self.lotes,
             "itens": self.itens,
@@ -173,8 +181,16 @@ class ConferenciaPDF:
         }
 
 
-def extrair_linhas_pdf(arquivo_path: str) -> Generator[str, None, None]:
-    """Extrai o texto do PDF página a página (streaming), com validação de assinatura."""
+def extrair_linhas_pdf(
+    arquivo_path: str,
+    *,
+    forcar_ocr: bool = False,
+    stats: dict[str, int] | None = None,
+) -> Generator[str, None, None]:
+    """
+    Extrai o texto do PDF página a página (streaming), com validação de assinatura
+    e fallback automático para OCR (Tesseract) quando a página é digitalizada ou ilegível.
+    """
     try:
         from pypdf import PdfReader
         from pypdf.errors import PyPdfError
@@ -191,9 +207,35 @@ def extrair_linhas_pdf(arquivo_path: str) -> Generator[str, None, None]:
         total = len(reader.pages)
         if total > MAX_PAGINAS_PDF:
             raise ParseError(f"PDF excede o limite de {MAX_PAGINAS_PDF} páginas ({total}).")
-        for page in reader.pages:
+
+        ocr_habilitado = ocr_disponivel()
+        aviso_ocr_emitido = False
+        paginas_ocr = 0
+
+        for idx, page in enumerate(reader.pages, start=1):
             yield "\f"  # marcador de nova página
             texto = page.extract_text() or ""
+            if forcar_ocr or precisa_ocr(texto):
+                if ocr_habilitado:
+                    if paginas_ocr >= MAX_PAGINAS_OCR:
+                        raise ParseError(
+                            f"PDF excede o limite de {MAX_PAGINAS_OCR} páginas para OCR."
+                        )
+                    try:
+                        texto_ocr = ocr_pagina_pdf(arquivo_path, idx)
+                        paginas_ocr += 1
+                        if stats is not None:
+                            stats["paginas_ocr"] = paginas_ocr
+                        if texto_ocr.strip():
+                            texto = texto_ocr
+                    except (OSError, RuntimeError, ValueError) as exc:
+                        logger.warning("Falha no OCR da página %d do PDF: %s", idx, exc)
+                elif not aviso_ocr_emitido:
+                    logger.warning(
+                        "Página %d do PDF requer OCR, mas Tesseract/pdf2image não estão disponíveis.",
+                        idx,
+                    )
+                    aviso_ocr_emitido = True
             yield from texto.splitlines()
     except ParseError:
         raise
@@ -219,10 +261,28 @@ class PDFParser(XMLParser):
         self._fatura: str | None = None
         self._observacoes: list[str] = []
         self._contexto_salvo = False
+        self._ocr_stats: dict[str, int] = {"paginas_ocr": 0}
 
     # ------------------------------------------------------------------ API
     def parse(self, arquivo_path: str) -> Generator[dict[str, Any] | ValidationError, None, None]:
-        yield from self.parse_linhas(extrair_linhas_pdf(arquivo_path))
+        self._ocr_stats = {"paginas_ocr": 0}
+        emitiu_algo = False
+        try:
+            for item in self.parse_linhas(
+                extrair_linhas_pdf(arquivo_path, stats=self._ocr_stats)
+            ):
+                emitiu_algo = True
+                yield item
+        except ParseError:
+            if emitiu_algo or self._ocr_stats["paginas_ocr"] > 0 or not ocr_disponivel():
+                raise
+            logger.info(
+                "Extração nativa do PDF não reconheceu o demonstrativo; tentando novamente com OCR."
+            )
+            self._ocr_stats = {"paginas_ocr": 0}
+            yield from self.parse_linhas(
+                extrair_linhas_pdf(arquivo_path, forcar_ocr=True, stats=self._ocr_stats)
+            )
 
     def parse_linhas(
         self, linhas: Iterable[str]
@@ -232,7 +292,7 @@ class PDFParser(XMLParser):
         self._lote_atual = {}
         self._guia_atual = None
         self._linha_seq = 0
-        self.conferencia = ConferenciaPDF()
+        self.conferencia = ConferenciaPDF(paginas_ocr=self._ocr_stats.get("paginas_ocr", 0))
 
         tot_guia = _Totais()
         tot_lote = _Totais()
@@ -339,7 +399,15 @@ class PDFParser(XMLParser):
 
             rotulo = next((chave for padrao, chave in _ROTULOS if padrao.match(linha)), None)
             if rotulo is not None:
-                rotulo_pendente = rotulo
+                _, sep, apos_dois_pontos = linha.partition(":")
+                valor_mesma_linha = apos_dois_pontos.strip() if sep else ""
+                if valor_mesma_linha and not any(p.match(valor_mesma_linha) for p, _ in _ROTULOS):
+                    self._atribuir_rotulo(rotulo, valor_mesma_linha)
+                    if rotulo == "numeroGuia":
+                        tot_guia = _Totais()
+                    rotulo_pendente = None
+                else:
+                    rotulo_pendente = rotulo
                 continue
 
             if _RE_IGNORAR.match(linha):
@@ -356,6 +424,7 @@ class PDFParser(XMLParser):
         if self.conferencia.itens == 0:
             raise ParseError("Nenhum item de conta encontrado no PDF.")
 
+        self.conferencia.paginas_ocr = self._ocr_stats.get("paginas_ocr", self.conferencia.paginas_ocr)
         self._salvar_contexto_arquivo(final=True)
 
     # ------------------------------------------------------------ internos
@@ -398,12 +467,13 @@ class PDFParser(XMLParser):
         # Paridade com o XML: numeroGuiaPrestador (sem zeros à esquerda) x numeroGuiaOperadora
         conta = guia.lstrip("0") or guia
 
+        grau = m.group("grau").replace("O", "0").replace("o", "0").replace("©", "0")
         dados_brutos = sanitizar_dados_brutos_pii(
             {
                 "origem": "pdf_demonstrativo",
                 "sequencialItem": linha_origem,
                 "codigoTabela": tabela,
-                "grauParticipacao": m.group("grau"),
+                "grauParticipacao": grau,
                 "codigoGlosa": cod_glosa or None,
                 "protocolo": protocolo,
                 "fatura": self._fatura,

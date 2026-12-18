@@ -50,19 +50,29 @@ def _detectar_operadora_pdf(conteudo_bytes: bytes) -> OperatorDetectionResult:
     try:
         from pypdf import PdfReader
 
+        from apps.importacao.parsers.pdf_ocr import ocr_bytes_pdf, ocr_disponivel, precisa_ocr
+
         reader = PdfReader(io.BytesIO(conteudo_bytes), strict=False)
-        if reader.pages:
-            texto = reader.pages[0].extract_text() or ""
-            linhas = [re.sub(r"\s+", " ", ln).strip() for ln in texto.splitlines() if ln.strip()]
-            for idx, ln in enumerate(linhas[:-1]):
-                prox = linhas[idx + 1]
-                if re.match(r"^1\.\s*Registro ANS", ln, re.IGNORECASE) and not registro_ans:
-                    registro_ans = prox
-                elif re.match(r"^2\.\s*Nome da Operadora", ln, re.IGNORECASE) and not nome_operadora:
-                    nome_operadora = prox
-                elif re.match(r"^3\.\s*CNPJ Operadora", ln, re.IGNORECASE) and not cnpj:
-                    cnpj = prox
-    except (ImportError, OSError, ValueError, KeyError, TypeError):
+        texto = reader.pages[0].extract_text() or "" if reader.pages else ""
+        if precisa_ocr(texto) and ocr_disponivel():
+            texto_ocr = ocr_bytes_pdf(conteudo_bytes, pagina_1based=1)
+            if texto_ocr.strip():
+                texto = texto_ocr
+
+        linhas = [re.sub(r"\s+", " ", ln).strip() for ln in texto.splitlines() if ln.strip()]
+        for idx, ln in enumerate(linhas):
+            prox = linhas[idx + 1] if idx + 1 < len(linhas) else ""
+            _, sep, apos = ln.partition(":")
+            valor_inline = apos.strip() if sep else ""
+            candidato = valor_inline or prox
+
+            if re.match(r"^1\.\s*Registro ANS", ln, re.IGNORECASE) and not registro_ans and candidato:
+                registro_ans = candidato
+            elif re.match(r"^2\.\s*Nome da Operadora", ln, re.IGNORECASE) and not nome_operadora and candidato:
+                nome_operadora = candidato
+            elif re.match(r"^3\.\s*CNPJ Operadora", ln, re.IGNORECASE) and not cnpj and candidato:
+                cnpj = candidato
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError, TypeError):
         return _corresponder_operadora(registro_ans, cnpj, nome_operadora)
 
     return _corresponder_operadora(registro_ans, cnpj, nome_operadora)

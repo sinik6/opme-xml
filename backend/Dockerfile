@@ -50,6 +50,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     shared-mime-info \
     fonts-dejavu-core \
     libpq5 \
+    poppler-utils \
+    tesseract-ocr \
+    tesseract-ocr-por \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -g 10001 opmeuser \

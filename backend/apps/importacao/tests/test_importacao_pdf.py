@@ -221,3 +221,122 @@ class TestImportacaoPDFEndpoint:
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data["score"] == 1.0
         assert "competencia (Referência)" in resp.data["campos_contexto"]
+
+
+def _build_scanned_pdf_bytes(lines: list[str]) -> bytes:
+    """Gera um PDF 100% imagem (sem camada de texto) para testar OCR real via Tesseract."""
+    import io
+
+    from pdf2image import convert_from_bytes
+
+    nativo = _build_pdf_bytes(lines)
+    imagens = convert_from_bytes(nativo, dpi=220)
+    try:
+        buf = io.BytesIO()
+        imagens[0].save(
+            buf,
+            format="PDF",
+            save_all=True,
+            append_images=imagens[1:],
+            resolution=220.0,
+        )
+        return buf.getvalue()
+    finally:
+        for img in imagens:
+            img.close()
+
+
+@pytest.mark.django_db
+class TestPDFOcrTesseract:
+    def test_precisa_ocr_detecta_vazio_curto_e_cid_corrompido(self):
+        from apps.importacao.parsers.pdf_ocr import precisa_ocr
+
+        assert precisa_ocr("") is True
+        assert precisa_ocr("   \n  ") is True
+        assert precisa_ocr("Página 1") is True
+        assert precisa_ocr("(cid:12)(cid:13)(cid:14)(cid:15)(cid:16)(cid:17) abc") is True
+        assert (
+            precisa_ocr(
+                "Prestador: 1024639 HOSPITAL PALMAS MEDICAL LTDA Fatura: 494842 Referência: 2/2025"
+            )
+            is False
+        )
+
+    def test_parse_linhas_aceita_rotulo_e_valor_na_mesma_linha(self):
+        linhas_inline = [
+            "\f",
+            "Prestador: 1024639 HOSPITAL PALMAS MEDICAL LTDA Fatura: 494842 Referência: 2/2025",
+            "1. Registro ANS: 999999",
+            "9. Número da Fatura/ Processo: 494842",
+            "10. Número do Lote: 8642601",
+            "11. Data de Envio do Lote: 23/04/2025",
+            "12. Número da Guia/Senha: 002092696",
+            "02/11/2024 EXTENSOR 1 0000133980 0 0,00 35,55 0,00 35,55 2012",
+        ]
+        parser = PDFParser(None)
+        itens = list(parser.parse_linhas(linhas_inline))
+        assert len(itens) == 1
+        assert itens[0]["conta"] == "2092696"
+        assert itens[0]["lote"] == "8642601"
+        assert itens[0]["valor_glosado"] == Decimal("35.55")
+
+    def test_ocr_tesseract_le_pdf_imagem_e_detecta_operadora(self, tmp_path):
+        from pypdf import PdfReader
+
+        from apps.importacao.parsers.pdf_ocr import ocr_disponivel
+        from apps.importacao.services.operator_detector import detectar_operadora_arquivo
+
+        if not ocr_disponivel():
+            pytest.skip("Tesseract/Poppler não disponível neste ambiente.")
+
+        Convenio.objects.create(
+            nome="PLANSAUDE", registro_ans="999999", cnpj="26894022000136", ativo=True
+        )
+        pdf_bytes = _build_scanned_pdf_bytes(SYNTHETIC_PDF_LINES)
+
+        # Garante que o PDF de teste não possui texto nativo extraível pelo pypdf
+        import io
+
+        assert all(not (p.extract_text() or "").strip() for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
+
+        det = detectar_operadora_arquivo(pdf_bytes, formato="pdf")
+        assert det.convenio_id is not None
+        assert det.registro_ans_detectado == "999999"
+
+        pdf_path = tmp_path / "escaneado.pdf"
+        pdf_path.write_bytes(pdf_bytes)
+
+        parser = PDFParser(None)
+        itens = list(parser.parse(str(pdf_path)))
+        assert len(itens) == 3
+        assert parser.conferencia.paginas_ocr >= 1
+        assert parser.conferencia.itens == 3
+        assert itens[0]["conta"] == "2092696"
+        assert itens[0]["valor_total"] == Decimal("35.55")
+
+    def test_parser_tenta_forcar_ocr_quando_texto_nativo_nao_e_reconhecido(self, tmp_path, monkeypatch):
+        from apps.importacao.parsers import pdf_parser
+
+        pdf_path = tmp_path / "ilegivel.pdf"
+        pdf_path.write_bytes(_build_pdf_bytes(["Texto qualquer longo o suficiente mas sem cabecalho TISS valido 1234567890"]))
+
+        chamadas: list[bool] = []
+
+        def fake_extrair(arquivo_path: str, *, forcar_ocr: bool = False, stats=None):
+            chamadas.append(forcar_ocr)
+            if not forcar_ocr:
+                yield "\f"
+                yield "Texto qualquer longo o suficiente mas sem cabecalho TISS valido 1234567890"
+            else:
+                if stats is not None:
+                    stats["paginas_ocr"] = 1
+                yield from SYNTHETIC_PDF_LINES
+
+        monkeypatch.setattr(pdf_parser, "extrair_linhas_pdf", fake_extrair)
+        monkeypatch.setattr(pdf_parser, "ocr_disponivel", lambda: True)
+
+        parser = PDFParser(None)
+        itens = list(parser.parse(str(pdf_path)))
+        assert chamadas == [False, True]
+        assert len(itens) == 3
+        assert parser.conferencia.paginas_ocr == 1
